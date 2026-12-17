@@ -17,6 +17,7 @@ const AssistantPage = lazy(() => import('./pages/assistant'));
 const OperationsPage = lazy(() => import('./pages/operations'));
 const SettingsPage = lazy(() => import('./pages/settings'));
 const MobilePage = lazy(() => import('./pages/mobile'));
+const MobileAgentPage = lazy(() => import('./pages/mobile-agent'));
 const AttendancePage = lazy(() => import('./pages/attendance'));
 const MapPage = lazy(() => import('./pages/map'));
 
@@ -55,6 +56,7 @@ const RoutesComponent = () => {
           <Route path="operations" element={page(<OperationsPage />)} />
           <Route path="settings" element={page(<SettingsPage />)} />
           <Route path="mobile" element={page(<MobilePage />)} />
+          <Route path="agent" element={page(<MobileAgentPage />)} />
           <Route path="attendance" element={page(<AttendancePage />)} />
           <Route path="map" element={page(<MapPage />)} />
         </Route>

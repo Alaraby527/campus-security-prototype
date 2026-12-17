@@ -47,8 +47,14 @@ const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('123456');
   const [error, setError] = useState<string | null>(null);
 
+  const isNarrow =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(max-width: 767px)').matches;
+  const homeFor = (role: (typeof users)[number]['role']): string =>
+    isNarrow ? '/agent' : ROLE_HOME[role];
+
   if (currentUser) {
-    return <Navigate to={ROLE_HOME[currentUser.role]} replace />;
+    return <Navigate to={homeFor(currentUser.role)} replace />;
   }
 
   const requestedFrom = (location.state as { from?: string } | null)?.from;
@@ -56,7 +62,7 @@ const LoginPage: React.FC = () => {
     const role = users.find((user) => user.username === username)?.role ?? 'safety';
     return requestedFrom && canAccess(role, requestedFrom)
       ? requestedFrom
-      : ROLE_HOME[role];
+      : homeFor(role);
   };
 
   const handleSubmit = (event: React.FormEvent) => {

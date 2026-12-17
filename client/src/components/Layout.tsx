@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   BellRing,
   Building2,
   Cctv,
@@ -86,6 +87,7 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
         {
           label: '一线执勤',
           items: [
+            { to: '/agent', label: '个人助手', icon: Sparkles },
             { to: '/mobile', label: '我的任务', icon: ClipboardList, end: true },
             { to: '/map', label: '校园地图', icon: MapIcon },
           ],
@@ -98,6 +100,7 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
           label: '区域运营',
           items: [
             { to: '/operations', label: '多校区运营', icon: Building2 },
+            { to: '/agent', label: '个人助手', icon: Sparkles },
             { to: '/map', label: '校园地图', icon: MapIcon },
             { to: '/devices', label: '设备管理', icon: Cctv },
             {
@@ -151,6 +154,7 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
       {
         label: '协同与配置',
         items: [
+          { to: '/agent', label: '个人助手', icon: Sparkles },
           { to: '/assistant', label: '智能助手', icon: Sparkles },
           {
             to: '/settings?tab=thresholds',
@@ -269,6 +273,7 @@ const NAV_TITLES: { match: (path: string) => boolean; title: string }[] = [
   { match: (path) => path.startsWith('/operations'), title: '多校区运营' },
   { match: (path) => path.startsWith('/settings'), title: '系统管理' },
   { match: (path) => path.startsWith('/mobile'), title: '我的任务' },
+  { match: (path) => path.startsWith('/agent'), title: '个人助手' },
 ];
 
 export const Layout: React.FC = () => {
@@ -327,6 +332,35 @@ export const Layout: React.FC = () => {
 
   if (!canAccess(currentUser.role, location.pathname)) {
     return <Navigate to={ROLE_HOME[currentUser.role]} replace />;
+  }
+
+  const isNarrowViewport =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(max-width: 767px)').matches;
+
+  if (
+    isNarrowViewport &&
+    (location.pathname === '/' || location.pathname === '/operations')
+  ) {
+    return <Navigate to="/agent" replace />;
+  }
+
+  if (location.pathname === '/agent') {
+    return (
+      <div className="relative flex min-h-[100svh] items-center justify-center bg-[#dfe9e6] sm:p-6">
+        {!isNarrowViewport ? (
+          <Link
+            to={ROLE_HOME[currentUser.role]}
+            className="absolute left-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3.5 py-2 text-[14px] font-medium text-[#294642] shadow-sm backdrop-blur transition-colors hover:bg-white"
+          >
+            <ArrowLeft className="size-4" /> 返回完整看板
+          </Link>
+        ) : null}
+        <div className="h-[100svh] w-full max-w-[430px] overflow-hidden bg-background sm:h-[min(860px,calc(100svh-48px))] sm:rounded-[32px] sm:border sm:border-black/10 sm:shadow-2xl">
+          <Outlet />
+        </div>
+      </div>
+    );
   }
 
   const title =
