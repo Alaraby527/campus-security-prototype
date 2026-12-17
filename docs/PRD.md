@@ -12,7 +12,7 @@
 
 <table><colgroup><col/><col/></colgroup><thead><tr><th vertical-align="top">字段</th><th vertical-align="top">内容</th></tr></thead><tbody><tr><td vertical-align="top">文档名称</td><td vertical-align="top">校园与园区智能安防系统 PRD（V1.0）</td></tr><tr><td vertical-align="top">版本号</td><td vertical-align="top">V1.0</td></tr><tr><td vertical-align="top">作者</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td></tr><tr><td vertical-align="top">创建日期</td><td vertical-align="top">2026-12-16</td></tr><tr><td vertical-align="top">最后更新</td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">状态</td><td vertical-align="top">草稿 · 已产出可交互原型（待评审）</td></tr><tr><td vertical-align="top">V1.0 修订 3</td><td vertical-align="top">校园地图接入高德真实地图底图（标准地图 / 卫星影像），新增全屏「校园安全智能预警大屏」：实时刷新时钟、核心 KPI、区域实时状态列表、实时告警列表、图层开关与详情联动；区域状态按告警、设备、保安、巡逻数据实时计算</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr></tbody></table>
 
-<table><colgroup><col/><col/><col/><col/></colgroup><thead><tr><th vertical-align="top">版本</th><th vertical-align="top">更新内容</th><th vertical-align="top">修改人</th><th vertical-align="top">修改时间</th></tr></thead><tbody><tr><td vertical-align="top">V1.0</td><td vertical-align="top">初稿：火灾与踩踏的场景识别、介入报警、预防方案</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-16</td></tr><tr><td vertical-align="top">V1.0 修订</td><td vertical-align="top">同步原型页面、角色与范围；原型改为独立静态站点；全文按「现状-问题-影响-解法」精简表述；原型 UI 升级为明亮科技风；按审核意见补齐四类场景演示，明确学校安全负责人与保安适老化简化，修正角色权限与首屏，巡检任务改为通用页面布局</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 2</td><td vertical-align="top">岗位调整为保安、学校安全负责人、区域安全负责人三层递进并重梳理职责与流转；新增校园地图页（楼栋 / 告警 / 设备 / 保安 / 巡逻图层、点位详情与全屏查看）；同步原型 README</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 4</td><td vertical-align="top">地图数据权限按学校隔离：区域安全负责人默认「全域总览」，一张地图查看所有学校（明德实验学校东 / 西校区、启明中学）并点击学校进入校区地图；学校安全负责人仅可查看本校（明德实验学校）及所属校区；保安仅可查看本人所属校区；新增启明中学演示数据与全域总览学校状态面板</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr></tbody></table>
+<table><colgroup><col/><col/><col/><col/></colgroup><thead><tr><th vertical-align="top">版本</th><th vertical-align="top">更新内容</th><th vertical-align="top">修改人</th><th vertical-align="top">修改时间</th></tr></thead><tbody><tr><td vertical-align="top">V1.0</td><td vertical-align="top">初稿：火灾与踩踏的场景识别、介入报警、预防方案</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-16</td></tr><tr><td vertical-align="top">V1.0 修订</td><td vertical-align="top">同步原型页面、角色与范围；原型改为独立静态站点；全文按「现状-问题-影响-解法」精简表述；原型 UI 升级为明亮科技风；按审核意见补齐四类场景演示，明确学校安全负责人与保安适老化简化，修正角色权限与首屏，巡检任务改为通用页面布局</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 2</td><td vertical-align="top">岗位调整为保安、学校安全负责人、区域安全负责人三层递进并重梳理职责与流转；新增校园地图页（楼栋 / 告警 / 设备 / 保安 / 巡逻图层、点位详情与全屏查看）；同步原型 README</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 4</td><td vertical-align="top">地图数据权限按学校隔离：区域安全负责人默认「全域总览」，一张地图查看所有学校（明德实验学校东 / 西校区、启明中学）并点击学校进入校区地图；学校安全负责人仅可查看本校（明德实验学校）及所属校区；保安仅可查看本人所属校区；新增启明中学演示数据与全域总览学校状态面板；同步更新业务流程图（使用流程泳道图、学校安全负责人 / 保安 / 区域安全负责人流程、地图数据范围流程）与系统流程图</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr></tbody></table>
 
 # 背景与目标
 
@@ -274,8 +274,8 @@
 | 岗位（所属方） | 主要职责 | 不负责什么 | 原型账号 |
 |-|-|-|-|
 | **保安**（一线执勤）<br/>保安公司 / 学校 | 按排班在岗值守与巡逻；接收派单后到场核实、现场处置、拍照 / 语音回传、完成任务；对在岗异常判定可点「我在岗」或申请异议（10 分钟内）；查看校园地图与本人任务 | 不操作后台告警确认、广播、消警（只回传现场）；不单独处置暴力、持械、冲闯车辆，先报告求援；不参与考核裁决 | 保安<br/>patrol（李卫东） |
-| **学校安全负责人**<br/>学校保卫处 | 本校告警第一接收人与处置人：确认 / 误报 / 转现场、广播、派单、跟踪现场、消警归档、生成事件报告；复核保安在岗异议（采信 / 不采信）；接收一级上报，安排顶岗并督促整改；维护本校阈值与通知对象；查看校园地图、实时监控、预防中心与智能助手 | 不直接决定跨校区人员考核；不替代校长做对外决策；不直接拦车、抓捕或做医疗诊断 | 学校安全负责人<br/>manager（周敏） |
-| **区域安全负责人**<br/>保安公司 | 多校区服务质量与履约统筹：查看各校区响应时效、闭环率、设备在线；接收二级上报（累计 ≥2 次或仍未整改），确认计入月报考核并推动排班整改；设备管理；系统管理（用户 / 校区 / 阈值 / 通知升级）；可对事件升级督办、切换查看东 / 西校区校园地图 | 不直接指挥单次告警现场处置（由学校安全负责人处置）；不替代学校做校内资源协调 | 区域安全负责人<br/>ops（罗立成） |
+| **学校安全负责人**<br/>学校保卫处 | 本校告警第一接收人与处置人：确认 / 误报 / 转现场、广播、派单、跟踪现场、消警归档、生成事件报告；复核保安在岗异议（采信 / 不采信）；接收一级上报，安排顶岗并督促整改；维护本校阈值与通知对象；查看本校校园地图（仅本校及所属校区）、实时监控、预防中心与智能助手 | 不直接决定跨校区人员考核；不替代校长做对外决策；不直接拦车、抓捕或做医疗诊断 | 学校安全负责人<br/>manager（周敏） |
+| **区域安全负责人**<br/>保安公司 | 多校区服务质量与履约统筹：查看各校区响应时效、闭环率、设备在线；接收二级上报（累计 ≥2 次或仍未整改），确认计入月报考核并推动排班整改；设备管理；系统管理（用户 / 校区 / 阈值 / 通知升级）；可对事件升级督办；默认「全域总览」查看所有学校并点击进入校区校园地图 | 不直接指挥单次告警现场处置（由学校安全负责人处置）；不替代学校做校内资源协调 | 区域安全负责人<br/>ops（罗立成） |
 | **校长 / 分管领导**<br/>学校 | 重大事件第一时间知情、决策与对外沟通 | 不处理日常告警；只收重大事件通知与月报 | PRD 目标角色，原型无账号 |
 | **师生**<br/>学校 | 听到广播后按指引撤离或避险；发现异常可告知老师或值班室 | 不操作平台 | 无账号 |
 
@@ -310,6 +310,13 @@
 4. **派单到场**：学校安全负责人派给同校区最近在线保安，附位置、路线与注意事项；保安在我的任务页响应处理、打卡、回传。
 5. **跟踪升级**：派单后超时未签收先提醒学校安全负责人；重大事件（明火蔓延、人员受困、暴力伤人、车辆闯入冲撞）升级同步区域安全负责人，并由学校安全负责人通知校长 / 分管领导；地区运营侧由区域安全负责人统筹。
 6. **消警归档**：学校安全负责人确认安全后消警并自动生成记录；误报选原因标签进入数据回流。
+
+### 校园地图与全域总览流程（按学校数据范围隔离）
+
+1. **区域安全负责人 · 全域总览**：登录后默认进入 `/map`「全域总览」，在同一张真实地图上查看所有学校（明德实验学校东 / 西校区、启明中学）的范围、实时状态与右侧学校汇总；点击学校区域或名称进入该校校区地图，查看区域色块、点位详情并可切换大屏模式；不直接确认 / 派单 / 消警，必要时升级督办。
+2. **学校安全负责人 · 本校范围**：登录后仅可查看本校（明德实验学校）及所属东 / 西校区，不展示其他学校；从校园安全工作台或侧边栏进入校园地图，查看本校区域状态、告警、设备、保安与巡逻点位，点击告警可跳转告警中心处置，并可进入大屏模式。
+3. **保安 · 本校区只读**：登录后仅可查看本人所属校区地图，不展示其他学校 / 校区，不可切换学校；可从「我的任务」页进入校园地图查看本校区区域状态与点位详情，不操作后台告警与配置。
+4. **地图状态与流转**：系统按告警、设备在线、保安在岗与巡逻超时实时计算区域状态（告警中 / 需关注 / 正常）；告警流转仍由学校安全负责人确认 / 派单 / 消警，保安在现场任务页响应回传，区域安全负责人同步查看并在大屏与运营页统筹。
 
 ### 四类场景信息流转（谁收到、谁确认、谁处置、升级给谁）
 
