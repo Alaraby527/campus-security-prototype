@@ -400,7 +400,7 @@ export const Layout: React.FC = () => {
       return <Navigate to="/agent" replace />;
     }
     return (
-      <div className="relative flex min-h-[100svh] items-center justify-center bg-[#dfe9e6] sm:p-6">
+      <div className="relative flex min-h-[100svh] items-center justify-center bg-[#E7ECF2] sm:p-6">
         {!isSmallScreen ? (
           <button
             type="button"
@@ -474,7 +474,7 @@ export const Layout: React.FC = () => {
       );
     }
     return (
-      <div className="relative flex min-h-[100svh] items-center justify-center bg-[#dfe9e6] sm:p-6">
+      <div className="relative flex min-h-[100svh] items-center justify-center bg-[#E7ECF2] sm:p-6">
         {!isSmallScreen ? (
           <Link
             to={ROLE_HOME[currentUser.role]}

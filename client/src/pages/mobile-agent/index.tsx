@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
-  ArrowRightLeft,
   Brain,
   CheckCircle2,
   ChevronRight,
@@ -14,8 +13,8 @@ import {
   MapPin,
   MessageCircle,
   Mic,
-  Monitor,
   Phone,
+  RotateCcw,
   Send,
   ShieldCheck,
   Sparkles,
@@ -25,6 +24,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { MobileTabBar, mobileBottomTabsOf } from '@/components/mobile-tab-bar';
 import { LevelBadge } from '@/components/security/badges';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,7 +33,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { Switch } from '@/components/ui/switch';
 import { useNow } from '@/hooks/use-now';
 import {
   cancelAgentPendingAction,
@@ -75,7 +74,7 @@ const MEMORY_OFF_KEY = 'campus-safety-agent-memory-off-v1';
 const THREAD_KEY = 'campus-safety-agent-thread-v1';
 
 type AgentTab = 'today' | 'chat' | 'tasks' | 'campuses' | 'reports' | 'memories' | 'me';
-type TabIcon = React.ComponentType<{ className?: string }>;
+type TabIcon = React.ComponentType<{ className?: string; strokeWidth?: number }>;
 
 const ALL_TABS: {
   id: AgentTab;
@@ -157,6 +156,13 @@ const formatElapsed = (ms: number): string => {
   if (minutes < 60) return `${minutes} 分钟`;
   const hours = Math.floor(minutes / 60);
   return `${hours} 小时 ${minutes % 60} 分钟`;
+};
+
+const remainText = (deadline: string | undefined, now: number): string | null => {
+  if (!deadline) return null;
+  const diff = Math.max(0, Math.floor((new Date(deadline).getTime() - now) / 1000));
+  if (diff <= 0) return '已超时';
+  return `${String(Math.floor(diff / 60)).padStart(2, '0')}:${String(diff % 60).padStart(2, '0')}`;
 };
 
 const greetingOf = (hour: number): string => {
@@ -253,7 +259,7 @@ const ReportPreviewCard: React.FC<{
 }> = ({ report, tag, onOpen, onCopy }) => (
   <div className="rounded-2xl border border-border bg-white p-4">
     <div className="flex items-start gap-3">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#eef5f3] text-primary">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#E6EEF8] text-primary">
         <FileText className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
@@ -275,9 +281,9 @@ const ReportPreviewCard: React.FC<{
         </p>
       </div>
     </div>
-    <div className="mt-3 space-y-1.5 rounded-2xl bg-[#f7faf9] p-3">
+    <div className="mt-3 space-y-1.5 rounded-2xl bg-[#F7F9FC] p-3">
       {report.sections.slice(0, 2).map((section) => (
-        <p key={section.heading} className="truncate text-[12px] leading-relaxed text-[#294642]">
+        <p key={section.heading} className="truncate text-[12px] leading-relaxed text-[#172736]">
           <span className="font-medium">{section.heading}：</span>
           {section.lines[0]}
         </p>
@@ -331,13 +337,10 @@ const MobileAgentPage: React.FC = () => {
   const isOps = role === 'ops';
   const isSafety = role === 'safety';
 
-  const bottomTabIds: AgentTab[] = isPatrol
-    ? ['today', 'tasks', 'me']
-    : isOps
-      ? ['today', 'campuses', 'reports', 'me']
-      : ['today', 'tasks', 'reports', 'me'];
+  const bottomTabItems = mobileBottomTabsOf(role);
+  const bottomTabIds: AgentTab[] = bottomTabItems.map((item) => item.id as AgentTab);
   const allowedTabIds: AgentTab[] = isPatrol
-    ? bottomTabIds
+    ? [...bottomTabIds, 'memories']
     : [...bottomTabIds, 'chat', 'memories'];
 
   const rawTab = searchParams.get('tab') as AgentTab | null;
@@ -352,6 +355,7 @@ const MobileAgentPage: React.FC = () => {
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
+  const [roleOpen, setRoleOpen] = useState(false);
   const [reportKind, setReportKind] = useState<'daily' | 'weekly' | null>(null);
   const [auditLogs, setAuditLogs] = useState<AgentAuditLog[]>([]);
   const [memoryOff, setMemoryOff] = useState<string[]>(() => loadMemoryOff());
@@ -430,6 +434,10 @@ const MobileAgentPage: React.FC = () => {
   }, [tab, currentUser?.id]);
 
   useEffect(() => {
+    if (isPatrol && tab === 'tasks') navigate('/mobile?tab=pending', { replace: true });
+  }, [isPatrol, tab, navigate]);
+
+  useEffect(() => {
     if (!currentUser) return;
     setMessages(loadThread(currentUser.id));
     setInput('');
@@ -481,6 +489,8 @@ const MobileAgentPage: React.FC = () => {
   }, [currentUser?.id, isPatrol, member, myTasks, state.guardReminders, tab]);
 
   if (!currentUser) return null;
+  // 巡逻员的「待办」统一由移动端任务页承载，这里不渲染旧版待办列表
+  if (isPatrol && tab === 'tasks') return null;
 
   const roleLabel = ROLE_LABELS[role];
   const campus = isOps ? null : campusOf(currentUser.campusId);
@@ -789,7 +799,6 @@ const MobileAgentPage: React.FC = () => {
       : ['为什么判为 L3？', '生成今日安全日报', '派最近的保安去现场', '播报疏散广播', '今天还有哪些待处理？'];
 
   const tabMeta = ALL_TABS.find((item) => item.id === tab) ?? ALL_TABS[0];
-  const bottomTabs = ALL_TABS.filter((item) => bottomTabIds.includes(item.id));
 
   const primaryCard = isPatrol ? (
     activeReminder ? (
@@ -811,12 +820,12 @@ const MobileAgentPage: React.FC = () => {
           <MapPin className="size-4 shrink-0" />
           {activeReminder.buildingName} · {activeReminder.areaName}
         </p>
-        <div className="mt-3 rounded-2xl bg-[#eef5f3] p-3">
+        <div className="mt-3 rounded-2xl bg-[#E6EEF8] p-3">
           <p className="flex items-center gap-1.5 text-[12px] font-medium text-primary">
             <Sparkles className="size-3.5" /> 为什么现在提醒你
           </p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-[#294642]">{brief.whyPrimary}</p>
-          <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-[#294642]">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-[#172736]">{brief.whyPrimary}</p>
+          <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-[#172736]">
             <span className="font-medium">建议：</span>
             {topAdvice}
           </p>
@@ -853,12 +862,12 @@ const MobileAgentPage: React.FC = () => {
           <MapPin className="size-4 shrink-0" />
           {campusLabel} · {topTask.location}
         </p>
-        <div className="mt-3 rounded-2xl bg-[#eef5f3] p-3">
+        <div className="mt-3 rounded-2xl bg-[#E6EEF8] p-3">
           <p className="flex items-center gap-1.5 text-[12px] font-medium text-primary">
             <Sparkles className="size-3.5" /> 为什么现在提醒你
           </p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-[#294642]">{brief.whyPrimary}</p>
-          <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-[#294642]">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-[#172736]">{brief.whyPrimary}</p>
+          <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-[#172736]">
             <span className="font-medium">建议：</span>
             {topAdvice}
           </p>
@@ -887,11 +896,11 @@ const MobileAgentPage: React.FC = () => {
         <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">
           值班室派了新任务，我会第一时间在这里提醒你。
         </p>
-        <div className="mt-3 rounded-2xl bg-[#eef5f3] p-3">
+        <div className="mt-3 rounded-2xl bg-[#E6EEF8] p-3">
           <p className="flex items-center gap-1.5 text-[12px] font-medium text-primary">
             <Sparkles className="size-3.5" /> 建议
           </p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-[#294642]">{topAdvice}</p>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-[#172736]">{topAdvice}</p>
         </div>
       </>
     )
@@ -917,12 +926,12 @@ const MobileAgentPage: React.FC = () => {
         {campusOf(topEvent.campusId)?.shortName ?? ''} {topEvent.buildingName}{' '}
         {topEvent.floor} {topEvent.areaName}
       </p>
-      <div className="mt-3 rounded-2xl bg-[#eef5f3] p-3">
+      <div className="mt-3 rounded-2xl bg-[#E6EEF8] p-3">
         <p className="flex items-center gap-1.5 text-[12px] font-medium text-primary">
           <Sparkles className="size-3.5" /> 为什么现在提醒你
         </p>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-[#294642]">{brief.whyPrimary}</p>
-        <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-[#294642]">
+        <p className="mt-1.5 text-[13px] leading-relaxed text-[#172736]">{brief.whyPrimary}</p>
+        <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-[#172736]">
           <span className="font-medium">建议：</span>
           {topAdvice}
         </p>
@@ -984,173 +993,302 @@ const MobileAgentPage: React.FC = () => {
     toast.info(brief.headline);
   };
 
+  const switchToPc = (): void => {
+    if (isEmbedded) {
+      window.parent.postMessage(
+        { type: 'cs-switch-to-pc', path: ROLE_HOME[role] },
+        window.location.origin,
+      );
+    } else {
+      setMode('pc');
+      navigate(ROLE_HOME[role]);
+    }
+  };
+
+  const headerEyebrow =
+    tab === 'today'
+      ? `安盾 · ${isPatrol ? '值守助手' : isOps ? '区域安全助手' : '校园安全助手'} · ${campusLabel}`
+      : tab === 'memories'
+        ? '安盾 · 长期记忆'
+        : tab === 'tasks'
+          ? isPatrol
+            ? '安盾 · 今日待办'
+            : '安盾 · 校园安全'
+          : tab === 'campuses'
+            ? '安盾 · 区域安全'
+            : tab === 'reports'
+              ? '安盾 · 自动报告'
+              : '安盾 · 值守助手';
+
+  const headerTitle =
+    tab === 'today'
+      ? `${greeting}，${currentUser.name}`
+      : tab === 'memories'
+        ? '安盾记得的事'
+        : tab === 'me'
+          ? '我的'
+          : tab === 'tasks'
+            ? isPatrol
+              ? '待办'
+              : '告警待办'
+            : tabMeta.title;
+
+  const headerSub =
+    tab === 'today'
+      ? isPatrol
+        ? `${dateLabel} · 有事我会主动告诉你`
+        : isOps
+          ? `${brief.periodLabel} · 跨校区异常和周报我先替你看一遍`
+          : `${brief.periodLabel} · 只把需要你决定的事放最前面`
+      : tab === 'memories'
+        ? '来自你的角色、班次和最近处理的事'
+        : tab === 'me'
+          ? '账号、记忆与演示设置'
+          : tabMeta.subtitle;
+
+  const auditTodayCount = auditLogs.filter((log) => {
+    const t = new Date(log.at);
+    const n = new Date(now);
+    return (
+      t.getFullYear() === n.getFullYear() &&
+      t.getMonth() === n.getMonth() &&
+      t.getDate() === n.getDate()
+    );
+  }).length;
+
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#f4f7f6] text-foreground">
-      <header className="relative shrink-0 overflow-hidden bg-[#0B3B37] px-4 pb-4 pt-4 text-white">
-        <div className="pointer-events-none absolute -right-6 -top-10 size-28 rounded-full bg-white/10 blur-2xl" />
-        <div className="relative flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10">
-              <Sparkles className="size-4.5" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-[14px] font-semibold leading-tight">
-                {isPatrol ? '安盾 · 值守助手' : isOps ? '安盾 · 区域安全助手' : '安盾 · 校园安全助手'}
-              </p>
-              <p className="mt-0.5 truncate text-[11px] text-white/60">
-                {roleLabel} · {campusLabel}
-              </p>
-            </div>
+    <div className="flex h-full min-h-0 flex-col bg-[#F2F4F1] text-[#10202F]">
+      {tab === 'chat' ? (
+        <header className="flex shrink-0 items-center gap-[11px] px-5 pt-4">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-[13px] bg-[#124A86] text-white">
+            <Sparkles className="size-5" strokeWidth={1.9} />
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-[17px] font-semibold leading-tight">安盾</h1>
+            <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#55677A]">
+              <i className="block size-1.5 rounded-full bg-[#2E9E6B]" />
+              值守助手 · 在线
+            </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {!isPatrol && tab !== 'chat' ? (
+        </header>
+      ) : (
+        <header className="flex shrink-0 items-start justify-between gap-2.5 px-5 pt-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#55677A]">
+              <span className="size-1.5 shrink-0 rounded-full bg-[#124A86]" />
+              <span className="truncate">{headerEyebrow}</span>
+            </div>
+            <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-[-0.02em]">
+              {headerTitle}
+            </h1>
+            <p className="mt-1 text-[13px] text-[#55677A]">{headerSub}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 pt-1">
+            {!isPatrol ? (
               <button
                 type="button"
                 onClick={() => setTab('chat')}
-                className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[12px] font-medium text-white/90 active:bg-white/20"
+                className="inline-flex h-9 items-center gap-1 rounded-full border border-[#0f1f2e14] bg-white px-3 text-[12px] font-semibold text-[#124A86] transition-colors active:bg-[#E6EEF8]"
               >
                 <MessageCircle className="size-3.5" /> 问安盾
               </button>
             ) : null}
-            <span className="rounded-full border border-white/10 bg-white/10 px-2.5 py-1 text-[12px] tnum text-white/85">
-              {timeLabel}
-            </span>
-            <span className="flex size-8 items-center justify-center rounded-full bg-white/15 text-[13px] font-semibold text-white">
+            <span className="flex size-[42px] items-center justify-center rounded-full bg-[#124A86] text-[16px] font-semibold text-white">
               {currentUser.name.slice(0, 1)}
             </span>
           </div>
-        </div>
+        </header>
+      )}
 
-        {tab === 'today' ? (
-          <>
-            <p className={cn('mt-4 text-white/55', isPatrol ? 'text-[14px]' : 'text-[11px]')}>
-              {dateLabel}
-            </p>
-            <h1
-              className={cn(
-                'mt-1 font-semibold leading-tight',
-                isPatrol ? 'text-[27px]' : 'text-[24px]',
-              )}
-            >
-              {greeting}，{currentUser.name}
-            </h1>
-            <p className={cn('mt-1 text-white/70', isPatrol ? 'text-[15px]' : 'text-[13px]')}>
-              {isPatrol
-                ? '有事我会主动告诉你'
-                : isOps
-                  ? `${brief.periodLabel} · 跨校区异常和周报我先替你看一遍`
-                  : `${brief.periodLabel} · 只把需要你决定的事放最前面`}
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="mt-4 text-[24px] font-semibold leading-tight">{tabMeta.title}</h1>
-            <p className="mt-1 text-[13px] text-white/65">{tabMeta.subtitle}</p>
-          </>
-        )}
-      </header>
-
-      <main ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4">
+      <main ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-1">
         {tab === 'today' && isPatrol ? (
-          <div className="space-y-4">
-            <div className="flex items-start gap-3">
-              <span className="mt-1 flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <Sparkles className="size-5" />
-              </span>
-              <section className="min-w-0 flex-1 rounded-3xl rounded-tl-md border border-border bg-white p-4">
-                <p className="mb-2 text-[14px] font-semibold text-primary">安盾</p>
+          <div>
+            <section className="mt-5 rounded-[24px] border border-[#0f1f2e14] bg-white p-[18px] shadow-[0_18px_36px_-28px_rgba(18,74,134,.35)]">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-[38px] shrink-0 items-center justify-center rounded-[13px] bg-[#124A86] text-white">
+                  <Sparkles className="size-[19px]" strokeWidth={1.9} />
+                </span>
+                <span className="text-[15px] font-bold">安盾</span>
                 {activeReminder ? (
-                  <>
-                    <p className="text-[18px] font-semibold leading-snug">
-                      {activeReminder.status === 'reminded'
-                        ? '这边有一条在岗提醒。'
-                        : '你的在岗异议正在等队长核实。'}
-                    </p>
-                    <p className="mt-2 flex items-center gap-2 text-[16px] text-foreground">
-                      <MapPin className="size-5 shrink-0 text-muted-foreground" />
-                      {activeReminder.buildingName} · {activeReminder.areaName}
-                    </p>
-                    <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                      {activeReminder.status === 'reminded'
-                        ? '如果你正在岗位上，点“我在岗”。觉得提醒不对，去待办里说明原因。'
-                        : '你已经说明了情况，队长正在核实。可以去待办看进度。'}
-                    </p>
-                    <div className="mt-4 space-y-2">
-                      {activeReminder.status === 'reminded' ? (
-                        <Button
-                          className="h-14 w-full rounded-2xl text-[18px] font-semibold"
+                  <span
+                    className={cn(
+                      'rounded-full border px-2 py-[3px] text-[12px] font-semibold leading-tight',
+                      activeReminder.status === 'reminded'
+                        ? 'border-[#F4D6B4] bg-[#FFF6EA] text-[#A8561A]'
+                        : 'border-[#C9D8EA] bg-[#F4F8FC] text-[#124A86]',
+                    )}
+                  >
+                    {activeReminder.status === 'reminded' ? '在岗提醒' : '已申请异议'}
+                  </span>
+                ) : topTask ? (
+                  <span className="rounded-full border border-[#F4D6B4] bg-[#FFF6EA] px-2 py-[3px] text-[12px] font-semibold leading-none text-[#A8561A]">
+                    {topTask.status === 'pending' ? '新任务待处理' : '任务进行中'}
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-[#C4E3D3] bg-[#EAF5EF] px-2 py-[3px] text-[12px] font-semibold leading-none text-[#1B8055]">
+                    当前无待办
+                  </span>
+                )}
+                <span className="tnum ml-auto text-[12px] text-[#8494A3]">
+                  {activeReminder
+                    ? clockOf(activeReminder.createdAt)
+                    : topTask
+                      ? clockOf(topTask.createdAt)
+                      : timeLabel}
+                </span>
+              </div>
+
+              {activeReminder ? (
+                <>
+                  <h2 className="mt-4 text-[22px] font-bold leading-[1.3] tracking-[-0.015em]">
+                    {activeReminder.status === 'reminded'
+                      ? '这边有一条在岗提醒。'
+                      : '你的异议正在等队长核实。'}
+                  </h2>
+                  <p className="mt-2.5 flex items-center gap-1.5 text-[15px] text-[#2c3f52]">
+                    <MapPin className="size-[17px] shrink-0 text-[#55677A]" strokeWidth={1.9} />
+                    {activeReminder.buildingName} · {activeReminder.areaName}
+                  </p>
+                  <p className="mt-2.5 text-[14.5px] leading-[1.65] text-[#55677A]">
+                    {activeReminder.status === 'reminded'
+                      ? '如果你正在岗位上，点「我在岗」；觉得提醒不对，去待办里说明原因。'
+                      : '你已经说明了情况，队长正在核实。可以去待办看进度。'}
+                  </p>
+                  {activeReminder.status === 'reminded' &&
+                  remainText(activeReminder.appealDeadline, now) ? (
+                    <span className="tnum mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#F4D6B4] bg-[#FFF6EA] px-2.5 py-1.5 text-[12.5px] font-semibold leading-none text-[#A8561A]">
+                      <Clock3 className="size-3.5" strokeWidth={2} />
+                      还剩 {remainText(activeReminder.appealDeadline, now)} 可申请异议
+                    </span>
+                  ) : null}
+                  <div className="mt-4 grid grid-cols-[1.25fr_1fr] gap-2.5">
+                    {activeReminder.status === 'reminded' ? (
+                      <>
+                        <button
+                          type="button"
                           onClick={() => {
                             guardRespond(activeReminder.id);
                             toast.success('已确认在岗，提醒关闭，不计考核');
                           }}
+                          className="flex h-12 items-center justify-center gap-1.5 rounded-[15px] bg-[#124A86] text-[16px] font-semibold tracking-[0.01em] text-white transition-colors active:bg-[#0B3A6B]"
                         >
-                          我在岗
-                        </Button>
-                      ) : null}
-                      <Button
-                        asChild
-                        variant={activeReminder.status === 'reminded' ? 'outline' : 'default'}
-                        className="h-14 w-full rounded-2xl text-[17px] font-semibold"
-                      >
-                        <Link to="/mobile?tab=active">
-                          {activeReminder.status === 'reminded' ? '去待办看看' : '查看进度'}
+                          <CheckCircle2 className="size-[18px]" strokeWidth={2.3} /> 我在岗
+                        </button>
+                        <Link
+                          to="/mobile?tab=active"
+                          className="flex h-12 items-center justify-center rounded-[15px] border border-[#0f1f2e24] bg-white text-[16px] font-semibold tracking-[0.01em] text-[#10202F] transition-colors active:bg-[#F4F8FC]"
+                        >
+                          去待办看看
                         </Link>
-                      </Button>
-                    </div>
-                  </>
-                ) : topTask ? (
-                  <>
-                    <p className="text-[18px] font-semibold leading-snug">
-                      {topTask.status === 'pending'
-                        ? '先处理这件事。'
-                        : topTask.status === 'accepted'
-                          ? '你已经开始处理这件事。'
-                          : '你已经到现场了。'}
-                    </p>
-                    <p className="mt-2 text-[17px] font-medium leading-snug">{topTask.title}</p>
-                    <p className="mt-2 flex items-center gap-2 text-[16px] text-foreground">
-                      <MapPin className="size-5 shrink-0 text-muted-foreground" />
-                      {topTask.location}
-                    </p>
-                    <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                      {topTask.status === 'pending'
-                        ? '点“去处理”查看现场指引。'
-                        : topTask.status === 'accepted'
-                          ? '到现场后点“到场打卡”。'
-                          : '处理好后拍照或写下情况，再点“确认做完了”。'}
-                    </p>
-                    <Button
-                      asChild
-                      className="mt-4 h-14 w-full rounded-2xl text-[18px] font-semibold"
-                    >
-                      <Link
-                        to={`/mobile?tab=${topTask.status === 'pending' ? 'pending' : 'active'}`}
-                      >
-                        {topTask.status === 'pending' ? '去处理' : '继续处理'}
-                      </Link>
-                    </Button>
-                  </>
-                ) : (
-                  <p className="text-[18px] leading-relaxed">
-                    现在没有要处理的任务。新任务来了，我会主动提醒你。
+                      </>
+                    ) : (
+                      <>
+                        <Link
+                          to="/mobile?tab=active"
+                          className="flex h-12 items-center justify-center rounded-[15px] bg-[#124A86] text-[16px] font-semibold tracking-[0.01em] text-white transition-colors active:bg-[#0B3A6B]"
+                        >
+                          查看进度
+                        </Link>
+                        <Link
+                          to="/mobile?tab=active"
+                          className="flex h-12 items-center justify-center rounded-[15px] border border-[#0f1f2e24] bg-white text-[16px] font-semibold tracking-[0.01em] text-[#10202F] transition-colors active:bg-[#F4F8FC]"
+                        >
+                          去待办看看
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                </>
+              ) : topTask ? (
+                <>
+                  <h2 className="mt-4 text-[22px] font-bold leading-[1.3] tracking-[-0.015em]">
+                    {topTask.title}
+                  </h2>
+                  <p className="mt-2.5 flex items-center gap-1.5 text-[15px] text-[#2c3f52]">
+                    <MapPin className="size-[17px] shrink-0 text-[#55677A]" strokeWidth={1.9} />
+                    {campusLabel} · {topTask.location}
                   </p>
-                )}
-              </section>
-            </div>
+                  <p className="mt-2.5 text-[14.5px] leading-[1.65] text-[#55677A]">
+                    {topTask.status === 'pending'
+                      ? '点「去处理」查看现场指引。'
+                      : topTask.status === 'accepted'
+                        ? '到现场后点「到场打卡」。'
+                        : '处理好后拍照或写下情况，再点「做完了」。'}
+                  </p>
+                  <div className="mt-4 grid grid-cols-[1.25fr_1fr] gap-2.5">
+                    <Link
+                      to={`/mobile?tab=${topTask.status === 'pending' ? 'pending' : 'active'}`}
+                      className="flex h-12 items-center justify-center rounded-[15px] bg-[#124A86] text-[16px] font-semibold tracking-[0.01em] text-white transition-colors active:bg-[#0B3A6B]"
+                    >
+                      {topTask.status === 'pending' ? '去处理' : '继续处理'}
+                    </Link>
+                    <a
+                      href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}
+                      className="flex h-12 items-center justify-center gap-1.5 rounded-[15px] border border-[#0f1f2e24] bg-white text-[16px] font-semibold tracking-[0.01em] text-[#10202F] transition-colors active:bg-[#F4F8FC]"
+                    >
+                      <Phone className="size-4" strokeWidth={1.9} /> 打给值班室
+                    </a>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h2 className="mt-4 text-[22px] font-bold leading-[1.3] tracking-[-0.015em]">
+                    今天的任务都做完了
+                  </h2>
+                  <p className="mt-2.5 text-[14.5px] leading-[1.65] text-[#55677A]">
+                    值班室派了新任务，我会第一时间在这里提醒你。{topAdvice}
+                  </p>
+                </>
+              )}
+            </section>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <Button
-                variant="outline"
-                className="h-14 w-full rounded-2xl px-2 text-[16px]"
+            {(() => {
+              const nextTask = activeReminder ? topTask : openTasks[1];
+              if (!nextTask) return null;
+              return (
+                <>
+                  <div className="mt-7 flex items-baseline justify-between px-0.5">
+                    <b className="text-[14px] font-semibold">接下来</b>
+                    <span className="text-[12px] text-[#8494A3]">
+                      今天还有 {openTasks.length} 件
+                    </span>
+                  </div>
+                  <Link
+                    to={`/mobile?tab=${nextTask.status === 'pending' ? 'pending' : 'active'}`}
+                    className="mt-2.5 flex items-center gap-3 rounded-[20px] border border-[#0f1f2e14] bg-white px-3.5 py-[13px] transition-colors active:bg-[#F4F8FC]"
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-[13px] bg-[#E6EEF8] text-[#124A86]">
+                      <ClipboardList className="size-[19px]" strokeWidth={1.9} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <b className="block truncate text-[16px] font-semibold leading-snug">
+                        {nextTask.title}
+                      </b>
+                      <span className="mt-1 block truncate text-[13px] text-[#55677A]">
+                        {nextTask.kind === 'alarm' ? '告警处置' : '日常巡检'} ·{' '}
+                        {clockOf(nextTask.createdAt)} 派给你
+                      </span>
+                    </span>
+                    <ChevronRight className="size-[18px] shrink-0 text-[#8494A3]" strokeWidth={2} />
+                  </Link>
+                </>
+              );
+            })()}
+
+            <div className="mt-4 flex gap-2.5">
+              <button
+                type="button"
                 onClick={speakBrief}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#0f1f2e24] bg-white px-[17px] text-[15px] font-semibold text-[#10202F] transition-colors active:bg-[#F4F8FC]"
               >
-                <Volume2 className="size-5 shrink-0" /> 听一遍
-              </Button>
-              <Button asChild variant="outline" className="h-14 w-full rounded-2xl px-2 text-[16px]">
-                <a href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}>
-                  <Phone className="size-5 shrink-0" /> 打给值班室
-                </a>
-              </Button>
+                <Volume2 className="size-[18px] text-[#124A86]" strokeWidth={1.9} /> 听一遍
+              </button>
+              <a
+                href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#0f1f2e24] bg-white px-[17px] text-[15px] font-semibold text-[#10202F] transition-colors active:bg-[#F4F8FC]"
+              >
+                <Phone className="size-[17px] text-[#124A86]" strokeWidth={1.9} /> 打给值班室
+              </a>
             </div>
           </div>
         ) : null}
@@ -1304,79 +1442,68 @@ const MobileAgentPage: React.FC = () => {
         ) : null}
 
         {tab === 'chat' ? (
-          <div className="space-y-5">
-            <button
-              type="button"
-              onClick={() => setTab('today')}
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-primary"
-            >
-              ← 返回今天
-            </button>
+          <div className="flex flex-col gap-4 pb-2 pt-5">
             {messages.length === 0 && !thinking ? (
-              <section className="rounded-3xl border border-border bg-white p-4">
-                <div className="flex items-center gap-2">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <Sparkles className="size-4" />
-                  </span>
-                  <div>
-                    <p className="text-[16px] font-semibold">我是安盾，你的随身安全助手</p>
-                    <p className="text-[12px] text-muted-foreground">
-                      不用每次重新交代背景，我记得你的角色和最近在盯的事
-                    </p>
-                  </div>
+              <div className="flex items-start gap-[9px]">
+                <span className="mt-0.5 flex size-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[#E6EEF8] text-[#124A86]">
+                  <Sparkles className="size-4" strokeWidth={1.9} />
+                </span>
+                <div className="rounded-[7px_20px_20px_20px] border border-[#0f1f2e14] bg-white px-[15px] py-3 text-[15px] leading-[1.65] text-[#1c2c3c]">
+                  我是安盾，你的随身安全助手。可以直接问我今天的风险、任务和日报；也可以让我派单、播报广播或确认任务——写操作都会先给你「待确认动作」卡，确认后才执行。
                 </div>
-                <div className="mt-3 rounded-2xl bg-[#eef5f3] p-3 text-[13px] leading-relaxed text-[#294642]">
-                  可以直接问我今天的风险、任务和日报；也可以让我派单、播报广播或确认任务——写操作都会先给你「待确认动作」卡，确认后才执行。
-                </div>
-              </section>
+              </div>
             ) : null}
 
             {messages.map((message) =>
               message.role === 'user' ? (
                 <div key={message.id} className="flex justify-end">
-                  <div className="max-w-[82%] rounded-2xl rounded-br-md bg-[#0B3B37] px-3.5 py-2.5 text-[15px] leading-relaxed text-white">
+                  <div className="max-w-[84%] whitespace-pre-line rounded-[20px_20px_7px_20px] bg-[#124A86] px-[15px] py-[11px] text-[15px] leading-[1.55] text-white">
                     {message.content}
                   </div>
                 </div>
               ) : (
-                <div key={message.id} className="flex items-start gap-2">
-                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <Sparkles className="size-4" />
+                <div key={message.id} className="flex items-start gap-[9px]">
+                  <span className="mt-0.5 flex size-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[#E6EEF8] text-[#124A86]">
+                    <Sparkles className="size-4" strokeWidth={1.9} />
                   </span>
-                  <div className="max-w-[86%] space-y-2">
-                    <div className="whitespace-pre-line rounded-2xl rounded-tl-md border border-border bg-white px-3.5 py-2.5 text-[15px] leading-relaxed text-[#294642]">
+                  <div className="min-w-0 flex-1 space-y-2.5">
+                    <div className="max-w-[92%] whitespace-pre-line rounded-[7px_20px_20px_20px] border border-[#0f1f2e14] bg-white px-[15px] py-3 text-[15px] leading-[1.65] text-[#1c2c3c]">
                       {message.content}
                       {message.sources?.length ? (
-                        <div className="mt-2 border-t border-border/70 pt-1.5 text-[12px] leading-relaxed text-muted-foreground">
+                        <div className="mt-2.5 border-t border-[#0f1f2e14] pt-2.5 text-[12px] leading-relaxed text-[#8494A3]">
                           依据：{message.sources.join(' · ')}
                         </div>
                       ) : null}
                     </div>
                     {message.pendingAction ? (
-                      <div className="rounded-2xl border border-primary/25 bg-white p-3 shadow-sm">
-                        <p className="flex items-center gap-1.5 text-[13px] font-medium text-primary">
-                          <ShieldCheck className="size-3.5" /> 待确认动作 ·{' '}
-                          {message.pendingAction.title}
+                      <div className="rounded-[20px] border border-[#124A8629] bg-[#F4F8FC] px-[15px] py-3.5">
+                        <p className="flex items-center gap-1.5 text-[12px] font-bold tracking-[0.02em] text-[#124A86]">
+                          <ShieldCheck className="size-[15px]" strokeWidth={2} /> 待确认动作
+                          <span className="ml-auto rounded-full border border-[#F4D6B4] bg-white px-2 py-0.5 text-[11px] font-semibold leading-tight text-[#A8561A]">
+                            写操作
+                          </span>
                         </p>
-                        <p className="mt-1.5 text-[14px] leading-relaxed text-[#294642]">
+                        <b className="mt-2 block text-[16px] font-semibold leading-snug">
+                          {message.pendingAction.title}
+                        </b>
+                        <p className="mt-1 text-[13.5px] leading-[1.55] text-[#55677A]">
                           {message.pendingAction.description}
                         </p>
-                        <div className="mt-3 flex gap-2">
-                          <Button
-                            size="sm"
-                            className="h-9 flex-1 rounded-xl text-[14px]"
-                            onClick={() => confirmPendingAction(message.id)}
-                          >
-                            {message.pendingAction.confirmLabel}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-9 flex-1 rounded-xl text-[14px]"
+                        <div className="mt-3.5 grid grid-cols-[1fr_1.5fr] gap-2.5">
+                          <button
+                            type="button"
                             onClick={() => cancelPendingAction(message.id)}
+                            className="h-[46px] rounded-[14px] border border-[#0f1f2e24] bg-white text-[15px] font-semibold text-[#10202F] active:bg-[#F4F8FC]"
                           >
                             取消
-                          </Button>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => confirmPendingAction(message.id)}
+                            className="h-[46px] rounded-[14px] bg-[#124A86] text-[15px] font-semibold text-white active:bg-[#0B3A6B]"
+                          >
+                            {message.pendingAction.confirmLabel}
+                          </button>
                         </div>
                       </div>
                     ) : null}
@@ -1386,32 +1513,32 @@ const MobileAgentPage: React.FC = () => {
             )}
 
             {thinking ? (
-              <div className="flex items-start gap-2">
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <Sparkles className="size-4" />
+              <div className="flex items-start gap-[9px]">
+                <span className="mt-0.5 flex size-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[#E6EEF8] text-[#124A86]">
+                  <Sparkles className="size-4" strokeWidth={1.9} />
                 </span>
-                <div className="rounded-2xl rounded-tl-md border border-border bg-white px-3.5 py-2.5 text-[14px] text-muted-foreground">
+                <div className="rounded-[7px_20px_20px_20px] border border-[#0f1f2e14] bg-white px-[15px] py-3 text-[14px] text-[#55677A]">
                   正在查看当前数据…
                 </div>
               </div>
             ) : null}
 
-            <section>
-              <h3 className="text-[15px] font-semibold">试试这样问</h3>
-              <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2">
+              <p className="text-[12.5px] font-medium text-[#8494A3]">接着可以问</p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
                 {quickPrompts.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
                     onClick={() => sendMessage(prompt)}
                     disabled={thinking}
-                    className="rounded-full border border-border bg-white px-3 py-2 text-left text-[13px] text-[#35504d] transition-colors active:bg-primary/10 disabled:opacity-50"
+                    className="rounded-full border border-[#0f1f2e14] bg-white px-[13px] py-2.5 text-left text-[13px] font-medium leading-tight text-[#2C455C] transition-colors active:bg-[#E6EEF8] disabled:opacity-50"
                   >
                     {prompt}
                   </button>
                 ))}
               </div>
-            </section>
+            </div>
           </div>
         ) : null}
 
@@ -1425,7 +1552,7 @@ const MobileAgentPage: React.FC = () => {
                 <p className="mt-2.5 text-[21px] font-bold leading-snug">
                   {TYPE_PLAIN[activeReminder.type]}
                 </p>
-                <p className="mt-1.5 flex items-center gap-2 text-[16px] text-[#294642]">
+                <p className="mt-1.5 flex items-center gap-2 text-[16px] text-[#172736]">
                   <MapPin className="size-4 shrink-0" />
                   {activeReminder.buildingName} · {activeReminder.areaName}
                 </p>
@@ -1440,7 +1567,7 @@ const MobileAgentPage: React.FC = () => {
                     我在岗
                   </Button>
                 ) : (
-                  <p className="mt-3 rounded-2xl bg-[#eef5f3] p-3 text-[15px] text-[#294642]">
+                  <p className="mt-3 rounded-2xl bg-[#E6EEF8] p-3 text-[15px] text-[#172736]">
                     已提交异议，等待值班室核实。
                   </p>
                 )}
@@ -1480,7 +1607,7 @@ const MobileAgentPage: React.FC = () => {
                     </span>
                   </div>
                   <p className="mt-2.5 text-[20px] font-semibold leading-snug">{task.title}</p>
-                  <p className="mt-1.5 flex items-center gap-1.5 text-[16px] text-[#294642]">
+                  <p className="mt-1.5 flex items-center gap-1.5 text-[16px] text-[#172736]">
                     <MapPin className="size-4 shrink-0" />
                     {task.location}
                   </p>
@@ -1540,7 +1667,7 @@ const MobileAgentPage: React.FC = () => {
                         <ShieldCheck className="size-3.5" /> 待确认动作 ·{' '}
                         {message.pendingAction?.title}
                       </p>
-                      <p className="mt-1.5 text-[14px] leading-relaxed text-[#294642]">
+                      <p className="mt-1.5 text-[14px] leading-relaxed text-[#172736]">
                         {message.pendingAction?.description}
                       </p>
                       <div className="mt-3 flex gap-2">
@@ -1581,7 +1708,7 @@ const MobileAgentPage: React.FC = () => {
                       to={`/alerts/${event.id}`}
                       className="flex items-center gap-3 rounded-2xl border border-border bg-white px-3.5 py-3"
                     >
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#eef5f3] text-primary">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#E6EEF8] text-primary">
                         <Activity className="size-4" />
                       </span>
                       <span className="min-w-0 flex-1">
@@ -1643,15 +1770,15 @@ const MobileAgentPage: React.FC = () => {
                   </span>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2">
-                  <div className="rounded-xl bg-[#f7faf9] px-2.5 py-2">
+                  <div className="rounded-xl bg-[#F7F9FC] px-2.5 py-2">
                     <p className="text-[17px] font-semibold tnum">{row.activeCount}</p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">活跃告警</p>
                   </div>
-                  <div className="rounded-xl bg-[#f7faf9] px-2.5 py-2">
+                  <div className="rounded-xl bg-[#F7F9FC] px-2.5 py-2">
                     <p className="text-[17px] font-semibold tnum">{row.offlineDevices}</p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">离线设备</p>
                   </div>
-                  <div className="rounded-xl bg-[#f7faf9] px-2.5 py-2">
+                  <div className="rounded-xl bg-[#F7F9FC] px-2.5 py-2">
                     <p className="text-[17px] font-semibold tnum">
                       {row.onlineDuty}/{row.totalDuty}
                     </p>
@@ -1659,7 +1786,7 @@ const MobileAgentPage: React.FC = () => {
                   </div>
                 </div>
                 {row.topEvent ? (
-                  <p className="mt-3 rounded-xl bg-status-l3/5 px-3 py-2 text-[13px] leading-relaxed text-[#294642]">
+                  <p className="mt-3 rounded-xl bg-status-l3/5 px-3 py-2 text-[13px] leading-relaxed text-[#172736]">
                     当前重点：{row.topEvent.level} {row.topEvent.buildingName}{' '}
                     {TYPE_LABELS[row.topEvent.type]}（{STATUS_LABELS[row.topEvent.status]}）
                   </p>
@@ -1674,7 +1801,7 @@ const MobileAgentPage: React.FC = () => {
 
         {tab === 'reports' && !isPatrol ? (
           <div className="space-y-4">
-            <div className="rounded-2xl bg-primary/[0.06] p-3.5 text-[13px] leading-relaxed text-[#294642]">
+            <div className="rounded-2xl bg-primary/[0.06] p-3.5 text-[13px] leading-relaxed text-[#172736]">
               日报每天 20:30 自动生成，周报每周一 07:30 自动汇总。你只需要看重点、复制转发，不用自己写。
             </div>
             <ReportPreviewCard
@@ -1693,72 +1820,63 @@ const MobileAgentPage: React.FC = () => {
         ) : null}
 
         {tab === 'memories' ? (
-          <div className="space-y-4">
-            <button
-              type="button"
-              onClick={() => setTab('me')}
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-primary"
-            >
-              ← 返回我的
-            </button>
-            <section className="rounded-3xl border border-border bg-white p-4">
-              <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <Brain className="size-5" />
-                </span>
-                <div>
-                  <p className="text-[15px] font-semibold">安盾对你的长期了解</p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-                    来自你的角色、班次和最近处理过的事项。每条都可以关掉或恢复，关掉后后续简报和对话不再使用。
-                  </p>
-                </div>
-              </div>
-              <div className="mt-3 flex items-center gap-2 rounded-2xl bg-[#f1f6f4] px-3 py-2 text-[12px] text-muted-foreground">
-                <ShieldCheck className="size-3.5 shrink-0 text-primary" />
-                记忆只保存在当前浏览器；不记录视频、人脸和健康档案
-              </div>
-            </section>
-
-            <section className="space-y-2">
-              {memoryFacts.map((fact) => {
+          <div>
+            <p className="mt-3.5 text-[13.5px] leading-[1.65] text-[#55677A]">
+              每条都能关掉，关掉后简报和对话就不再使用；只存在当前浏览器，不记录视频、人脸和健康档案。
+            </p>
+            <div className="mt-5 rounded-[22px] border border-[#0f1f2e14] bg-white px-4">
+              {memoryFacts.map((fact, index) => {
                 const enabled = !memoryOff.includes(fact.id);
                 return (
                   <div
                     key={fact.id}
                     className={cn(
-                      'rounded-2xl border bg-white p-3.5 transition-opacity',
-                      enabled ? 'border-border' : 'border-border/60 opacity-55',
+                      'flex items-center gap-3 py-[15px]',
+                      index > 0 && 'border-t border-[#0f1f2e14]',
+                      !enabled && 'opacity-55',
                     )}
                   >
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="rounded-full bg-[#eef5f3] px-2 py-0.5 text-[11px] font-medium text-primary">
-                        {fact.category}
-                      </span>
-                      <Switch
-                        checked={enabled}
-                        onCheckedChange={() => toggleMemory(fact.id)}
-                        aria-label={`${enabled ? '忘掉' : '记住'}：${fact.title}`}
-                      />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-semibold leading-[1.45] break-words text-[#182a3a]">
+                        {enabled ? fact.value : '已忘掉'}
+                      </p>
+                      <p className="mt-1 text-[12px] leading-[1.4] text-[#8494A3]">
+                        {fact.category} · {fact.title}
+                      </p>
                     </div>
-                    <p className="mt-2 text-[12px] text-muted-foreground">{fact.title}</p>
-                    <p className="mt-0.5 text-[14px] font-medium leading-snug text-[#294642]">
-                      {enabled ? fact.value : '已忘掉'}
-                    </p>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={enabled}
+                      aria-label={`${enabled ? '忘掉' : '记住'}：${fact.title}`}
+                      onClick={() => toggleMemory(fact.id)}
+                      className={cn(
+                        'relative h-7 w-[46px] shrink-0 rounded-full transition-colors',
+                        enabled ? 'bg-[#124A86]' : 'bg-[#D3DBE4]',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'absolute top-[3px] block size-[22px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.18)] transition-all',
+                          enabled ? 'right-[3px]' : 'left-[3px]',
+                        )}
+                      />
+                    </button>
                   </div>
                 );
               })}
-            </section>
-
-            <div className="flex items-center justify-between px-1 text-[12px] text-muted-foreground">
-              <span>
-                已记住 {memoryFacts.length - memoryOff.length}/{memoryFacts.length} 条
+            </div>
+            <div className="mt-4 flex items-center justify-between px-1 text-[12.5px] text-[#8494A3]">
+              <span className="tnum">
+                已记住 {memoryFacts.length - memoryOff.length} / {memoryFacts.length} 条
               </span>
               {memoryOff.length > 0 ? (
                 <button
                   type="button"
                   onClick={resetMemory}
-                  className="font-medium text-primary"
+                  className="inline-flex items-center gap-1 font-semibold text-[#124A86]"
                 >
+                  <RotateCcw className="size-[13px]" strokeWidth={2} />
                   恢复全部记忆
                 </button>
               ) : null}
@@ -1767,176 +1885,105 @@ const MobileAgentPage: React.FC = () => {
         ) : null}
 
         {tab === 'me' ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-white p-3.5">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-[18px] font-semibold text-primary">
-                {currentUser.name.slice(0, 1)}
-              </span>
-              <div className="min-w-0">
-                <p className="text-[17px] font-semibold">{currentUser.name}</p>
-                <p className="mt-0.5 text-[13px] text-muted-foreground">
-                  {currentUser.title}
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-2 text-[14px] font-medium text-muted-foreground">
-                切换角色（演示）
-              </p>
-              <div className="space-y-2">
-                {users.map((user) => (
-                  <button
-                    key={user.id}
-                    type="button"
-                    onClick={() => {
-                      switchUser(user.id);
-                      setTab('today');
-                      toast.success(`已切换为 ${user.name} · ${user.roleLabel}`);
-                    }}
-                    className={cn(
-                      'flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors',
-                      user.id === currentUser.id
-                        ? 'border-primary/40 bg-primary/[0.07]'
-                        : 'border-border bg-white',
-                    )}
-                  >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                      <UserRound className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-medium">
-                        {user.name} · {user.roleLabel}
-                      </span>
-                      <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
-                        {user.title}
-                      </span>
-                    </span>
-                    {user.id === currentUser.id ? (
-                      <span className="text-[13px] font-medium text-primary">当前</span>
-                    ) : (
-                      <ArrowRightLeft className="size-4 text-muted-foreground" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {!isPatrol ? (
-              <Button
-                variant="outline"
-                className="h-12 w-full rounded-2xl justify-between px-4 text-[15px]"
-                onClick={() => setTab('memories')}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Brain className="size-4" /> 安盾记住的事
+          <div>
+            <section className="mt-5 rounded-[22px] border border-[#0f1f2e14] bg-white p-4">
+              <div className="flex items-center gap-[13px]">
+                <span className="flex size-[54px] shrink-0 items-center justify-center rounded-[18px] bg-[#124A86] text-[20px] font-semibold text-white">
+                  {currentUser.name.slice(0, 1)}
                 </span>
-                <span className="text-[12px] text-muted-foreground">
-                  已记住 {memoryFacts.length - memoryOff.length}/{memoryFacts.length} 条 →
-                </span>
-              </Button>
-            ) : null}
-
-            {!isPatrol ? (
-              <div className="rounded-2xl border border-border bg-white p-3.5">
-                <p className="text-[14px] font-medium text-muted-foreground">
-                  Agent 运行状态
-                </p>
-                <div className="mt-2.5 grid grid-cols-2 gap-2">
-                  <div className="rounded-xl bg-[#f7faf9] p-2.5">
-                    <p className="text-[12px] text-muted-foreground">角色策略</p>
-                    <p className="mt-0.5 text-[14px] font-medium">{roleLabel}</p>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">
-                      {toolSummary.read} 只读 · {toolSummary.write} 写工具
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#f7faf9] p-2.5">
-                    <p className="text-[12px] text-muted-foreground">主动节奏</p>
-                    <p className="mt-0.5 text-[14px] font-medium">早晚报 + 日报 + 周报</p>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">
-                      07:30 / 12:30 / 20:30 / 周一
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#f7faf9] p-2.5">
-                    <p className="text-[12px] text-muted-foreground">长期记忆</p>
-                    <p className="mt-0.5 text-[14px] font-medium">本地可管理</p>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">
-                      可查看 / 可忘掉
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#f7faf9] p-2.5">
-                    <p className="text-[12px] text-muted-foreground">权限闸门</p>
-                    <p className="mt-0.5 text-[14px] font-medium">写操作需确认</p>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">
-                      越权请求直接拦截
-                    </p>
-                  </div>
+                <div className="min-w-0">
+                  <b className="block text-[19px] font-bold tracking-[-0.01em]">
+                    {currentUser.name}
+                  </b>
+                  <span className="mt-0.5 block truncate text-[13px] text-[#55677A]">
+                    {roleLabel} · {campusLabel}
+                    {isPatrol && member?.phone ? ` · ${member.phone}` : ''}
+                  </span>
                 </div>
-                <Button
-                  variant="outline"
-                  className="mt-3 h-10 w-full rounded-xl text-[14px]"
-                  onClick={() => {
-                    setAuditLogs(loadAgentAuditLogs());
-                    setAuditOpen(true);
-                  }}
-                >
-                  <ClipboardList className="size-4" /> 查看执行记录
-                </Button>
               </div>
-            ) : null}
+              <div className="mt-3.5 border-t border-[#0f1f2e14] pt-3 text-[13px] leading-[1.65] text-[#55677A]">
+                <b className="mb-1 block text-[11.5px] font-semibold tracking-[0.04em] text-[#8494A3]">
+                  安盾怎么工作
+                </b>
+                按「{roleLabel}」策略工作：早晚报 + 日报{isOps ? ' + 周报' : ''}
+                ，记忆只存在本地，写操作必须你确认。
+              </div>
+            </section>
 
-            <Button
-              variant="outline"
-              className={cn(
-                'w-full rounded-2xl',
-                isPatrol ? 'h-14 text-[17px]' : 'h-12 text-[15px]',
-              )}
-              onClick={() => {
-                if (isEmbedded) {
-                  window.parent.postMessage(
-                    { type: 'cs-switch-to-pc', path: ROLE_HOME[role] },
-                    window.location.origin,
-                  );
-                } else {
-                  setMode('pc');
-                  navigate(ROLE_HOME[role]);
-                }
-              }}
-            >
-              <Monitor className="size-4" /> 切换到 PC 看板
-            </Button>
+            <div className="mt-6 px-1 text-[12.5px] font-medium text-[#8494A3]">设置</div>
+            <div className="mt-2 rounded-[22px] border border-[#0f1f2e14] bg-white px-4">
+              <button
+                type="button"
+                onClick={() => setTab('memories')}
+                className="flex w-full items-center gap-3 border-b border-[#0f1f2e14] py-[15px] text-left text-[15.5px] font-medium"
+              >
+                安盾记住的事
+                <span className="tnum ml-auto text-[13px] font-normal text-[#8494A3]">
+                  {memoryFacts.length - memoryOff.length} 条
+                </span>
+                <ChevronRight className="size-[17px] shrink-0 text-[#B7C2CC]" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuditLogs(loadAgentAuditLogs());
+                  setAuditOpen(true);
+                }}
+                className="flex w-full items-center gap-3 border-b border-[#0f1f2e14] py-[15px] text-left text-[15.5px] font-medium"
+              >
+                执行记录
+                <span className="tnum ml-auto text-[13px] font-normal text-[#8494A3]">
+                  今天 {auditTodayCount} 次
+                </span>
+                <ChevronRight className="size-[17px] shrink-0 text-[#B7C2CC]" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setRoleOpen(true)}
+                className="flex w-full items-center gap-3 border-b border-[#0f1f2e14] py-[15px] text-left text-[15.5px] font-medium"
+              >
+                切换角色
+                <span className="ml-auto text-[13px] font-normal text-[#8494A3]">演示用</span>
+                <ChevronRight className="size-[17px] shrink-0 text-[#B7C2CC]" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                onClick={switchToPc}
+                className="flex w-full items-center gap-3 py-[15px] text-left text-[15.5px] font-medium"
+              >
+                切换到 PC 看板
+                <ChevronRight className="ml-auto size-[17px] shrink-0 text-[#B7C2CC]" strokeWidth={2} />
+              </button>
+            </div>
 
-            <Button
-              variant="outline"
-              className={cn(
-                'w-full rounded-2xl border-destructive/30 text-destructive',
-                isPatrol ? 'h-14 text-[17px]' : 'h-12 text-[15px]',
-              )}
+            <button
+              type="button"
               onClick={() => {
                 logout();
                 navigate('/login');
               }}
+              className="mx-auto mt-5 flex items-center gap-1.5 px-3 py-2 text-[14px] font-medium text-[#A44A34]"
             >
-              <LogOut className="size-4" /> 退出登录
-            </Button>
+              <LogOut className="size-[15px]" strokeWidth={2} /> 退出登录
+            </button>
           </div>
         ) : null}
       </main>
 
       {tab === 'chat' ? (
-        <div className="shrink-0 border-t border-border bg-white/95 px-4 pb-2 pt-3 backdrop-blur">
-          <div className="flex items-end gap-2 rounded-[24px] border border-border bg-[#f4f7f6] p-2">
+        <div className="shrink-0 px-4 pb-3.5">
+          <div className="flex items-center gap-2 rounded-[26px] border border-[#0f1f2e14] bg-white p-[6px_6px_6px_7px] shadow-[0_10px_26px_-18px_rgba(16,31,46,.35)]">
             <button
               type="button"
               aria-label="语音输入"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-primary shadow-sm"
+              className="flex size-[38px] shrink-0 items-center justify-center rounded-full bg-[#E6EEF8] text-[#124A86]"
               onClick={() =>
                 toast.info('演示版：语音输入会在识别后转成文字发送', {
                   description: '当前可直接输入，或点快捷指令演示',
                 })
               }
             >
-              <Mic className="size-[18px]" />
+              <Mic className="size-[18px]" strokeWidth={1.9} />
             </button>
             <input
               value={input}
@@ -1949,69 +1996,40 @@ const MobileAgentPage: React.FC = () => {
               }}
               aria-label="给个人助手发消息"
               placeholder="问一句，或说一句…"
-              className="min-h-10 min-w-0 flex-1 bg-transparent px-1 text-[15px] outline-none placeholder:text-muted-foreground"
+              className="min-h-10 min-w-0 flex-1 bg-transparent px-1 text-[15px] text-[#10202F] outline-none placeholder:text-[#8494A3]"
             />
             <button
               type="button"
               aria-label="发送"
               disabled={!input.trim() || thinking}
               onClick={() => sendMessage(input)}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-sm disabled:opacity-40"
+              className="flex size-[38px] shrink-0 items-center justify-center rounded-full bg-[#124A86] text-white disabled:opacity-40"
             >
-              <Send className="size-[18px]" />
+              <Send className="size-[17px]" strokeWidth={1.9} />
             </button>
           </div>
-          <p className="mt-1.5 text-center text-xs text-muted-foreground">
-            演示版：写操作需确认；工具调用与结果仅保存在本地浏览器
-          </p>
         </div>
       ) : null}
 
-      <nav
-        className={cn(
-          'grid shrink-0 border-t border-border bg-white pb-[env(safe-area-inset-bottom)]',
-          isPatrol ? 'grid-cols-3' : 'grid-cols-4',
-        )}
-      >
-        {bottomTabs.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          const badge =
+      <MobileTabBar
+        items={bottomTabItems.map((item) => ({
+          ...item,
+          badge:
             item.id === 'tasks'
               ? todoCount
               : item.id === 'campuses'
                 ? campusRows.filter((row) => row.risk !== 'ok').length
-                : 0;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'relative flex flex-col items-center gap-1 transition-colors',
-                isPatrol ? 'py-3.5' : 'py-2.5',
-                active ? 'text-primary' : 'text-muted-foreground',
-              )}
-            >
-              <Icon className={isPatrol ? 'size-6' : 'size-5'} />
-              <span
-                className={cn(
-                  'font-medium',
-                  isPatrol ? 'text-[15px]' : 'text-[11px]',
-                )}
-              >
-                {item.id === 'tasks' ? (isPatrol ? '待办' : '告警') : item.label}
-              </span>
-              {badge > 0 ? (
-                <span className="absolute right-[calc(50%-20px)] top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-status-l3 px-1 text-[10px] font-medium text-white tnum">
-                  {badge}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </nav>
+                : 0,
+        }))}
+        activeId={tab}
+        onSelect={(id) => {
+          if (isPatrol && id === 'tasks') {
+            navigate('/mobile?tab=pending');
+            return;
+          }
+          setTab(id as AgentTab);
+        }}
+      />
 
       <Sheet
         open={reportKind !== null}
@@ -2030,7 +2048,7 @@ const MobileAgentPage: React.FC = () => {
           </SheetHeader>
           {activeReport ? (
             <div className="space-y-4 overflow-y-auto px-5 py-4">
-              <div className="rounded-2xl bg-[#f1f6f4] p-3.5">
+              <div className="rounded-2xl bg-[#F4F8FC] p-3.5">
                 <p className="text-[16px] font-semibold leading-snug">{activeReport.title}</p>
                 <p className="mt-1 text-[12px] text-muted-foreground">
                   {currentUser.name} · {roleLabel} · {campusLabel}
@@ -2045,7 +2063,7 @@ const MobileAgentPage: React.FC = () => {
                     {section.lines.map((line) => (
                       <p
                         key={line}
-                        className="flex gap-2 text-[13px] leading-relaxed text-[#294642]"
+                        className="flex gap-2 text-[13px] leading-relaxed text-[#172736]"
                       >
                         <span className="mt-[7px] size-1 shrink-0 rounded-full bg-primary/60" />
                         <span>{line}</span>
@@ -2054,7 +2072,7 @@ const MobileAgentPage: React.FC = () => {
                   </div>
                 </section>
               ))}
-              <p className="rounded-2xl border border-border bg-[#f7faf9] px-3 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
+              <p className="rounded-2xl border border-border bg-[#F7F9FC] px-3 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
                 本报告由安盾 Personal Agent 根据当前演示数据自动汇总，不替代人工审核。
               </p>
               <div className="flex gap-2 pb-2">
@@ -2114,7 +2132,7 @@ const MobileAgentPage: React.FC = () => {
                       {AUDIT_STATUS_LABEL[log.status]}
                     </span>
                   </div>
-                  <p className="mt-1 text-[13px] leading-relaxed text-[#294642]">
+                  <p className="mt-1 text-[13px] leading-relaxed text-[#172736]">
                     {log.summary}
                   </p>
                   <p className="mt-1 text-[12px] text-muted-foreground">
@@ -2125,6 +2143,63 @@ const MobileAgentPage: React.FC = () => {
             )}
           </div>
         </SheetContent>
+      <Sheet open={roleOpen} onOpenChange={setRoleOpen}>
+        <SheetContent
+          side="bottom"
+          className="mx-auto max-h-[85%] w-full max-w-md gap-0 rounded-t-[28px] border-0 bg-white px-5 pb-4 pt-2.5 [&>button]:hidden"
+        >
+          <div className="mx-auto mb-4 h-1 w-[38px] rounded-full bg-[#D5DDE6]" />
+          <SheetHeader className="gap-1 p-0 text-left">
+            <SheetTitle className="text-[19px] font-bold text-[#10202F]">切换角色</SheetTitle>
+            <p className="text-[13px] text-[#55677A]">演示用：切换后看到对应角色能做的事</p>
+          </SheetHeader>
+          <div className="mt-4 space-y-2">
+            {users.map((user) => (
+              <button
+                key={user.id}
+                type="button"
+                onClick={() => {
+                  switchUser(user.id);
+                  setTab('today');
+                  setRoleOpen(false);
+                  toast.success(`已切换为 ${user.name} · ${user.roleLabel}`);
+                }}
+                className={cn(
+                  'flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors',
+                  user.id === currentUser.id
+                    ? 'border-[#124A86] bg-[#E6EEF8]'
+                    : 'border-[#0f1f2e14] bg-white active:bg-[#F4F8FC]',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex size-9 shrink-0 items-center justify-center rounded-xl',
+                    user.id === currentUser.id
+                      ? 'bg-[#124A86] text-white'
+                      : 'bg-[#EDF2F8] text-[#124A86]',
+                  )}
+                >
+                  <UserRound className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-[#10202F]">
+                    {user.name} · {user.roleLabel}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[12.5px] text-[#55677A]">
+                    {user.title}
+                  </span>
+                </span>
+                {user.id === currentUser.id ? (
+                  <span className="shrink-0 text-[13px] font-semibold text-[#124A86]">当前</span>
+                ) : (
+                  <ChevronRight className="size-4 shrink-0 text-[#8494A3]" strokeWidth={2} />
+                )}
+              </button>
+            ))}
+          </div>
+          <div className="mx-auto mt-4 h-[5px] w-[134px] rounded-full bg-[#10202F]/90" />
+        </SheetContent>
+      </Sheet>
       </Sheet>
     </div>
   );
