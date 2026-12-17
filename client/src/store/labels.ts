@@ -63,7 +63,7 @@ export const ROLE_HOME_HINT: Record<Role, string> = {
 export const ROLE_HOME_PATH: Record<Role, string> = {
   duty: '/',
   patrol: '/mobile',
-  safety: '/prevention',
+  safety: '/',
   ops: '/operations',
 };
 

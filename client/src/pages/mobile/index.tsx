@@ -76,6 +76,8 @@ const MobilePage: React.FC = () => {
     return matched ?? patrolMembers.find((item: PatrolMember) => item.online) ?? patrolMembers[0];
   }, [currentUser?.patrolMemberId, patrolMembers]);
 
+  const isPatrol = currentUser?.role === 'patrol';
+
   const campusName = useMemo(
     () => campuses.find((campus) => campus.id === member.campusId)?.shortName ?? member.campusId,
     [campuses, member.campusId],
@@ -158,23 +160,30 @@ const MobilePage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="巡检移动端 · 保安视角"
-        description="手机框内为巡检保安 App 界面；接单、到场、拍照、语音与处置完成均写入同一份演示数据。"
-      >
-        <Button asChild variant="outline" size="sm">
-          <Link to="/alerts">
-            <Siren />
-            返回告警中心
-          </Link>
-        </Button>
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/">
-            <ArrowLeft />
-            返回工作台
-          </Link>
-        </Button>
-      </PageHeader>
+      {isPatrol ? (
+        <PageHeader
+          title="我的巡检任务"
+          description={`${currentUser?.name ?? '巡检保安'} · ${currentUser?.roleLabel ?? '巡检保安'}｜${campusName} · 待接单 ${counts.pending} 条，进行中 ${counts.active} 条`}
+        />
+      ) : (
+        <PageHeader
+          title="巡检移动端 · 保安视角"
+          description="手机框内为巡检保安 App 界面；接单、到场、拍照、语音与处置完成均写入同一份演示数据。"
+        >
+          <Button asChild variant="outline" size="sm">
+            <Link to="/alerts">
+              <Siren />
+              返回告警中心
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/">
+              <ArrowLeft />
+              返回工作台
+            </Link>
+          </Button>
+        </PageHeader>
+      )}
 
       <div className="flex flex-col items-center gap-5 lg:flex-row lg:items-start lg:justify-center">
         <PhoneFrame>
@@ -289,6 +298,7 @@ const MobilePage: React.FC = () => {
           </div>
         </PhoneFrame>
 
+        {!isPatrol ? (
         <div className="w-full max-w-[360px] space-y-3">
           <Panel title="PC 端 ↔ 移动端" subtitle="同一份演示数据，无需刷新">
             <div className="space-y-3 p-4">
@@ -339,6 +349,7 @@ const MobilePage: React.FC = () => {
             </div>
           </Panel>
         </div>
+        ) : null}
       </div>
 
       <CompleteSheet
