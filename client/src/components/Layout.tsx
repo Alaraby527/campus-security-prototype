@@ -11,12 +11,14 @@ import {
   LayoutDashboard,
   Map as MapIcon,
   Menu,
+  Monitor,
   MonitorPlay,
   Search,
   Settings2,
   Shield,
   ShieldCheck,
   Siren,
+  Smartphone,
   Sparkles,
   Zap,
   LogOut,
@@ -51,6 +53,7 @@ import { SimulationDialog } from '@/components/simulation-dialog';
 import { LevelBadge } from '@/components/security/badges';
 import { useNow } from '@/hooks/use-now';
 import { canAccess, ROLE_HOME } from '@/lib/role-access';
+import { useViewMode } from '@/lib/view-mode';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/app-store';
 import { COMPANY_NAME } from '@/store/demo-data';
@@ -294,6 +297,8 @@ export const Layout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const now = useNow(1000);
+  const { mode, setMode } = useViewMode();
+  const isMobileMode = mode === 'mobile';
   const [sheetOpen, setSheetOpen] = useState(false);
   const [simOpen, setSimOpen] = useState(false);
 
@@ -330,31 +335,52 @@ export const Layout: React.FC = () => {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  if (!canAccess(currentUser.role, location.pathname)) {
+  if (isMobileMode) {
+    if (
+      location.pathname === '/' ||
+      location.pathname === '/operations' ||
+      !canAccess(currentUser.role, location.pathname)
+    ) {
+      return <Navigate to="/agent" replace />;
+    }
+  } else if (!canAccess(currentUser.role, location.pathname)) {
     return <Navigate to={ROLE_HOME[currentUser.role]} replace />;
   }
 
-  const isNarrowViewport =
+  const isSmallScreen =
     typeof window !== 'undefined' &&
     window.matchMedia('(max-width: 767px)').matches;
 
-  if (
-    isNarrowViewport &&
-    (location.pathname === '/' || location.pathname === '/operations')
-  ) {
-    return <Navigate to="/agent" replace />;
-  }
+  const switchToPc = () => {
+    setMode('pc');
+    navigate(ROLE_HOME[currentUser.role]);
+  };
 
   if (location.pathname === '/agent') {
     return (
       <div className="relative flex min-h-[100svh] items-center justify-center bg-[#dfe9e6] sm:p-6">
-        {!isNarrowViewport ? (
-          <Link
-            to={ROLE_HOME[currentUser.role]}
-            className="absolute left-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3.5 py-2 text-[14px] font-medium text-[#294642] shadow-sm backdrop-blur transition-colors hover:bg-white"
-          >
-            <ArrowLeft className="size-4" /> 返回完整看板
-          </Link>
+        {!isSmallScreen ? (
+          isMobileMode ? (
+            <button
+              type="button"
+              onClick={switchToPc}
+              className="absolute left-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3.5 py-2 text-[14px] font-medium text-[#294642] shadow-sm backdrop-blur transition-colors hover:bg-white"
+            >
+              <Monitor className="size-4" /> 切换到 PC 看板
+            </button>
+          ) : (
+            <Link
+              to={ROLE_HOME[currentUser.role]}
+              className="absolute left-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3.5 py-2 text-[14px] font-medium text-[#294642] shadow-sm backdrop-blur transition-colors hover:bg-white"
+            >
+              <ArrowLeft className="size-4" /> 返回完整看板
+            </Link>
+          )
+        ) : null}
+        {isMobileMode && !isSmallScreen ? (
+          <div className="pointer-events-none absolute right-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/70 px-3 py-1.5 text-[12px] font-medium text-[#294642] shadow-sm backdrop-blur">
+            <Smartphone className="size-3.5" /> 移动端演示
+          </div>
         ) : null}
         <div className="h-[100svh] w-full max-w-[430px] overflow-hidden bg-background sm:h-[min(860px,calc(100svh-48px))] sm:rounded-[32px] sm:border sm:border-black/10 sm:shadow-2xl">
           <Outlet />
@@ -601,6 +627,16 @@ export const Layout: React.FC = () => {
                   </DropdownMenuItem>
                 ))}
                 <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setMode('mobile');
+                    navigate('/agent');
+                  }}
+                  className="gap-2 text-xs"
+                >
+                  <Smartphone className="size-3.5 text-muted-foreground" />
+                  切换到移动端演示
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => logout()}
                   className="gap-2 text-xs text-destructive"

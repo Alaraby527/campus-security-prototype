@@ -8,8 +8,8 @@ import {
   Clock3,
   LogOut,
   MapPin,
-  MessageCircle,
   Mic,
+  Monitor,
   Phone,
   Send,
   ShieldCheck,
@@ -44,6 +44,7 @@ import {
 } from '@/lib/agent-runtime';
 import { cn } from '@/lib/utils';
 import { ROLE_HOME } from '@/lib/role-access';
+import { useViewMode } from '@/lib/view-mode';
 import { useAppStore } from '@/store/app-store';
 import { DUTY_PHONE } from '@/store/demo-data';
 import {
@@ -90,6 +91,7 @@ const greetingOf = (hour: number): string => {
 const MobileAgentPage: React.FC = () => {
   const navigate = useNavigate();
   const now = useNow(1000);
+  const { setMode } = useViewMode();
   const {
     currentUser,
     visibleEvents,
@@ -954,17 +956,17 @@ const MobileAgentPage: React.FC = () => {
               </Button>
             </div>
 
-            {typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? (
-              <Button asChild variant="outline" className="h-12 w-full rounded-2xl text-[15px]">
-                <Link to={ROLE_HOME[role]} onClick={() => setProfileOpen(false)}>
-                  <MessageCircle className="size-4" /> 打开完整看板
-                </Link>
-              </Button>
-            ) : (
-              <p className="rounded-2xl bg-muted/50 px-3.5 py-3 text-[13px] leading-relaxed text-muted-foreground">
-                手机端只保留个人助手和待办；完整看板、配置和多校区报表请在电脑端打开。
-              </p>
-            )}
+            <Button
+              variant="outline"
+              className="h-12 w-full rounded-2xl text-[15px]"
+              onClick={() => {
+                setProfileOpen(false);
+                setMode('pc');
+                navigate(ROLE_HOME[role]);
+              }}
+            >
+              <Monitor className="size-4" /> 切换到 PC 看板
+            </Button>
 
             <Button
               variant="outline"

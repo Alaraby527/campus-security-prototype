@@ -2,9 +2,12 @@ import React, { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
+  Check,
   CircleAlert,
   LockKeyhole,
+  Monitor,
   ShieldCheck,
+  Smartphone,
   UserRound,
   Waves,
 } from 'lucide-react';
@@ -15,6 +18,8 @@ import { Label } from '@/components/ui/label';
 import { CameraScene } from '@/components/security/camera-scene';
 import { useAppStore } from '@/store/app-store';
 import { canAccess, ROLE_HOME } from '@/lib/role-access';
+import { useViewMode, type ViewMode } from '@/lib/view-mode';
+import { cn } from '@/lib/utils';
 import { users } from '@/store/demo-data';
 import { COMPANY_NAME } from '@/store/demo-data';
 
@@ -47,11 +52,19 @@ const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('123456');
   const [error, setError] = useState<string | null>(null);
 
-  const isNarrow =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(max-width: 767px)').matches;
+  const { mode, setMode } = useViewMode();
   const homeFor = (role: (typeof users)[number]['role']): string =>
-    isNarrow ? '/agent' : ROLE_HOME[role];
+    mode === 'mobile' ? '/agent' : ROLE_HOME[role];
+
+  const VIEW_OPTIONS: Array<{
+    id: ViewMode;
+    label: string;
+    desc: string;
+    icon: typeof Monitor;
+  }> = [
+    { id: 'pc', label: 'PC 端', desc: '全局看板 · 派单处置', icon: Monitor },
+    { id: 'mobile', label: '移动端', desc: 'Personal Agent · 对话助手', icon: Smartphone },
+  ];
 
   if (currentUser) {
     return <Navigate to={homeFor(currentUser.role)} replace />;
@@ -182,6 +195,58 @@ const LoginPage: React.FC = () => {
               </span>
               <p className="text-sm font-semibold">校园安防智能预警平台</p>
             </div>
+          </div>
+
+          <div className="mb-6">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium">先选择演示端</p>
+              <span className="text-[10px] text-muted-foreground">
+                一个屏幕即可切换演示
+              </span>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="选择演示端">
+              {VIEW_OPTIONS.map((option) => {
+                const Icon = option.icon;
+                const selected = mode === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setMode(option.id)}
+                    className={cn(
+                      'relative rounded-lg border p-3 text-left transition-colors',
+                      selected
+                        ? 'border-primary bg-primary/[0.06] shadow-sm'
+                        : 'border-border bg-card hover:border-primary/40 hover:bg-primary/[0.03]',
+                    )}
+                  >
+                    {selected ? (
+                      <span className="absolute right-2 top-2 flex size-4 items-center justify-center rounded-full bg-primary text-white">
+                        <Check className="size-3" />
+                      </span>
+                    ) : null}
+                    <Icon
+                      className={cn(
+                        'size-4',
+                        selected ? 'text-primary' : 'text-muted-foreground',
+                      )}
+                    />
+                    <span className="mt-1.5 block text-xs font-medium">
+                      {option.label}
+                    </span>
+                    <span className="mt-0.5 block text-[10px] leading-snug text-muted-foreground">
+                      {option.desc}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+              {mode === 'mobile'
+                ? '登录后直接进入手机 Personal Agent；电脑上会以手机画框展示。'
+                : '登录后进入该角色的 PC 看板；演示中可随时切到移动端。'}
+            </p>
           </div>
 
           <h2 className="font-display text-[26px] font-semibold tracking-tight">
