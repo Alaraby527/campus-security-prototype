@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellRing,
   Building2,
@@ -51,7 +51,7 @@ import { useNow } from '@/hooks/use-now';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/app-store';
 import { COMPANY_NAME } from '@/store/demo-data';
-import { ROLE_LABELS } from '@/store/labels';
+import { ROLE_HOME_PATH, ROLE_LABELS } from '@/store/labels';
 
 interface NavItem {
   to: string;
@@ -219,8 +219,11 @@ export const Layout: React.FC = () => {
     logout,
     switchUser,
     setActiveCampus,
+    escalateEvent,
+    users,
   } = useAppStore();
   const location = useLocation();
+  const navigate = useNavigate();
   const now = useNow(1000);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [simOpen, setSimOpen] = useState(false);
@@ -235,6 +238,18 @@ export const Layout: React.FC = () => {
         ),
     [state.events],
   );
+
+  useEffect(() => {
+    const limitMs = state.thresholds.escalateSeconds * 1000;
+    state.events
+      .filter(
+        (event) =>
+          event.status === 'pending' &&
+          !event.escalatedAt &&
+          now - new Date(event.createdAt).getTime() > limitMs,
+      )
+      .forEach((event) => escalateEvent(event.id));
+  }, [now, state.events, state.thresholds.escalateSeconds, escalateEvent]);
 
   if (!currentUser) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
@@ -410,7 +425,11 @@ export const Layout: React.FC = () => {
                 ].map((item) => (
                   <DropdownMenuItem
                     key={item.id}
-                    onSelect={() => switchUser(item.id)}
+                    onSelect={() => {
+                      switchUser(item.id);
+                      const role = users.find((user) => user.id === item.id)?.role;
+                      if (role) navigate(ROLE_HOME_PATH[role]);
+                    }}
                     className="gap-2 text-xs"
                   >
                     <UserRound className="size-3.5 text-muted-foreground" />

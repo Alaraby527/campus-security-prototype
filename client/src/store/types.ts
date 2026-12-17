@@ -78,6 +78,7 @@ export interface SecurityEvent {
   isDemo?: boolean;
   density?: number;
   escalationNotified?: boolean;
+  escalatedAt?: string;
   simulation?: boolean;
 }
 

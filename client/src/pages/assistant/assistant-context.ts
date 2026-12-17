@@ -172,7 +172,7 @@ export const buildCitations = (
       kind: 'event',
       id: event.id,
       label: `事件 ${event.id}`,
-      to: `/alerts/${event.id}`,
+      to: `/alerts?focus=${event.id}`,
     });
   }
   scopePlans.forEach((plan) => {

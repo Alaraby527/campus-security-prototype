@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Check, FileText, Megaphone, Send, ShieldOff } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Check, FileText, Megaphone, Send, ShieldOff, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { StatusBadge } from '@/components/security/badges';
+import { ConfirmAction } from '@/components/security/confirm-action';
 import { Panel } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -14,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useAppStore } from '@/store/app-store';
+import { availableActions } from '@/store/disposal-rules';
 import type { EventStatus, PatrolMember, SecurityEvent } from '@/store/types';
 
 import { FalseAlarmDialog } from './false-alarm-dialog';
@@ -45,6 +48,8 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
   } = useAppStore();
   const [pickedPatrol, setPickedPatrol] = useState<string>('');
   const [falseAlarmOpen, setFalseAlarmOpen] = useState<boolean>(false);
+  const [clearOpen, setClearOpen] = useState<boolean>(false);
+  const [reportOpen, setReportOpen] = useState<boolean>(false);
 
   const candidates = useMemo<PatrolMember[]>(
     () =>
@@ -55,12 +60,10 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
   );
   const patrolValue = pickedPatrol || candidates[0]?.id || '';
 
-  const awaitingConfirm = event.status === 'pending' || event.status === 'observing';
-  const inDisposal = event.status === 'dispatched';
+  const actions = availableActions(event);
   const isCleared = event.status === 'cleared';
   const isClosed = event.status === 'closed';
   const isFalseAlarm = event.status === 'false_alarm';
-  const reportDisabled = isClosed || isFalseAlarm;
 
   const handleConfirm = () => {
     confirmEvent(event.id);
@@ -68,7 +71,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
   };
 
   const handleTransfer = () => {
-    transferToField(event.id);
+    transferToField(event.id, patrolValue || undefined);
     toast.success('已转现场核查', { description: '已生成高优先级现场任务' });
   };
 
@@ -115,67 +118,73 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
           {STATUS_HINT[event.status]}
         </p>
 
-        {awaitingConfirm ? (
-          <div className="space-y-2">
-            <Button className="w-full" onClick={handleConfirm}>
-              <Check className="size-4" />
-              确认事件
-            </Button>
-            <div className="grid grid-cols-2 gap-2">
+        {actions.confirm ? (
+          <Button className="w-full" onClick={handleConfirm}>
+            <Check className="size-4" />
+            确认事件
+          </Button>
+        ) : null}
+
+        {actions.broadcast ? (
+          <Button variant="secondary" className="w-full" onClick={handleBroadcast}>
+            <Megaphone className="size-4" />
+            一键广播
+          </Button>
+        ) : null}
+
+        {actions.dispatch || actions.transfer ? (
+          <div className="rounded-md border border-border p-2.5">
+            <Label className="text-[11px] text-muted-foreground">
+              派单 / 转现场至同校区在线保安
+            </Label>
+            {candidates.length > 0 ? (
+              <div className="mt-2 flex items-center gap-2">
+                <Select value={patrolValue} onValueChange={setPickedPatrol}>
+                  <SelectTrigger
+                    className="h-9 min-w-0 flex-1 text-xs"
+                    aria-label="选择巡检保安"
+                  >
+                    <SelectValue placeholder="选择巡检保安" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {candidates.map((member) => (
+                      <SelectItem key={member.id} value={member.id}>
+                        {member.name} · {member.zone}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {actions.dispatch ? (
+                  <Button size="sm" onClick={handleDispatch}>
+                    派单
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="outline" onClick={handleTransfer}>
+                  <Send className="size-4" />
+                  转现场
+                </Button>
+              </div>
+            ) : (
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
+                当前校区无在线巡检保安，请确认班组接岗情况。
+              </p>
+            )}
+          </div>
+        ) : null}
+
+        {actions.falseAlarm || actions.clear ? (
+          <div className="grid grid-cols-2 gap-2">
+            {actions.falseAlarm ? (
               <Button variant="outline" onClick={() => setFalseAlarmOpen(true)}>
                 <ShieldOff className="size-4" />
                 误报
               </Button>
-              <Button variant="outline" onClick={handleTransfer}>
-                <Send className="size-4" />
-                转现场
+            ) : null}
+            {actions.clear ? (
+              <Button variant="outline" onClick={() => setClearOpen(true)}>
+                消警
               </Button>
-            </div>
-          </div>
-        ) : null}
-
-        {inDisposal ? (
-          <div className="space-y-2">
-            <Button variant="secondary" className="w-full" onClick={handleBroadcast}>
-              <Megaphone className="size-4" />
-              {event.broadcastSent ? '再次一键广播' : '一键广播'}
-            </Button>
-
-            <div className="rounded-md border border-border p-2.5">
-              <Label className="text-[11px] text-muted-foreground">
-                派单至同校区在线保安
-              </Label>
-              {candidates.length > 0 ? (
-                <div className="mt-2 flex items-center gap-2">
-                  <Select value={patrolValue} onValueChange={setPickedPatrol}>
-                    <SelectTrigger
-                      className="h-9 min-w-0 flex-1 text-xs"
-                      aria-label="选择巡检保安"
-                    >
-                      <SelectValue placeholder="选择巡检保安" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {candidates.map((member) => (
-                        <SelectItem key={member.id} value={member.id}>
-                          {member.name} · {member.zone}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button size="sm" onClick={handleDispatch}>
-                    派单
-                  </Button>
-                </div>
-              ) : (
-                <p className="mt-1.5 text-[11px] text-muted-foreground">
-                  当前校区无在线巡检保安，请确认班组接岗情况。
-                </p>
-              )}
-            </div>
-
-            <Button variant="outline" className="w-full" onClick={handleClear}>
-              消警
-            </Button>
+            ) : null}
           </div>
         ) : null}
 
@@ -192,25 +201,39 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
           </p>
         ) : null}
 
-        <div className="border-t border-border/60 pt-3">
-          <Button className="w-full" onClick={handleReport} disabled={reportDisabled}>
-            <FileText className="size-4" />
-            生成事件报告
+        <div className="space-y-2 border-t border-border/60 pt-3">
+          {isClosed ? (
+            <Button asChild className="w-full">
+              <Link to="/prevention?tab=reports">
+                <FileText className="size-4" />
+                查看报告
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              className="w-full"
+              onClick={() => setReportOpen(true)}
+              disabled={!actions.report}
+            >
+              <FileText className="size-4" />
+              生成事件报告
+            </Button>
+          )}
+          <Button asChild variant="outline" className="w-full">
+            <Link to={`/assistant?event=${event.id}`}>
+              <Sparkles className="size-4" />
+              问助手
+            </Link>
           </Button>
-          <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+          <p className="text-[10px] leading-relaxed text-muted-foreground">
             {isClosed
-              ? '事件已闭环，报告已生成归档，无法重复生成。'
+              ? '事件已闭环，报告已归档至预防中心 · 安全报告。'
               : isFalseAlarm
                 ? '误报事件不生成事件报告。'
-                : `生成后写入安全报告列表，事件状态置为已闭环。当前共 ${
-                    state.reports.length
-                  } 份报告。`}
+                : actions.report
+                  ? '生成后写入安全报告列表，事件状态置为已闭环。'
+                  : '消警后才能生成事件报告。'}
           </p>
-          {event.reportGenerated ? (
-            <p className="mt-1 text-[10px] text-status-closed">
-              报告已生成 · 事件已闭环
-            </p>
-          ) : null}
         </div>
       </div>
 
@@ -219,6 +242,22 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
         onOpenChange={setFalseAlarmOpen}
         tags={state.falseAlarmTags}
         onConfirm={handleFalseAlarm}
+      />
+      <ConfirmAction
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+        title="确认消警？"
+        description="消警后告警解除，关联现场任务将同步结束，此操作不可撤销。"
+        confirmText="确认消警"
+        onConfirm={handleClear}
+      />
+      <ConfirmAction
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        title="生成事件报告并闭环？"
+        description="报告将归档到预防中心 · 安全报告，事件状态置为已闭环，之后不可再处置。"
+        confirmText="生成并闭环"
+        onConfirm={handleReport}
       />
     </Panel>
   );

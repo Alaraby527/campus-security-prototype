@@ -86,7 +86,7 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
               {event.triggerReason}
             </p>
             <Link
-              to={`/alerts/${event.id}`}
+              to={`/alerts?focus=${event.id}`}
               className="mt-2 inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
             >
               <Siren className="size-3" />

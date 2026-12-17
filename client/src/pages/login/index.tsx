@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { CameraScene } from '@/components/security/camera-scene';
 import { useAppStore } from '@/store/app-store';
 import { COMPANY_NAME } from '@/store/demo-data';
+import { ROLE_HOME_PATH } from '@/store/labels';
 
 const DEMO_ACCOUNTS = [
   {
@@ -44,7 +45,7 @@ const DEMO_ACCOUNTS = [
 ];
 
 const LoginPage: React.FC = () => {
-  const { login, currentUser, metrics } = useAppStore();
+  const { login, currentUser, metrics, users } = useAppStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState('safe-admin');
@@ -52,10 +53,15 @@ const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   if (currentUser) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={ROLE_HOME_PATH[currentUser.role]} replace />;
   }
 
-  const from = (location.state as { from?: string } | null)?.from ?? '/';
+  const from = (location.state as { from?: string } | null)?.from;
+  const landingFor = (account: string) => {
+    if (from && from !== '/') return from;
+    const user = users.find((item) => item.username === account.trim());
+    return user ? ROLE_HOME_PATH[user.role] : '/';
+  };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -65,7 +71,7 @@ const LoginPage: React.FC = () => {
       return;
     }
     setError(null);
-    navigate(from, { replace: true });
+    navigate(landingFor(username), { replace: true });
   };
 
   const handleQuickLogin = (account: string) => {
@@ -74,7 +80,7 @@ const LoginPage: React.FC = () => {
       setError('演示账号登录失败');
       return;
     }
-    navigate(from, { replace: true });
+    navigate(landingFor(account), { replace: true });
   };
 
   return (

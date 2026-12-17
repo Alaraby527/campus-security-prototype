@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/security/page-header';
@@ -28,6 +28,19 @@ const TAB_ITEMS: { value: SettingsTab; label: string }[] = [
 const SettingsPage: React.FC = () => {
   const [tab, setTab] = useState<SettingsTab>('users');
   const thresholdDraft = useThresholdDraft();
+  const { errors } = thresholdDraft;
+
+  // 保存失败时，若出错字段不在当前 tab，切到出错的 tab，让就地错误可见
+  useEffect(() => {
+    const keys = Object.keys(errors);
+    if (keys.length === 0) return;
+    const notifyKeys = ['escalateSeconds', 'notifyRoles', 'escalateTo'];
+    const inNotify = keys.some((key) => notifyKeys.includes(key));
+    const inThresholds = keys.some((key) => !notifyKeys.includes(key));
+    if (tab === 'thresholds' && !inThresholds && inNotify) setTab('notify');
+    else if (tab === 'notify' && !inNotify && inThresholds) setTab('thresholds');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errors]);
 
   return (
     <div className="space-y-5">

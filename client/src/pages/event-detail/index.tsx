@@ -1,9 +1,10 @@
 import React from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, FileQuestion } from 'lucide-react';
 
 import { CameraScene } from '@/components/security/camera-scene';
 import { LevelBadge, StatusBadge, TypeTag } from '@/components/security/badges';
+import { FieldTasks } from '@/components/security/field-tasks';
 import { EmptyState, PageHeader, Panel } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/store/app-store';
@@ -20,6 +21,9 @@ import { TimelinePanel } from './timeline';
 const EventDetailPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const { eventById, state } = useAppStore();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const canGoBack = location.key !== 'default';
   const event = eventId ? eventById(eventId) : undefined;
 
   if (!event) {
@@ -62,12 +66,19 @@ const EventDetailPage: React.FC = () => {
         <TypeTag type={event.type} />
         <LevelBadge level={event.level} compact />
         <StatusBadge status={event.status} />
-        <Button asChild variant="outline" size="sm">
-          <Link to="/alerts">
+        {canGoBack ? (
+          <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
             <ArrowLeft />
-            返回告警中心
-          </Link>
-        </Button>
+            返回上一页
+          </Button>
+        ) : (
+          <Button asChild variant="outline" size="sm">
+            <Link to="/alerts">
+              <ArrowLeft />
+              返回告警中心
+            </Link>
+          </Button>
+        )}
       </PageHeader>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -128,6 +139,7 @@ const EventDetailPage: React.FC = () => {
           </Panel>
 
           <TimelinePanel event={event} />
+          <FieldTasks eventId={event.id} />
           <EvidencePanel event={event} />
           <DisposalRecordPanel event={event} />
         </div>

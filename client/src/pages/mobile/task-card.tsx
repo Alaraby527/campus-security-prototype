@@ -61,6 +61,7 @@ interface TaskCardProps {
   event?: SecurityEvent;
   onComplete: (task: PatrolTask) => void;
   onAccepted?: () => void;
+  readOnly?: boolean;
 }
 
 export const TaskCard: React.FC<TaskCardProps> = ({
@@ -68,13 +69,14 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   event,
   onComplete,
   onAccepted,
+  readOnly = false,
 }) => {
   const { acceptTask, arriveTask, addTaskPhoto, setVoiceNote } = useAppStore();
   const [voiceOpen, setVoiceOpen] = useState<boolean>(false);
   const [voiceDraft, setVoiceDraft] = useState<string>('');
 
   const isDone = task.status === 'done';
-  const canReport = task.status === 'accepted' || task.status === 'arrived';
+  const canReport = !readOnly && (task.status === 'accepted' || task.status === 'arrived');
 
   const handleAccept = (): void => {
     acceptTask(task.id);
@@ -166,18 +168,15 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         </div>
       ) : null}
 
-      {task.status === 'pending' ? (
+      {task.status === 'pending' && !readOnly ? (
         <div className="mt-2.5 space-y-1.5">
           <Button size="sm" className="w-full" onClick={handleAccept}>
             接单
           </Button>
-          <p className="text-[10px] text-muted-foreground/80">
-            PC 端派单后需在 5 分钟内接单，超时将自动升级提醒。
-          </p>
         </div>
       ) : null}
 
-      {task.status === 'accepted' ? (
+      {task.status === 'accepted' && !readOnly ? (
         <div className="mt-2.5 space-y-2">
           <div className="flex items-center justify-between text-[10px] text-muted-foreground tnum">
             <span>接单 {clockOf(task.acceptAt)}</span>
