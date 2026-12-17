@@ -560,6 +560,10 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
                         scene={event.scene}
                         code={event.cameraId ?? 'CAM'}
                         compact
+                        detection={{
+                          label: TYPE_LABELS[event.type],
+                          tone: detectionTone(event.type),
+                        }}
                         className="h-[86px] w-full"
                       />
                       <span className="absolute bottom-1 left-1.5 rounded-sm bg-black/55 px-1 text-[11px] text-white/75 tnum">

@@ -37,6 +37,63 @@ const BOX: Record<SceneKind, { left: string; top: string; width: string; height:
   dorm: { left: '30%', top: '36%', width: '26%', height: '40%' },
 };
 
+const SCENE_FILES: Record<SceneKind, string> = {
+  corridor: 'corridor',
+  stairs: 'stairs',
+  canteen: 'canteen',
+  lab: 'lab',
+  gate: 'gate',
+  guard: 'guard',
+  perimeter: 'perimeter',
+  playground: 'playground',
+  power: 'power',
+  dorm: 'dorm',
+};
+
+const photoFileFor = (
+  scene: SceneKind,
+  detection?: CameraSceneProps['detection'],
+): string => {
+  const label = detection?.label ?? '';
+  const tone = detection?.tone;
+
+  if (scene === 'guard') {
+    if (label.includes('玩手机')) return 'guard-phone';
+    if (label.includes('无人') || label.includes('离岗') || label.includes('脱岗')) return 'guard-absent';
+    if (label.includes('身体异常') || label.includes('倒地')) return 'guard-health';
+    return 'guard';
+  }
+
+  if (tone === 'fire' || tone === 'smoke' || label.includes('烟雾') || label.includes('明火') || label.includes('设备异常')) {
+    if (scene === 'power') return 'power-fire';
+    if (scene === 'lab') return 'lab-fire';
+    if (scene === 'perimeter') return 'perimeter-smoke';
+    if (scene === 'canteen') return 'canteen-smoke';
+    if (scene === 'corridor' || scene === 'dorm' || scene === 'stairs') return 'corridor-smoke';
+  }
+
+  if (label.includes('闯入') || label.includes('可疑人员')) return 'gate-intrusion';
+
+  if (tone === 'vehicle' || label.includes('车辆')) return 'gate-vehicle';
+
+  if (tone === 'crowd' || label.includes('人群')) {
+    if (scene === 'stairs') return 'stairs-crowd';
+    if (scene === 'canteen') return 'canteen-crowd';
+    if (scene === 'gate') return 'gate-crowd';
+  }
+
+  if (tone === 'conflict' || label.includes('冲突')) {
+    if (scene === 'canteen') return 'canteen-conflict';
+    if (scene === 'gate') return 'gate-intrusion';
+  }
+
+  if (tone === 'fall' || label.includes('跌倒')) {
+    if (scene === 'playground') return 'playground-fall';
+  }
+
+  return SCENE_FILES[scene];
+};
+
 const SceneArt: React.FC<{ scene: SceneKind }> = ({ scene }) => {
   switch (scene) {
     case 'corridor':
@@ -312,6 +369,11 @@ export const CameraScene: React.FC<CameraSceneProps> = ({
 }) => {
   const box = BOX[scene];
   const color = detection ? TONE_COLOR[detection.tone] : '#7d8f8d';
+  const [failedPhoto, setFailedPhoto] = React.useState<string | null>(null);
+  const photoFile = photoFileFor(scene, detection);
+  const base = import.meta.env.BASE_URL || '/';
+  const photoUrl = `${base}${base.endsWith('/') ? '' : '/'}scenes/${photoFile}.jpg`;
+  const showPhoto = failedPhoto !== photoFile;
 
   return (
     <div
@@ -320,6 +382,25 @@ export const CameraScene: React.FC<CameraSceneProps> = ({
         className,
       )}
     >
+      {showPhoto ? (
+        <>
+          <img
+            src={photoUrl}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 h-full w-full object-cover brightness-[0.92] contrast-[1.05] saturate-[0.82]"
+            onError={() => setFailedPhoto(photoFile)}
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/10 via-transparent to-slate-950/40" />
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse at 50% 45%, transparent 52%, rgba(0,0,0,0.42) 100%)',
+            }}
+          />
+        </>
+      ) : (
       <svg
         viewBox="0 0 320 180"
         className="h-full w-full opacity-95"
@@ -340,6 +421,7 @@ export const CameraScene: React.FC<CameraSceneProps> = ({
         <rect x="0" y="0" width="320" height="180" fill="url(#nightTint)" />
         <rect x="0" y="0" width="320" height="180" fill="url(#vignette)" />
       </svg>
+      )}
 
       <div className="scanlines pointer-events-none absolute inset-0 opacity-45" />
 
