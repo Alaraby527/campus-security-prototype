@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
+  Activity,
   Building2,
   Cctv,
   Check,
@@ -25,93 +26,32 @@ import {
   TypeTag,
 } from '@/components/security/badges';
 import { EmptyState, PageHeader, Panel } from '@/components/security/page-header';
+import RealCampusMap, {
+  type MapLayerKey as LayerKey,
+  type MapSelection as Selection,
+  type MapStyleKey,
+} from '@/components/security/real-campus-map';
 import { Button } from '@/components/ui/button';
+import { useNow } from '@/hooks/use-now';
+import { computeRegionStatuses } from '@/lib/campus-geo';
 import { canAccess } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
 import { ACTIVE_EVENT_STATUSES } from '@/pages/home/helpers';
 import { useAppStore } from '@/store/app-store';
 import { TYPE_PLAIN } from '@/store/labels';
-import type {
-  Campus,
-  PatrolMember,
-  PatrolTrack,
-  SecurityDevice,
-  SecurityEvent,
-} from '@/store/types';
+import type { SecurityDevice } from '@/store/types';
 
-type BuildingKind = 'building' | 'track' | 'gate' | 'small';
-
-interface BuildingLayout {
-  id: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  kind: BuildingKind;
-}
-
-interface MapPoint {
-  x: number;
-  y: number;
-}
-
-type LayerKey = 'alerts' | 'devices' | 'guards' | 'patrol';
-
-type Selection =
-  | { kind: 'event'; eventId: string }
-  | { kind: 'building'; buildingId: string }
-  | { kind: 'guard'; memberId: string }
-  | { kind: 'track'; trackId: string }
-  | null;
-
-const VIEW_W = 160;
-const VIEW_H = 100;
-const pctX = (x: number) => `${(x / VIEW_W) * 100}%`;
-const pctY = (y: number) => `${(y / VIEW_H) * 100}%`;
-
-const CAMPUS_LAYOUTS: Record<string, BuildingLayout[]> = {
-  c_east: [
-    { id: 'b_dorm_a', x: 10, y: 12, w: 36, h: 22, kind: 'building' },
-    { id: 'b_teach_b', x: 60, y: 10, w: 40, h: 24, kind: 'building' },
-    { id: 'b_lab', x: 112, y: 10, w: 36, h: 26, kind: 'building' },
-    { id: 'b_playground', x: 10, y: 52, w: 42, h: 32, kind: 'track' },
-    { id: 'b_canteen', x: 112, y: 48, w: 36, h: 18, kind: 'building' },
-    { id: 'b_power', x: 64, y: 66, w: 22, h: 14, kind: 'small' },
-    { id: 'b_gate', x: 66, y: 88, w: 26, h: 8, kind: 'gate' },
-    { id: 'b_periph', x: 130, y: 82, w: 22, h: 12, kind: 'small' },
-  ],
-  c_west: [
-    { id: 'b_teach_c', x: 12, y: 12, w: 46, h: 24, kind: 'building' },
-    { id: 'b_gym', x: 112, y: 10, w: 38, h: 28, kind: 'building' },
-    { id: 'b_dorm_d', x: 14, y: 50, w: 36, h: 28, kind: 'building' },
-    { id: 'b_canteen_w', x: 64, y: 48, w: 30, h: 20, kind: 'building' },
-    { id: 'b_gate_w', x: 66, y: 88, w: 26, h: 8, kind: 'gate' },
-    { id: 'b_periph_w', x: 130, y: 80, w: 22, h: 14, kind: 'small' },
-  ],
-};
-
-const GUARD_POINTS: Record<string, MapPoint> = {
-  p_li: { x: 28, y: 37 },
-  p_wang: { x: 80, y: 37 },
-  p_sun: { x: 98, y: 86 },
-  p_zhao: { x: 35, y: 40 },
-  p_zheng: { x: 32, y: 81 },
-};
-
-const LAYER_META: { key: LayerKey; label: string; color: string; icon: React.FC<{ className?: string }> }[] = [
+const LAYER_META: {
+  key: LayerKey;
+  label: string;
+  color: string;
+  icon: React.FC<{ className?: string }>;
+}[] = [
   { key: 'alerts', label: '告警点位', color: 'bg-status-l3', icon: Siren },
   { key: 'devices', label: '监控设备', color: 'bg-emerald-500', icon: Cctv },
   { key: 'guards', label: '在岗保安', color: 'bg-blue-600', icon: UserRound },
   { key: 'patrol', label: '巡逻点位', color: 'bg-amber-500', icon: Route },
 ];
-
-const centerOf = (layout: BuildingLayout): MapPoint => ({
-  x: layout.x + layout.w / 2,
-  y: layout.y + layout.h / 2,
-});
-
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, value));
 
 const deviceStatusLabel: Record<SecurityDevice['status'], string> = {
   online: '在线',
@@ -125,422 +65,47 @@ const trackPointStyle: Record<string, { dot: string; label: string }> = {
   missed: { dot: 'bg-destructive', label: '超时未打卡' },
 };
 
-const findBuildingLayoutForPoint = (
-  label: string,
-  layouts: BuildingLayout[],
-  buildings: Campus['buildings'],
-): BuildingLayout => {
-  if (/门卫|门岗|校门/.test(label)) {
-    const gate = layouts.find((layout) => layout.kind === 'gate');
-    if (gate) return gate;
-  }
-  const matched = layouts.find((layout) => {
-    const building = buildings.find((item) => item.id === layout.id);
-    if (!building) return false;
-    const short = building.name.replace(/[A-Z]\s*栋/, '').replace(/\s/g, '');
-    const key = short.slice(0, 2);
-    return label.includes(key);
+const regionStatusStyle: Record<
+  string,
+  { dot: string; text: string; chip: string }
+> = {
+  alert: {
+    dot: 'bg-red-500',
+    text: 'text-red-600',
+    chip: 'bg-red-500/15 text-red-300 border-red-400/40',
+  },
+  watch: {
+    dot: 'bg-amber-500',
+    text: 'text-amber-600',
+    chip: 'bg-amber-500/15 text-amber-300 border-amber-400/40',
+  },
+  normal: {
+    dot: 'bg-emerald-500',
+    text: 'text-emerald-600',
+    chip: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40',
+  },
+};
+
+const formatClock = (timestamp: number) =>
+  new Date(timestamp).toLocaleTimeString('zh-CN', {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
   });
-  return matched ?? layouts[0];
-};
-
-const buildingFill: Record<BuildingKind, { fill: string; stroke: string }> = {
-  building: { fill: '#e6effb', stroke: '#9db6da' },
-  track: { fill: '#e3f2e8', stroke: '#84b99a' },
-  gate: { fill: '#fdecec', stroke: '#df9f9f' },
-  small: { fill: '#eef2f7', stroke: '#c3cedd' },
-};
-
-interface CampusMapProps {
-  campusId: string;
-  campusName: string;
-  buildings: Campus['buildings'];
-  events: SecurityEvent[];
-  devices: SecurityDevice[];
-  guards: PatrolMember[];
-  tracks: PatrolTrack[];
-  layers: Record<LayerKey, boolean>;
-  selected: Selection;
-  onSelect: (selection: Selection) => void;
-  fill?: boolean;
-}
-
-const CampusMap: React.FC<CampusMapProps> = ({
-  campusId,
-  campusName,
-  buildings,
-  events,
-  devices,
-  guards,
-  tracks,
-  layers,
-  selected,
-  onSelect,
-  fill = false,
-}) => {
-  const layouts = CAMPUS_LAYOUTS[campusId] ?? CAMPUS_LAYOUTS.c_east;
-  const layoutById = useMemo(
-    () => Object.fromEntries(layouts.map((layout) => [layout.id, layout])) as Record<string, BuildingLayout>,
-    [layouts],
-  );
-  const buildingName = (id: string) =>
-    buildings.find((item) => item.id === id)?.name ?? id;
-
-  const alertMarkers = useMemo(
-    () =>
-      events.map((event) => {
-        const layout = layoutById[event.buildingId] ?? layouts[0];
-        const peers = events.filter((item) => item.buildingId === event.buildingId);
-        const index = peers.findIndex((item) => item.id === event.id);
-        const total = Math.max(peers.length, 1);
-        return {
-          event,
-          x: clamp(layout.x + layout.w - 3 - (index % 2) * 5, 3, VIEW_W - 3),
-          y: clamp(layout.y + 3 + Math.floor(index / 2) * 5, 3, VIEW_H - 3),
-        };
-      }),
-    [events, layoutById, layouts],
-  );
-
-  const deviceMarkers = useMemo(() => {
-    const byBuilding: Record<string, number> = {};
-    return devices.flatMap((device) => {
-      const layout = layoutById[device.buildingId];
-      if (!layout) return [];
-      const index = byBuilding[device.buildingId] ?? 0;
-      byBuilding[device.buildingId] = index + 1;
-      return [
-        {
-          device,
-          x: layout.x + 3 + (index % 5) * 3.1,
-          y: layout.y + layout.h - 2.6 - Math.floor(index / 5) * 2.5,
-        },
-      ];
-    });
-  }, [devices, layoutById]);
-
-  const patrolMarkers = useMemo(() => {
-    const raw = tracks.flatMap((track, trackIndex) =>
-      track.points.map((point, pointIndex) => {
-        const layout = findBuildingLayoutForPoint(point.label, layouts, buildings);
-        return {
-          track,
-          point,
-          pointIndex,
-          trackIndex,
-          layoutId: layout.id,
-          x: centerOf(layout).x,
-          y: centerOf(layout).y,
-        };
-      }),
-    );
-    const groups: Record<string, number> = {};
-    return raw.map((marker) => {
-      const index = groups[marker.layoutId] ?? 0;
-      groups[marker.layoutId] = index + 1;
-      const layout = layoutById[marker.layoutId] ?? layouts[0];
-      const radiusX = Math.min(layout.w / 2 - 2, 9);
-      const radiusY = Math.min(layout.h / 2 - 2, 10);
-      const angle = -Math.PI / 2 + (Math.PI * 2 * index) / 4 + (marker.trackIndex % 2) * 0.35;
-      return {
-        ...marker,
-        x: clamp(marker.x + Math.cos(angle) * radiusX, 4, VIEW_W - 4),
-        y: clamp(marker.y + Math.sin(angle) * radiusY, 4, VIEW_H - 4),
-      };
-    });
-  }, [buildings, layoutById, layouts, tracks]);
-
-  const guardMarkers = useMemo(
-    () =>
-      guards.map((member) => {
-        const explicit = GUARD_POINTS[member.id];
-        if (explicit) return { member, ...explicit };
-        const layout = layouts.find((item) =>
-          member.zone.includes(buildingName(item.id).slice(0, 2)),
-        );
-        const center = layout ? centerOf(layout) : { x: 80, y: 50 };
-        return { member, x: center.x, y: clamp(center.y + 8, 5, VIEW_H - 5) };
-      }),
-    [buildings, guards, layouts],
-  );
-
-  return (
-    <div
-      className={cn(
-        'relative w-full overflow-hidden rounded-xl border border-border bg-[#eef5ee] select-none',
-        fill ? 'h-full' : 'aspect-[16/10]',
-      )}
-      onClick={() => onSelect(null)}
-    >
-      <svg
-        viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-        preserveAspectRatio="none"
-        className="absolute inset-0 h-full w-full"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={`map-bg-${campusId}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#f1f7f1" />
-            <stop offset="100%" stopColor="#e7f1ea" />
-          </linearGradient>
-        </defs>
-        <rect width={VIEW_W} height={VIEW_H} fill={`url(#map-bg-${campusId})`} />
-
-        {/* 绿地与树木装饰 */}
-        <ellipse cx="148" cy="44" rx="18" ry="14" fill="#dcecdf" opacity="0.8" />
-        <ellipse cx="8" cy="86" rx="14" ry="12" fill="#dcecdf" opacity="0.8" />
-        {[
-          [150, 8],
-          [155, 16],
-          [146, 18],
-          [6, 48],
-          [154, 70],
-          [8, 96],
-        ].map(([x, y], index) => (
-          <circle key={index} cx={x} cy={y} r="2" fill="#b7d6bf" opacity="0.85" />
-        ))}
-
-        {/* 道路 */}
-        <rect x="77.5" y="36" width="5" height="58" rx="1.5" fill="#ffffff" opacity="0.95" />
-        <rect x="2" y="39" width="156" height="4.5" rx="1.5" fill="#ffffff" opacity="0.95" />
-        <line x1="79.5" y1="40" x2="79.5" y2="88" stroke="#d7e0ea" strokeWidth="0.35" strokeDasharray="2 2" />
-        <line x1="10" y1="41.2" x2="150" y2="41.2" stroke="#d7e0ea" strokeWidth="0.35" strokeDasharray="2 2" />
-
-        {/* 楼栋 */}
-        {layouts.map((layout) => {
-          const name = buildingName(layout.id);
-          const active = selected?.kind === 'building' && selected.buildingId === layout.id;
-          const palette = buildingFill[layout.kind];
-          const center = centerOf(layout);
-          return (
-            <g
-              key={layout.id}
-              className="cursor-pointer"
-              onClick={(event) => {
-                event.stopPropagation();
-                onSelect({ kind: 'building', buildingId: layout.id });
-              }}
-            >
-              {layout.kind === 'track' ? (
-                <>
-                  <rect
-                    x={layout.x}
-                    y={layout.y}
-                    width={layout.w}
-                    height={layout.h}
-                    rx={layout.h / 2}
-                    fill={palette.fill}
-                    stroke={active ? '#2563eb' : palette.stroke}
-                    strokeWidth={active ? 1.1 : 0.5}
-                  />
-                  <rect
-                    x={layout.x + 5}
-                    y={layout.y + 5}
-                    width={layout.w - 10}
-                    height={layout.h - 10}
-                    rx={(layout.h - 10) / 2}
-                    fill="#cde6d6"
-                    stroke={palette.stroke}
-                    strokeWidth="0.35"
-                  />
-                  <ellipse
-                    cx={center.x}
-                    cy={center.y}
-                    rx={layout.w / 2 - 8}
-                    ry={layout.h / 2 - 8}
-                    fill="none"
-                    stroke="#ffffff"
-                    strokeWidth="0.5"
-                    strokeDasharray="1.6 1.8"
-                  />
-                </>
-              ) : (
-                <>
-                  <rect
-                    x={layout.x}
-                    y={layout.y}
-                    width={layout.w}
-                    height={layout.h}
-                    rx="2.2"
-                    fill={palette.fill}
-                    stroke={active ? '#2563eb' : palette.stroke}
-                    strokeWidth={active ? 1.1 : 0.5}
-                  />
-                  {layout.kind === 'building' ? (
-                    <rect
-                      x={layout.x + 2.2}
-                      y={layout.y + 2.2}
-                      width={layout.w - 4.4}
-                      height={2.6}
-                      rx="0.8"
-                      fill="#ffffff"
-                      opacity="0.55"
-                    />
-                  ) : null}
-                </>
-              )}
-              <text
-                x={center.x}
-                y={center.y + 1}
-                textAnchor="middle"
-                fontSize={name.length > 5 ? 2.7 : 3.2}
-                fontWeight={600}
-                fill="#334155"
-              >
-                {name}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-
-      {/* 校名标签 */}
-      <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-md border border-white/70 bg-white/85 px-2 py-1 text-[11px] font-medium text-slate-600 shadow-sm backdrop-blur">
-        <MapPin className="size-3.5 text-primary" />
-        {campusName}
-      </div>
-
-      {/* 设备图层 */}
-      {layers.devices
-        ? deviceMarkers.map(({ device, x, y }) => (
-            <button
-              key={device.id}
-              type="button"
-              title={`${device.name} · ${device.areaName} · ${deviceStatusLabel[device.status]}`}
-              aria-label={`${device.name} ${deviceStatusLabel[device.status]}`}
-              className={cn(
-                'absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white shadow-sm transition-transform hover:scale-150',
-                device.status === 'online'
-                  ? 'bg-emerald-500'
-                  : device.status === 'offline'
-                    ? 'bg-slate-400'
-                    : 'bg-amber-500',
-              )}
-              style={{ left: pctX(x), top: pctY(y) }}
-              onClick={(event) => {
-                event.stopPropagation();
-                onSelect({ kind: 'building', buildingId: device.buildingId });
-              }}
-            />
-          ))
-        : null}
-
-      {/* 巡逻点位图层 */}
-      {layers.patrol
-        ? patrolMarkers.map(({ track, point, pointIndex, x, y, trackIndex }) => (
-            <button
-              key={`${track.id}-${point.id}`}
-              type="button"
-              title={`${track.patrolName} · ${point.label} · ${point.time}（${trackPointStyle[point.status].label}）`}
-              aria-label={`巡逻点 ${point.label} ${point.time}`}
-              className={cn(
-                'absolute z-20 flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-[9px] font-bold text-white shadow-md transition-transform hover:scale-110',
-                trackPointStyle[point.status].dot,
-                selected?.kind === 'track' && selected.trackId === track.id
-                  ? 'ring-2 ring-primary/40'
-                  : '',
-              )}
-              style={{
-                left: pctX(x),
-                top: pctY(y),
-                opacity: track.status === 'done' ? 0.72 : 1,
-              }}
-              onClick={(event) => {
-                event.stopPropagation();
-                onSelect({ kind: 'track', trackId: track.id });
-              }}
-            >
-              {trackIndex + 1}-{pointIndex + 1}
-            </button>
-          ))
-        : null}
-
-      {/* 保安图层 */}
-      {layers.guards
-        ? guardMarkers.map(({ member, x, y }) => (
-            <button
-              key={member.id}
-              type="button"
-              title={`${member.name} · ${member.zone}${member.online ? '' : '（离线）'}`}
-              aria-label={`保安 ${member.name}${member.online ? '' : ' 离线'}`}
-              className={cn(
-                'absolute z-20 flex h-6 min-w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white px-1 text-[10px] font-bold text-white shadow-md transition-transform hover:scale-110',
-                member.online ? 'bg-blue-600' : 'bg-slate-400',
-                selected?.kind === 'guard' && selected.memberId === member.id
-                  ? 'scale-110 ring-2 ring-primary/40'
-                  : '',
-              )}
-              style={{ left: pctX(x), top: pctY(y) }}
-              onClick={(event) => {
-                event.stopPropagation();
-                onSelect({ kind: 'guard', memberId: member.id });
-              }}
-            >
-              {member.name.slice(0, 1)}
-            </button>
-          ))
-        : null}
-
-      {/* 告警图层 */}
-      {layers.alerts
-        ? alertMarkers.map(({ event, x, y }) => {
-            const selectedEvent =
-              selected?.kind === 'event' && selected.eventId === event.id;
-            return (
-              <button
-                key={event.id}
-                type="button"
-                title={`${event.buildingName} · ${event.areaName} · ${event.level}`}
-                aria-label={`告警 ${event.level} ${event.buildingName} ${event.areaName}`}
-                className="absolute z-30 -translate-x-1/2 -translate-y-1/2 transition-transform hover:scale-110"
-                style={{ left: pctX(x), top: pctY(y) }}
-                onClick={(pointerEvent) => {
-                  pointerEvent.stopPropagation();
-                  onSelect({ kind: 'event', eventId: event.id });
-                }}
-              >
-                <span
-                  className={cn(
-                    'relative flex size-6 items-center justify-center rounded-full border-2 border-white text-white shadow-md',
-                    event.level === 'L3'
-                      ? 'bg-status-l3'
-                      : event.level === 'L2'
-                        ? 'bg-status-l2'
-                        : 'bg-status-l1',
-                    selectedEvent ? 'scale-110 ring-4 ring-primary/25' : '',
-                  )}
-                >
-                  {event.level === 'L3' ? (
-                    <span className="absolute inset-0 animate-ping rounded-full bg-status-l3/40" />
-                  ) : null}
-                  <Siren className="relative size-3" />
-                </span>
-              </button>
-            );
-          })
-        : null}
-    </div>
-  );
-};
 
 const MapPage: React.FC = () => {
-  const {
-    state,
-    campuses,
-    currentUser,
-    patrolMembers,
-    eventById,
-  } = useAppStore();
+  const { state, campuses, currentUser, patrolMembers, eventById } =
+    useAppStore();
   const role = currentUser?.role ?? 'safety';
-  const canSwitchCampus =
-    role === 'ops' && state.perms.opsCrossCampus;
+  const canSwitchCampus = role === 'ops' && state.perms.opsCrossCampus;
   const defaultCampusId =
     role === 'safety' || role === 'patrol'
-      ? (currentUser?.campusId && currentUser.campusId !== 'all'
-          ? currentUser.campusId
-          : state.activeCampusId === 'all'
-            ? 'c_east'
-            : state.activeCampusId)
+      ? currentUser?.campusId && currentUser.campusId !== 'all'
+        ? currentUser.campusId
+        : state.activeCampusId === 'all'
+          ? 'c_east'
+          : state.activeCampusId
       : state.activeCampusId === 'all'
         ? 'c_east'
         : state.activeCampusId;
@@ -549,12 +114,14 @@ const MapPage: React.FC = () => {
   const campusId = canSwitchCampus ? campusTab : defaultCampusId;
   const [selected, setSelected] = useState<Selection>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [mapStyle, setMapStyle] = useState<MapStyleKey>('standard');
   const [layers, setLayers] = useState<Record<LayerKey, boolean>>({
     alerts: true,
     devices: true,
     guards: true,
     patrol: true,
   });
+  const now = useNow(1000);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -583,14 +150,33 @@ const MapPage: React.FC = () => {
     [state.devices, campusId],
   );
   const campusGuards = useMemo(
-    () =>
-      patrolMembers.filter((member) => member.campusId === campusId),
+    () => patrolMembers.filter((member) => member.campusId === campusId),
     [patrolMembers, campusId],
   );
   const campusTracks = useMemo(
     () =>
       (state.patrolTracks ?? []).filter((track) => track.campusId === campusId),
     [state.patrolTracks, campusId],
+  );
+
+  const regionStatuses = useMemo(
+    () =>
+      computeRegionStatuses({
+        campusId,
+        buildings: campus?.buildings ?? [],
+        events: activeEvents,
+        devices: campusDevices,
+        guards: campusGuards,
+        tracks: campusTracks,
+      }),
+    [
+      activeEvents,
+      campus?.buildings,
+      campusDevices,
+      campusGuards,
+      campusId,
+      campusTracks,
+    ],
   );
 
   const onlineGuards = campusGuards.filter((member) => member.online).length;
@@ -601,6 +187,12 @@ const MapPage: React.FC = () => {
     (total, track) => total + track.points.length,
     0,
   );
+  const alertRegionCount = regionStatuses.filter(
+    (item) => item.status === 'alert',
+  ).length;
+  const watchRegionCount = regionStatuses.filter(
+    (item) => item.status === 'watch',
+  ).length;
 
   const layerCounts: Record<LayerKey, number> = {
     alerts: activeEvents.length,
@@ -611,7 +203,8 @@ const MapPage: React.FC = () => {
 
   const selectedEvent =
     selected?.kind === 'event'
-      ? eventById(selected.eventId) ?? campusEvents.find((item) => item.id === selected.eventId)
+      ? eventById(selected.eventId) ??
+        campusEvents.find((item) => item.id === selected.eventId)
       : undefined;
   const selectedBuilding =
     selected?.kind === 'building'
@@ -634,8 +227,13 @@ const MapPage: React.FC = () => {
   const toggleLayer = (key: LayerKey) =>
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
 
-  const mapElement = (fill = false) => (
-    <CampusMap
+  const switchCampus = (nextId: string) => {
+    setCampusTab(nextId);
+    setSelected(null);
+  };
+
+  const mapElement = (fill = false, dark = false) => (
+    <RealCampusMap
       campusId={campusId}
       campusName={campus?.name ?? campusId}
       buildings={campus?.buildings ?? []}
@@ -647,6 +245,8 @@ const MapPage: React.FC = () => {
       selected={selected}
       onSelect={setSelected}
       fill={fill}
+      dark={dark}
+      mapStyle={mapStyle}
     />
   );
 
@@ -956,7 +556,8 @@ const MapPage: React.FC = () => {
                 {selectedTrack.patrolName} 的巡逻线
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {selectedTrack.zone} · 已打卡 {doneCount}/{selectedTrack.points.length}
+                {selectedTrack.zone} · 已打卡 {doneCount}/
+                {selectedTrack.points.length}
               </p>
             </div>
             <button
@@ -1072,7 +673,7 @@ const MapPage: React.FC = () => {
         </div>
         <p className="flex items-start gap-1.5 rounded-md bg-primary/[0.05] px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
           <Crosshair className="mt-0.5 size-3.5 shrink-0 text-primary" />
-          点地图上的楼栋、告警、设备、保安或巡逻数字点，可以查看对应详情。
+          点地图上的区域、楼栋、告警、设备、保安或巡逻数字点，可以查看对应详情。
         </p>
       </div>
     );
@@ -1081,7 +682,7 @@ const MapPage: React.FC = () => {
   const detailTitle = selectedEvent
     ? '告警点位'
     : selectedBuilding
-      ? '楼栋详情'
+      ? '区域 / 楼栋详情'
       : selectedGuard
         ? '保安详情'
         : selectedTrack
@@ -1098,38 +699,100 @@ const MapPage: React.FC = () => {
     );
   }
 
+  const styleToggle = (dark = false) => (
+    <div
+      className={cn(
+        'flex items-center gap-0.5 rounded-md border p-0.5 text-[11px]',
+        dark
+          ? 'border-cyan-400/25 bg-cyan-400/[0.06]'
+          : 'border-border bg-card',
+      )}
+    >
+      {(
+        [
+          { key: 'standard', label: '标准地图' },
+          { key: 'satellite', label: '卫星影像' },
+        ] as { key: MapStyleKey; label: string }[]
+      ).map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          className={cn(
+            'rounded px-2 py-1 transition-colors',
+            mapStyle === item.key
+              ? dark
+                ? 'bg-cyan-400/20 text-cyan-100'
+                : 'bg-primary text-primary-foreground'
+              : dark
+                ? 'text-cyan-200/65 hover:text-cyan-50'
+                : 'text-muted-foreground hover:text-foreground',
+          )}
+          onClick={() => setMapStyle(item.key)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const campusSwitch = (dark = false) => (
+    <div
+      className={cn(
+        'flex items-center gap-1 rounded-md border p-0.5 text-xs',
+        dark
+          ? 'border-cyan-400/25 bg-cyan-400/[0.06]'
+          : 'border-border bg-card',
+      )}
+    >
+      {campuses.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={cn(
+            'rounded px-2.5 py-1.5 transition-colors',
+            campusId === item.id
+              ? dark
+                ? 'bg-cyan-400/20 text-cyan-50'
+                : 'bg-primary text-primary-foreground'
+              : dark
+                ? 'text-cyan-200/65 hover:text-cyan-50'
+                : 'text-muted-foreground hover:text-foreground',
+          )}
+          onClick={() => switchCampus(item.id)}
+        >
+          {item.shortName}
+        </button>
+      ))}
+    </div>
+  );
+
+  const liveClock = (
+    <span className="inline-flex items-center gap-2">
+      <span className="relative flex size-2">
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+        <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+      </span>
+      <span>实时刷新</span>
+      <span className="font-mono text-[13px] font-semibold text-cyan-200 tnum">
+        {formatClock(now)}
+      </span>
+    </span>
+  );
+
   return (
     <div className="space-y-5 rise">
       <PageHeader
         title="校园地图"
-        description="把楼栋、告警点位、设备、保安和巡逻点位放到一张图上，点一下就能看到详情。"
+        description="接入真实地图底图，叠加区域状态、告警点位、设备、保安和巡逻点位；可一键进入大屏模式查看全域态势。"
       >
         {canSwitchCampus ? (
-          <div className="flex items-center gap-1 rounded-md border border-border bg-card p-0.5 text-xs">
-            {campuses.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={cn(
-                  'rounded px-2.5 py-1.5 transition-colors',
-                  campusId === item.id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-                onClick={() => {
-                  setCampusTab(item.id);
-                  setSelected(null);
-                }}
-              >
-                {item.shortName}
-              </button>
-            ))}
-          </div>
+          campusSwitch(false)
         ) : (
           <span className="rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground">
             {campus.shortName} · 本校区
           </span>
         )}
+        {styleToggle(false)}
         <Button
           variant="outline"
           size="sm"
@@ -1137,15 +800,15 @@ const MapPage: React.FC = () => {
           onClick={() => setFullscreen(true)}
         >
           <Maximize2 className="size-3.5" />
-          全屏查看
+          大屏模式
         </Button>
       </PageHeader>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px] xl:items-start">
         <div className="space-y-4">
           <Panel
-            title={`${campus.name} · 态势图`}
-            subtitle="示意地图：点位为演示坐标，可随真实点位数据接入"
+            title={`${campus.name} · 实时态势地图`}
+            subtitle="高德地图底图 · 区域状态随告警、设备、保安与巡逻数据实时变化（演示点位）"
             extra={
               selected ? (
                 <button
@@ -1167,12 +830,16 @@ const MapPage: React.FC = () => {
             {mapElement()}
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-status-l3" />
-                告警点位
+                <span className="size-2 rounded-full bg-emerald-500" />
+                区域正常
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-emerald-500" />
-                设备在线
+                <span className="size-2 rounded-full bg-amber-500" />
+                需关注
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-red-500" />
+                告警中
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="size-2 rounded-full bg-blue-600" />
@@ -1308,7 +975,7 @@ const MapPage: React.FC = () => {
             </ul>
             <div className="border-t border-border px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
               <Layers className="mr-1 inline size-3.5 text-primary" />
-              图层开关只影响地图上的圆点，不影响告警中心和数据统计。
+              图层开关只影响地图上的点位，不影响告警中心和数据统计。
             </div>
           </Panel>
 
@@ -1329,35 +996,346 @@ const MapPage: React.FC = () => {
 
       {fullscreen
         ? createPortal(
-            <div
-              className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-3 sm:p-6"
-              onClick={() => setFullscreen(false)}
-            >
-              <div
-                className="flex h-[90vh] w-full max-w-[1280px] flex-col overflow-hidden rounded-xl bg-card shadow-2xl"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+            <div className="fixed inset-0 z-[80] flex flex-col bg-[#050c17] text-slate-100">
+              <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-cyan-400/20 bg-[#071322]/95 px-4 lg:px-6">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-cyan-400/30 bg-cyan-400/10 text-cyan-300">
+                    <ShieldAlert className="size-5" />
+                  </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold">
-                      {campus.name} · 校园地图
+                    <p className="truncate text-[16px] font-semibold tracking-wide text-cyan-50">
+                      校园安防智能预警大屏
                     </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      点击点位查看详情，按 Esc 或右上角关闭
+                    <p className="truncate text-[11px] text-cyan-200/60">
+                      {campus.name} · 区域状态实时联动
                     </p>
                   </div>
+                </div>
+                <div className="hidden items-center gap-2 rounded-md border border-cyan-400/15 bg-cyan-400/[0.06] px-3 py-1.5 text-xs text-cyan-100/90 md:flex">
+                  {liveClock}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {canSwitchCampus ? campusSwitch(true) : null}
+                  {styleToggle(true)}
                   <Button
                     variant="outline"
                     size="sm"
-                    className="gap-1.5"
+                    className="gap-1.5 border-cyan-400/30 bg-transparent text-cyan-100 hover:bg-cyan-400/10 hover:text-white"
                     onClick={() => setFullscreen(false)}
                   >
                     <Minimize2 className="size-3.5" />
-                    退出全屏
+                    <span className="hidden sm:inline">退出大屏</span>
                   </Button>
                 </div>
-                <div className="min-h-0 flex-1 p-3 sm:p-4">
-                  {mapElement(true)}
+              </header>
+
+              <div className="relative min-h-0 flex-1 overflow-hidden">
+                <div className="absolute inset-0 z-0">{mapElement(true, true)}</div>
+
+                {/* 顶部 KPI 指标 */}
+                <div className="absolute left-3 right-3 top-3 z-10 flex gap-2 overflow-x-auto pb-1 lg:left-[280px] lg:right-[320px] lg:justify-center">
+                  {[
+                    {
+                      label: '进行中告警',
+                      value: activeEvents.length,
+                      suffix: '条',
+                      color: 'text-red-300',
+                    },
+                    {
+                      label: '告警区域',
+                      value: alertRegionCount,
+                      suffix: '个',
+                      color: 'text-red-300',
+                    },
+                    {
+                      label: '需关注区域',
+                      value: watchRegionCount,
+                      suffix: '个',
+                      color: 'text-amber-300',
+                    },
+                    {
+                      label: '保安在岗',
+                      value: `${onlineGuards}/${campusGuards.length}`,
+                      suffix: '',
+                      color: 'text-sky-300',
+                    },
+                    {
+                      label: '设备在线',
+                      value: `${onlineDevices}/${campusDevices.length}`,
+                      suffix: '',
+                      color: 'text-emerald-300',
+                    },
+                  ].map((kpi) => (
+                    <div
+                      key={kpi.label}
+                      className="min-w-[104px] shrink-0 rounded-lg border border-cyan-400/20 bg-[#071322]/85 px-3 py-2 shadow-lg backdrop-blur-md"
+                    >
+                      <p className="text-[10px] text-cyan-200/60">{kpi.label}</p>
+                      <p
+                        className={cn(
+                          'mt-0.5 text-[20px] font-semibold leading-tight tnum',
+                          kpi.color,
+                        )}
+                      >
+                        {kpi.value}
+                        {kpi.suffix ? (
+                          <span className="ml-0.5 text-[11px] font-normal text-cyan-200/60">
+                            {kpi.suffix}
+                          </span>
+                        ) : null}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* 左侧：区域实时状态 */}
+                <aside className="absolute bottom-3 left-3 top-[88px] z-10 hidden w-[260px] flex-col overflow-hidden rounded-xl border border-cyan-400/20 bg-[#071322]/88 shadow-2xl backdrop-blur-md lg:flex">
+                  <div className="flex items-center justify-between border-b border-cyan-400/15 px-3 py-2.5">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-cyan-50">
+                      <Activity className="size-3.5 text-cyan-300" />
+                      区域实时状态
+                    </div>
+                    <div className="flex items-center gap-2 text-[10px] text-cyan-200/65">
+                      <span className="flex items-center gap-1">
+                        <span className="size-1.5 rounded-full bg-emerald-400" />
+                        正常
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <span className="size-1.5 rounded-full bg-amber-400" />
+                        关注
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <span className="size-1.5 rounded-full bg-red-400" />
+                        告警
+                      </span>
+                    </div>
+                  </div>
+                  <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
+                    {regionStatuses.map((item) => {
+                      const active =
+                        selected?.kind === 'building' &&
+                        selected.buildingId === item.buildingId;
+                      const style = regionStatusStyle[item.status];
+                      return (
+                        <li key={item.buildingId}>
+                          <button
+                            type="button"
+                            className={cn(
+                              'w-full rounded-lg border px-2.5 py-2 text-left transition-colors',
+                              active
+                                ? 'border-cyan-400/60 bg-cyan-400/10'
+                                : 'border-white/[0.06] bg-white/[0.03] hover:border-cyan-400/30 hover:bg-cyan-400/[0.06]',
+                            )}
+                            onClick={() =>
+                              setSelected({
+                                kind: 'building',
+                                buildingId: item.buildingId,
+                              })
+                            }
+                          >
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={cn(
+                                  'size-2 shrink-0 rounded-full',
+                                  style.dot,
+                                )}
+                              />
+                              <span className="min-w-0 flex-1 truncate text-xs font-medium text-cyan-50">
+                                {item.buildingName}
+                              </span>
+                              <span
+                                className={cn(
+                                  'rounded-full border px-1.5 py-0.5 text-[9px] font-medium',
+                                  style.chip,
+                                )}
+                              >
+                                {item.statusLabel}
+                              </span>
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-cyan-200/60">
+                              <span>告警 {item.activeEvents}</span>
+                              <span>
+                                设备 {item.onlineDevices}/{item.totalDevices}
+                              </span>
+                              <span>
+                                保安 {item.onlineGuards}/{item.totalGuards}
+                              </span>
+                              {item.missedPoints > 0 ? (
+                                <span className="text-red-300">
+                                  超时未打卡 {item.missedPoints}
+                                </span>
+                              ) : null}
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </aside>
+
+                {/* 小屏：区域状态横向条 */}
+                <div className="absolute left-3 right-3 top-[88px] z-10 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+                  {regionStatuses.map((item) => {
+                    const style = regionStatusStyle[item.status];
+                    const active =
+                      selected?.kind === 'building' &&
+                      selected.buildingId === item.buildingId;
+                    return (
+                      <button
+                        key={item.buildingId}
+                        type="button"
+                        className={cn(
+                          'flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] backdrop-blur-md',
+                          active
+                            ? 'border-cyan-400/60 bg-cyan-400/15 text-cyan-50'
+                            : 'border-cyan-400/20 bg-[#071322]/85 text-cyan-100/85',
+                        )}
+                        onClick={() =>
+                          setSelected({
+                            kind: 'building',
+                            buildingId: item.buildingId,
+                          })
+                        }
+                      >
+                        <span
+                          className={cn('size-1.5 rounded-full', style.dot)}
+                        />
+                        {item.buildingName}
+                        <span className={cn('text-[10px]', style.text)}>
+                          {item.statusLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 右侧：告警 / 详情 */}
+                <aside className="absolute bottom-3 right-3 top-3 z-10 hidden w-[300px] flex-col overflow-hidden rounded-xl border border-cyan-400/20 bg-[#071322]/88 shadow-2xl backdrop-blur-md lg:flex">
+                  {selected ? (
+                    <>
+                      <div className="flex items-center justify-between border-b border-cyan-400/15 px-3 py-2.5">
+                        <span className="flex items-center gap-1.5 text-xs font-semibold text-cyan-50">
+                          <MapPin className="size-3.5 text-cyan-300" />
+                          {detailTitle}
+                        </span>
+                        <span className="text-[10px] text-cyan-200/55">
+                          点地图空白处返回
+                        </span>
+                      </div>
+                      <div className="min-h-0 flex-1 overflow-y-auto bg-white text-foreground">
+                        {renderDetail()}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between border-b border-cyan-400/15 px-3 py-2.5">
+                        <span className="flex items-center gap-1.5 text-xs font-semibold text-cyan-50">
+                          <Siren className="size-3.5 text-red-300" />
+                          实时告警
+                        </span>
+                        <span className="text-[10px] text-cyan-200/60">
+                          共 {activeEvents.length} 条进行中
+                        </span>
+                      </div>
+                      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
+                        {activeEvents.length === 0 ? (
+                          <p className="rounded-lg border border-dashed border-cyan-400/20 px-3 py-5 text-center text-[11px] text-cyan-200/55">
+                            当前没有进行中的告警
+                          </p>
+                        ) : (
+                          activeEvents.map((event) => (
+                            <button
+                              key={event.id}
+                              type="button"
+                              className="w-full rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2 text-left transition-colors hover:border-cyan-400/35 hover:bg-cyan-400/[0.06]"
+                              onClick={() =>
+                                setSelected({
+                                  kind: 'event',
+                                  eventId: event.id,
+                                })
+                              }
+                            >
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={cn(
+                                    'rounded px-1.5 py-0.5 text-[9px] font-bold text-white',
+                                    event.level === 'L3'
+                                      ? 'bg-red-500'
+                                      : event.level === 'L2'
+                                        ? 'bg-amber-500'
+                                        : 'bg-blue-500',
+                                  )}
+                                >
+                                  {event.level}
+                                </span>
+                                <span className="min-w-0 flex-1 truncate text-xs font-medium text-cyan-50">
+                                  {event.buildingName} · {event.areaName}
+                                </span>
+                                <ChevronRight className="size-3.5 shrink-0 text-cyan-200/45" />
+                              </div>
+                              <p className="mt-1 truncate text-[10px] text-cyan-200/60">
+                                {TYPE_PLAIN[event.type]} ·{' '}
+                                {new Date(event.createdAt).toLocaleTimeString(
+                                  'zh-CN',
+                                  { hour: '2-digit', minute: '2-digit' },
+                                )}
+                              </p>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </>
+                  )}
+                </aside>
+
+                {/* 小屏详情卡片 */}
+                {selected ? (
+                  <div className="absolute bottom-16 left-3 right-3 z-20 max-h-[45vh] overflow-y-auto rounded-xl bg-white text-foreground shadow-2xl lg:hidden">
+                    {renderDetail()}
+                  </div>
+                ) : null}
+
+                {/* 底部图层与图例 */}
+                <div className="absolute bottom-3 left-3 right-3 z-10 flex justify-center lg:left-[280px] lg:right-[320px]">
+                  <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-cyan-400/20 bg-[#071322]/90 px-2 py-1.5 shadow-2xl backdrop-blur-md">
+                    {LAYER_META.map((meta) => {
+                      const on = layers[meta.key];
+                      return (
+                        <button
+                          key={meta.key}
+                          type="button"
+                          className={cn(
+                            'flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition-colors',
+                            on
+                              ? 'bg-cyan-400/15 text-cyan-50'
+                              : 'text-cyan-200/45 hover:text-cyan-100',
+                          )}
+                          onClick={() => toggleLayer(meta.key)}
+                        >
+                          <span
+                            className={cn(
+                              'size-1.5 rounded-full',
+                              meta.color,
+                              on ? 'opacity-100' : 'opacity-35',
+                            )}
+                          />
+                          {meta.label}
+                          <span className="text-[10px] opacity-70 tnum">
+                            {layerCounts[meta.key]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    <span className="mx-1 h-4 w-px shrink-0 bg-cyan-400/20" />
+                    <span className="flex shrink-0 items-center gap-1 text-[10px] text-cyan-200/65">
+                      <span className="size-1.5 rounded-full bg-emerald-400" />
+                      正常
+                      <span className="ml-1.5 size-1.5 rounded-full bg-amber-400" />
+                      关注
+                      <span className="ml-1.5 size-1.5 rounded-full bg-red-400" />
+                      告警
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>,
