@@ -12,7 +12,7 @@
 
 <table><colgroup><col/><col/></colgroup><thead><tr><th vertical-align="top">字段</th><th vertical-align="top">内容</th></tr></thead><tbody><tr><td vertical-align="top">文档名称</td><td vertical-align="top">校园与园区智能安防系统 PRD（V1.0）</td></tr><tr><td vertical-align="top">版本号</td><td vertical-align="top">V1.0</td></tr><tr><td vertical-align="top">作者</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td></tr><tr><td vertical-align="top">创建日期</td><td vertical-align="top">2026-12-16</td></tr><tr><td vertical-align="top">最后更新</td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">状态</td><td vertical-align="top">草稿 · 已产出可交互原型（待评审）</td></tr></tbody></table>
 
-<table><colgroup><col/><col/><col/><col/></colgroup><thead><tr><th vertical-align="top">版本</th><th vertical-align="top">更新内容</th><th vertical-align="top">修改人</th><th vertical-align="top">修改时间</th></tr></thead><tbody><tr><td vertical-align="top">V1.0</td><td vertical-align="top">初稿：火灾与踩踏的场景识别、介入报警、预防方案</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-16</td></tr><tr><td vertical-align="top">V1.0 修订</td><td vertical-align="top">同步原型页面、角色与范围；原型改为独立静态站点；全文按「现状-问题-影响-解法」精简表述</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr></tbody></table>
+<table><colgroup><col/><col/><col/><col/></colgroup><thead><tr><th vertical-align="top">版本</th><th vertical-align="top">更新内容</th><th vertical-align="top">修改人</th><th vertical-align="top">修改时间</th></tr></thead><tbody><tr><td vertical-align="top">V1.0</td><td vertical-align="top">初稿：火灾与踩踏的场景识别、介入报警、预防方案</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-16</td></tr><tr><td vertical-align="top">V1.0 修订</td><td vertical-align="top">同步原型页面、角色与范围；原型改为独立静态站点；全文按「现状-问题-影响-解法」精简表述；原型 UI 升级为明亮科技风</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr></tbody></table>
 
 # 背景与目标
 
@@ -82,6 +82,8 @@
 
 **在线预览**：https://alaraby527.github.io/campus-security-prototype/　**源码仓库**：https://github.com/Alaraby527/campus-security-prototype  
 **本地运行**：`npm install` → `npm run dev`；push 到 main 自动构建部署。
+
+**界面风格**：明亮科技风——浅灰白背景、白色卡片、科技蓝与青色主色、橙色告警点缀，关键指标与告警状态独立配色。
 
 | 分组 | 页面 | 路由 | 核心功能 | 对应 PRD 模块 |
 |-|-|-|-|-|
