@@ -65,7 +65,7 @@ const EventDetailPage: React.FC = () => {
     event.status === 'dispatched';
 
   return (
-    <div className="space-y-5 rise">
+    <div className="min-w-0 space-y-4 rise sm:space-y-5">
       <PageHeader
         title="事件详情"
         description={`${event.id} · ${event.buildingName} ${event.floor} ${event.areaName} · 触发于 ${dateTimeOf(
@@ -90,8 +90,8 @@ const EventDetailPage: React.FC = () => {
         )}
       </PageHeader>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-4">
           <Panel
             title="现场画面"
             subtitle={event.source}
@@ -173,7 +173,7 @@ const EventDetailPage: React.FC = () => {
           <DisposalRecordPanel event={event} />
         </div>
 
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
           <EmergencyCallCard
             event={event}
             canCancel={currentUser?.role === 'safety' || currentUser?.role === 'ops'}
