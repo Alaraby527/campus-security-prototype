@@ -88,6 +88,7 @@ const DutyHomePage: React.FC = () => {
           >
         <MetricCard
           to="/alerts"
+          tone="danger"
           label="今日告警"
           value={metrics.todayCount}
           unit="条"
@@ -96,15 +97,16 @@ const DutyHomePage: React.FC = () => {
         />
         <MetricCard
           to="/alerts?status=active"
+          tone="warning"
           label="待处置"
           value={metrics.pendingCount}
           unit="条"
           hint="还没处理完的，点开看列表"
-          accent
           icon={<TriangleAlert className="size-3.5" />}
         />
         <MetricCard
           to="/alerts?closed_today=1"
+          tone="success"
           label="已处理完"
           value={metrics.closedCount}
           unit="条"
@@ -112,6 +114,7 @@ const DutyHomePage: React.FC = () => {
           icon={<CircleCheck className="size-3.5" />}
         />
         <MetricCard
+          tone="info"
           label="在线设备"
           value={metrics.onlineDeviceCount}
           unit={`/ ${metrics.totalDeviceCount}`}
@@ -125,6 +128,7 @@ const DutyHomePage: React.FC = () => {
           icon={<Cctv className="size-3.5" />}
         />
         <MetricCard
+          tone="violet"
           label="平均反应时间"
           value={
             metrics.avgFirstActionMinutes != null &&
