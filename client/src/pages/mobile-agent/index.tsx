@@ -28,6 +28,20 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { useNow } from '@/hooks/use-now';
+import {
+  cancelAgentPendingAction,
+  executeAgentPendingAction,
+  getAgentToolSummary,
+  loadAgentAuditLogs,
+  patrolNameOf,
+  runAgentTurn,
+  selectNearestPatrol,
+  sortEvents,
+  type AgentAuditLog,
+  type AgentAuditStatus,
+  type AgentContext,
+  type AgentPendingAction,
+} from '@/lib/agent-runtime';
 import { cn } from '@/lib/utils';
 import { ROLE_HOME } from '@/lib/role-access';
 import { useAppStore } from '@/store/app-store';
@@ -38,30 +52,16 @@ import {
   TYPE_LABELS,
   TYPE_PLAIN,
 } from '@/store/labels';
-import type {
-  AlarmLevel,
-  EventStatus,
-  PatrolMember,
-  PatrolTask,
-  SecurityEvent,
-} from '@/store/types';
+import type { EventStatus, PatrolTask } from '@/store/types';
 
 const ACTIVE_STATUSES: EventStatus[] = ['pending', 'observing', 'dispatched'];
-
-const LEVEL_WEIGHT: Record<AlarmLevel, number> = { L3: 3, L2: 2, L1: 1 };
-const STATUS_WEIGHT: Record<EventStatus, number> = {
-  pending: 5,
-  observing: 4,
-  dispatched: 3,
-  cleared: 2,
-  closed: 1,
-  false_alarm: 0,
-};
 
 interface AgentMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  sources?: string[];
+  pendingAction?: AgentPendingAction;
 }
 
 const pad = (value: number): string => String(value).padStart(2, '0');
@@ -87,18 +87,6 @@ const greetingOf = (hour: number): string => {
   return '晚上好';
 };
 
-const sortEvents = (events: SecurityEvent[]): SecurityEvent[] =>
-  [...events].sort((a, b) => {
-    const level = LEVEL_WEIGHT[b.level] - LEVEL_WEIGHT[a.level];
-    if (level !== 0) return level;
-    const status = STATUS_WEIGHT[b.status] - STATUS_WEIGHT[a.status];
-    if (status !== 0) return status;
-    return b.createdAt.localeCompare(a.createdAt);
-  });
-
-const patrolNameOf = (members: PatrolMember[], id?: string): string | undefined =>
-  members.find((member) => member.id === id)?.name;
-
 const MobileAgentPage: React.FC = () => {
   const navigate = useNavigate();
   const now = useNow(1000);
@@ -113,6 +101,8 @@ const MobileAgentPage: React.FC = () => {
     confirmEvent,
     broadcastEvent,
     dispatchEvent,
+    markFalseAlarm,
+    clearEvent,
     acceptTask,
     arriveTask,
     guardRespond,
@@ -124,6 +114,8 @@ const MobileAgentPage: React.FC = () => {
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<AgentAuditLog[]>([]);
   const scrollRef = useRef<HTMLElement | null>(null);
   const seqRef = useRef(0);
 
@@ -195,6 +187,7 @@ const MobileAgentPage: React.FC = () => {
     setMessages([]);
     setInput('');
     setThinking(false);
+    setAuditLogs(loadAgentAuditLogs());
   }, [currentUser?.id]);
 
   if (!currentUser) return null;
@@ -243,175 +236,141 @@ const MobileAgentPage: React.FC = () => {
         : '先看现场确认是否真实，再决定派单、转现场或标记误报。'
       : '没有需要马上处理的告警，可以问我今天的情况。';
 
-  const selectNearestPatrol = (event: SecurityEvent): PatrolMember | undefined =>
-    patrolMembers.find(
-      (item) => item.campusId === event.campusId && item.online,
-    ) ??
-    patrolMembers.find((item) => item.online) ??
-    patrolMembers[0];
+  const toolSummary = getAgentToolSummary(role);
 
-  const doConfirmAndDispatch = (event: SecurityEvent) => {
-    const target = selectNearestPatrol(event);
-    if (!target) return;
-    if (event.status === 'pending' || event.status === 'observing') {
-      confirmEvent(event.id);
-    }
-    dispatchEvent(event.id, target.id);
-    toast.success(`已派给 ${target.name}`, {
-      description: `${event.buildingName} · ${event.areaName}`,
-    });
+  const agentContext: AgentContext = {
+    role,
+    currentUser,
+    events: visibleEvents,
+    allEvents: state.events ?? [],
+    activeEvents,
+    pendingConfirmCount,
+    topEvent,
+    tasks: state.tasks,
+    myTasks,
+    openTasks,
+    topTask,
+    patrolMembers,
+    campuses,
+    metrics,
+    guardReminders: state.guardReminders ?? [],
+    member,
+    activeReminder,
+  };
+
+  const agentHandlers = {
+    confirmEvent,
+    broadcastEvent,
+    dispatchEvent,
+    markFalseAlarm,
+    clearEvent,
+    guardRespond,
+    acceptTask,
+    arriveTask,
   };
 
   const handlePrimaryAction = () => {
     if (!topEvent) return;
-    doConfirmAndDispatch(topEvent);
+    const target = selectNearestPatrol(topEvent, patrolMembers);
+    if (!target) return;
+    const action: AgentPendingAction = {
+      id: `ACT-${Date.now()}`,
+      kind: 'confirm_dispatch',
+      tool: 'dispatch_event',
+      title: '确认并派单',
+      description: `${topEvent.buildingName} · ${TYPE_LABELS[topEvent.type]} → ${target.name}`,
+      confirmLabel: '确认派单',
+      eventId: topEvent.id,
+      patrolId: target.id,
+      patrolName: target.name,
+    };
+    const result = executeAgentPendingAction(action, agentContext, agentHandlers);
+    setAuditLogs(loadAgentAuditLogs());
+    if (result.ok) {
+      toast.success(`已派给 ${target.name}`, {
+        description: `${topEvent.buildingName} · ${topEvent.areaName}`,
+      });
+    } else {
+      toast.error(result.message);
+    }
   };
 
   const handleBroadcast = () => {
     if (!topEvent) return;
-    broadcastEvent(topEvent.id);
-    toast.success('已播报预置疏散广播');
+    const action: AgentPendingAction = {
+      id: `ACT-${Date.now()}`,
+      kind: 'broadcast',
+      tool: 'broadcast_event',
+      title: '播报疏散广播',
+      description: `${topEvent.buildingName} · ${topEvent.areaName}`,
+      confirmLabel: '确认播报',
+      eventId: topEvent.id,
+    };
+    const result = executeAgentPendingAction(action, agentContext, agentHandlers);
+    setAuditLogs(loadAgentAuditLogs());
+    if (result.ok) {
+      toast.success('已播报预置疏散广播');
+    } else {
+      toast.error(result.message);
+    }
   };
 
-  const pushAssistant = (content: string) => {
+  const pushAssistant = (
+    content: string,
+    options?: { sources?: string[]; pendingAction?: AgentPendingAction },
+  ) => {
     seqRef.current += 1;
     setMessages((prev) => [
       ...prev,
-      { id: `a-${seqRef.current}`, role: 'assistant', content },
+      {
+        id: `a-${seqRef.current}`,
+        role: 'assistant',
+        content,
+        sources: options?.sources,
+        pendingAction: options?.pendingAction,
+      },
     ]);
   };
 
-  const buildReply = (question: string): string => {
-    const q = question.replace(/\s/g, '');
+  const confirmPendingAction = (messageId: string) => {
+    const target = messages.find((message) => message.id === messageId);
+    if (!target?.pendingAction) return;
+    const result = executeAgentPendingAction(
+      target.pendingAction,
+      agentContext,
+      agentHandlers,
+    );
+    setMessages((prev) =>
+      prev.map((message) =>
+        message.id === messageId
+          ? { ...message, pendingAction: undefined }
+          : message,
+      ),
+    );
+    setAuditLogs(loadAgentAuditLogs());
+    if (result.ok) {
+      toast.success('已执行');
+      pushAssistant(result.message, { sources: result.sources });
+    } else {
+      toast.error(result.message);
+      pushAssistant(`没有执行：${result.message}`);
+    }
+  };
 
-    if (isPatrol) {
-      if (/到了|到场/.test(q)) {
-        const task =
-          myTasks.find((item) => item.status === 'accepted') ??
-          myTasks.find((item) => item.status === 'pending');
-        if (!task) return '你现在没有待处理任务，不需要报到场。';
-        if (task.status === 'pending') {
-          return `任务「${task.title}」还没开始，请先在任务页点「开始处理」，接单后再点「我到了」。`;
-        }
-        arriveTask(task.id);
-        toast.success('已记录到场时间');
-        return `已记录到场：${task.title}。下一步拍照或语音回传现场情况，处理完点「确认做完」。`;
-      }
-      if (/开始处理|接单/.test(q)) {
-        if (!topTask) return '现在没有待处理任务。';
-        if (topTask.status !== 'pending') return `任务「${topTask.title}」已经在处理中。`;
-        acceptTask(topTask.id);
-        toast.success('已接单');
-        return `已接单：${topTask.title}。到场后告诉我「我到了」，我会帮你记录到场时间。`;
-      }
-      if (/任务|还有|待办/.test(q)) {
-        if (myTasks.length === 0) return '今天没有任务。';
-        const pending = myTasks.filter((item) => item.status === 'pending').length;
-        const active = myTasks.filter(
-          (item) => item.status === 'accepted' || item.status === 'arrived',
-        ).length;
-        return `你今天一共 ${myTasks.length} 个任务：待处理 ${pending} 个，进行中 ${active} 个，已完成 ${
-          myTasks.length - pending - active
-        } 个。最优先的是「${topTask?.title ?? '已完成任务'}」。`;
-      }
-      if (/上报|现场|拍照|回传/.test(q)) {
-        return '打开任务卡，点「拍照回传」或填写现场说明，也可以按住话筒说，系统会转成文字。处理完点「确认做完」，值班室会同步看到。';
-      }
-      if (/电话|值班室|联系/.test(q)) {
-        return `值班室电话：${DUTY_PHONE}。紧急情况先点任务卡里的「一键拨打值班室」，同时注意自身安全。`;
-      }
-      return activeReminder
-        ? `你有一条在岗提醒：${activeReminder.buildingName} · ${activeReminder.areaName}。先点「我在岗」或「申请异议」。`
-        : openTasks.length > 0
-          ? `你现在最优先的是「${topTask?.title ?? '现场任务'}」。可以对我说「开始处理」「我到了」「现场情况怎么上报」。`
-          : '现在没有待办。你可以问我「我有哪些任务」或「现场情况怎么上报」。';
-    }
-
-    if (isOps) {
-      if (/哪个校区|风险最高|哪所学校/.test(q)) {
-        const byCampus = new Map<string, SecurityEvent[]>();
-        activeEvents.forEach((event) => {
-          const list = byCampus.get(event.campusId) ?? [];
-          list.push(event);
-          byCampus.set(event.campusId, list);
-        });
-        const ranked = [...byCampus.entries()].sort((a, b) => {
-          const l3 = (b[1].filter((e) => e.level === 'L3').length - a[1].filter((e) => e.level === 'L3').length);
-          return l3 !== 0 ? l3 : b[1].length - a[1].length;
-        });
-        if (ranked.length === 0) return '目前所有校区都没有活跃告警。';
-        const [campusId, events] = ranked[0];
-        const name = campusOf(campusId)?.name ?? campusId;
-        const l3 = events.filter((e) => e.level === 'L3').length;
-        return `当前风险最高的是 ${name}：${events.length} 条活跃告警，其中 L3 ${l3} 条。最优先的是「${TYPE_LABELS[events[0].type]}」事件。`;
-      }
-      if (/误报/.test(q)) {
-        const today = (state.events ?? []).filter((event) => {
-          const d = new Date(event.createdAt);
-          const n = new Date();
-          return (
-            d.getFullYear() === n.getFullYear() &&
-            d.getMonth() === n.getMonth() &&
-            d.getDate() === n.getDate()
-          );
-        });
-        const falseCount = today.filter((event) => event.status === 'false_alarm').length;
-        const rate = today.length > 0 ? Math.round((falseCount / today.length) * 100) : 0;
-        return `今天范围内共记录 ${today.length} 条事件，误报 ${falseCount} 条，当前误报占比 ${rate}%。要逐条看原因，可以去告警中心筛选。`;
-      }
-      if (/待确认|还有|告警/.test(q)) {
-        if (activeEvents.length === 0) return '当前没有活跃告警。';
-        const lines = activeEvents
-          .slice(0, 4)
-          .map(
-            (event) =>
-              `· ${campusOf(event.campusId)?.shortName ?? ''} ${event.buildingName} ${TYPE_LABELS[event.type]}（${STATUS_LABELS[event.status]}）`,
-          );
-        return `当前共有 ${activeEvents.length} 条活跃告警，其中待确认 ${pendingConfirmCount} 条：\n${lines.join('\n')}`;
-      }
-      if (/简报|周报|安全报告|复盘/.test(q)) {
-        return `今日摘要：活跃告警 ${activeEvents.length} 条，待确认 ${pendingConfirmCount} 条；在线设备 ${metrics.onlineDeviceCount}/${metrics.totalDeviceCount} 台。复杂多校区对比和导出建议在电脑端看板完成。`;
-      }
-      return `当前全域有 ${activeEvents.length} 条活跃告警，其中 L3 ${activeEvents.filter((e) => e.level === 'L3').length} 条。你可以问我「今天哪个校区风险最高」或「今天误报情况怎么样」。`;
-    }
-
-    // safety
-    if (/派|调度/.test(q) && /最近|保安|现场|派单|去现场/.test(q)) {
-      if (!topEvent) return '现在没有活跃告警，不需要派单。';
-      if (topEvent.assigneeId) {
-        return `这条告警已经派给 ${patrolNameOf(patrolMembers, topEvent.assigneeId) ?? '值班保安'} 了，不用重复派单。要跟踪进度可以点「看现场」。`;
-      }
-      const target = selectNearestPatrol(topEvent);
-      if (!target) return '当前没有在线保安，建议切到「校园地图」查看值班状态。';
-      doConfirmAndDispatch(topEvent);
-      return `已确认并派给 ${target.name}（${target.zone}，在线）。任务已经同步到他的手机，我会继续盯着到场和回传。`;
-    }
-    if (/广播|疏散词/.test(q)) {
-      if (!topEvent) return '现在没有需要广播的事件。';
-      if (topEvent.broadcastSent) return '这条事件的广播已经播过了，不需要重复触发。';
-      if (!topEvent.broadcastText) return '这条事件没有预置广播词，建议先到现场核实。';
-      broadcastEvent(topEvent.id);
-      return `已播报预置疏散广播：\n“${topEvent.broadcastText}”\n对外广播需要人工确认，后面每次播报我都会先让你确认。`;
-    }
-    if (/为什么|判|依据|等级/.test(q)) {
-      if (!topEvent) return '现在没有活跃告警，暂时没有需要解释的等级判定。';
-      const basis = topEvent.vlm?.basis?.slice(0, 3).join('；') ?? topEvent.triggerReason;
-      return `这条告警判定为 ${topEvent.level}（${LEVEL_LABEL[topEvent.level]}）。\n触发原因：${topEvent.triggerReason}\nAI 复核：${topEvent.vlm?.conclusion ?? '暂无'}（置信度 ${Math.round(topEvent.confidence * 100)}%）\n依据：${basis}`;
-    }
-    if (/待处理|还有|告警|今天/.test(q)) {
-      if (activeEvents.length === 0) return '今天当前没有活跃告警。';
-      const lines = activeEvents
-        .slice(0, 4)
-        .map(
-          (event) =>
-            `· ${event.buildingName} ${TYPE_LABELS[event.type]}（${event.level}·${STATUS_LABELS[event.status]}）`,
-        );
-      return `本校当前有 ${activeEvents.length} 条活跃告警，其中待确认 ${pendingConfirmCount} 条：\n${lines.join('\n')}`;
-    }
-    if (/报告|复盘/.test(q)) {
-      return `我可以帮你整理事件复盘：当前活跃 ${activeEvents.length} 条、待确认 ${pendingConfirmCount} 条；今天记录事件 ${metrics.todayCount} 条，L3 事件 ${metrics.l3Today} 条。需要正式报告可以点「看现场」后就地生成。`;
-    }
-    return `当前最优先：${agentSummary}\n你可以直接说「为什么判为 L3」「派最近的保安去现场」「播报疏散广播」。`;
+  const cancelPendingAction = (messageId: string) => {
+    const target = messages.find((message) => message.id === messageId);
+    if (!target?.pendingAction) return;
+    cancelAgentPendingAction(target.pendingAction, agentContext);
+    setMessages((prev) =>
+      prev.map((message) =>
+        message.id === messageId
+          ? { ...message, pendingAction: undefined }
+          : message,
+      ),
+    );
+    setAuditLogs(loadAgentAuditLogs());
+    toast.info('已取消');
+    pushAssistant('已取消这个动作，不会写入任何变更。');
   };
 
   const sendMessage = (raw: string) => {
@@ -425,9 +384,13 @@ const MobileAgentPage: React.FC = () => {
     setInput('');
     setThinking(true);
     window.setTimeout(() => {
-      const reply = buildReply(text);
+      const result = runAgentTurn(text, agentContext);
       setThinking(false);
-      pushAssistant(reply);
+      pushAssistant(result.content, {
+        sources: result.sources,
+        pendingAction: result.pendingAction,
+      });
+      setAuditLogs(loadAgentAuditLogs());
     }, 260);
   };
 
@@ -756,8 +719,43 @@ const MobileAgentPage: React.FC = () => {
                   <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                     <Sparkles className="size-4" />
                   </span>
-                  <div className="max-w-[86%] rounded-2xl rounded-tl-md border border-border bg-white px-3.5 py-2.5 text-[15px] leading-relaxed text-[#294642] whitespace-pre-line">
-                    {message.content}
+                  <div className="max-w-[86%] space-y-2">
+                    <div className="rounded-2xl rounded-tl-md border border-border bg-white px-3.5 py-2.5 text-[15px] leading-relaxed text-[#294642] whitespace-pre-line">
+                      {message.content}
+                      {message.sources?.length ? (
+                        <div className="mt-2 border-t border-border/70 pt-1.5 text-[12px] leading-relaxed text-muted-foreground">
+                          依据：{message.sources.join(' · ')}
+                        </div>
+                      ) : null}
+                    </div>
+                    {message.pendingAction ? (
+                      <div className="rounded-2xl border border-primary/25 bg-white p-3 shadow-sm">
+                        <p className="flex items-center gap-1.5 text-[13px] font-medium text-primary">
+                          <ShieldCheck className="size-3.5" /> 待确认动作 ·{' '}
+                          {message.pendingAction.title}
+                        </p>
+                        <p className="mt-1.5 text-[14px] leading-relaxed text-[#294642]">
+                          {message.pendingAction.description}
+                        </p>
+                        <div className="mt-3 flex gap-2">
+                          <Button
+                            size="sm"
+                            className="h-9 flex-1 rounded-xl text-[14px]"
+                            onClick={() => confirmPendingAction(message.id)}
+                          >
+                            {message.pendingAction.confirmLabel}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-9 flex-1 rounded-xl text-[14px]"
+                            onClick={() => cancelPendingAction(message.id)}
+                          >
+                            取消
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               ),
@@ -814,7 +812,7 @@ const MobileAgentPage: React.FC = () => {
           </button>
         </div>
         <p className="mt-1.5 text-center text-xs text-muted-foreground">
-          演示版：对话基于本地事件与预案数据，不接外部大模型
+          演示版：写操作需确认；工具调用与结果仅保存在本地浏览器
         </p>
       </div>
 
@@ -909,6 +907,53 @@ const MobileAgentPage: React.FC = () => {
               </div>
             </div>
 
+            <div className="rounded-2xl border border-border bg-[#f4f7f6] p-3.5">
+              <p className="text-[14px] font-medium text-muted-foreground">
+                Agent 运行状态
+              </p>
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <div className="rounded-xl bg-white p-2.5">
+                  <p className="text-[12px] text-muted-foreground">角色策略</p>
+                  <p className="mt-0.5 text-[14px] font-medium">{roleLabel}</p>
+                  <p className="mt-0.5 text-[12px] text-muted-foreground">
+                    {toolSummary.read} 只读 · {toolSummary.write} 写工具
+                  </p>
+                </div>
+                <div className="rounded-xl bg-white p-2.5">
+                  <p className="text-[12px] text-muted-foreground">主动提醒</p>
+                  <p className="mt-0.5 text-[14px] font-medium">两级触发</p>
+                  <p className="mt-0.5 text-[12px] text-muted-foreground">
+                    首屏只保留 1 条
+                  </p>
+                </div>
+                <div className="rounded-xl bg-white p-2.5">
+                  <p className="text-[12px] text-muted-foreground">记忆边界</p>
+                  <p className="mt-0.5 text-[14px] font-medium">会话 / 任务本地</p>
+                  <p className="mt-0.5 text-[12px] text-muted-foreground">
+                    不存视频 / 人脸
+                  </p>
+                </div>
+                <div className="rounded-xl bg-white p-2.5">
+                  <p className="text-[12px] text-muted-foreground">权限闸门</p>
+                  <p className="mt-0.5 text-[14px] font-medium">写操作需确认</p>
+                  <p className="mt-0.5 text-[12px] text-muted-foreground">
+                    越权请求直接拦截
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                className="mt-3 h-10 w-full rounded-xl text-[14px]"
+                onClick={() => {
+                  setAuditLogs(loadAgentAuditLogs());
+                  setProfileOpen(false);
+                  setAuditOpen(true);
+                }}
+              >
+                <ClipboardList className="size-4" /> 查看执行记录
+              </Button>
+            </div>
+
             {typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? (
               <Button asChild variant="outline" className="h-12 w-full rounded-2xl text-[15px]">
                 <Link to={ROLE_HOME[role]} onClick={() => setProfileOpen(false)}>
@@ -935,14 +980,67 @@ const MobileAgentPage: React.FC = () => {
           </div>
         </SheetContent>
       </Sheet>
+
+      <Sheet open={auditOpen} onOpenChange={setAuditOpen}>
+        <SheetContent side="bottom" className="mx-auto max-h-[85%] max-w-[430px] rounded-t-3xl p-0">
+          <SheetHeader className="border-b border-border px-5 py-4 text-left">
+            <SheetTitle className="text-[18px]">执行记录</SheetTitle>
+          </SheetHeader>
+          <div className="space-y-2 overflow-y-auto px-5 py-4">
+            <p className="text-[13px] leading-relaxed text-muted-foreground">
+              演示版记录最近 50 条本地工具调用、确认与拦截结果。
+            </p>
+            {auditLogs.length === 0 ? (
+              <p className="rounded-2xl bg-muted/50 px-3.5 py-3 text-[14px] text-muted-foreground">
+                还没有执行记录，去问问助手或点一个快捷指令试试。
+              </p>
+            ) : (
+              auditLogs.slice(0, 20).map((log) => (
+                <div
+                  key={log.id}
+                  className="rounded-2xl border border-border bg-white px-3.5 py-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[14px] font-medium">
+                      {log.label}
+                    </span>
+                    <span
+                      className={cn(
+                        'shrink-0 rounded-full px-2 py-0.5 text-[12px] font-medium',
+                        auditStatusClass(log.status),
+                      )}
+                    >
+                      {AUDIT_STATUS_LABEL[log.status]}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[13px] leading-relaxed text-[#294642]">
+                    {log.summary}
+                  </p>
+                  <p className="mt-1 text-[12px] text-muted-foreground">
+                    {log.userName} · {clockOf(log.at)}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 };
 
-const LEVEL_LABEL: Record<AlarmLevel, string> = {
-  L1: '蓝色 · 仅记录',
-  L2: '黄色 · 待确认',
-  L3: '红色 · 立即处置',
+const AUDIT_STATUS_LABEL: Record<AgentAuditStatus, string> = {
+  done: '已执行',
+  proposed: '待确认',
+  blocked: '已拦截',
+  cancelled: '已取消',
+};
+
+const auditStatusClass = (status: AgentAuditStatus): string => {
+  if (status === 'done') return 'bg-status-online/10 text-status-online';
+  if (status === 'proposed') return 'bg-status-l2/10 text-status-l2';
+  if (status === 'blocked') return 'bg-status-l3/10 text-status-l3';
+  return 'bg-muted text-muted-foreground';
 };
 
 export default MobileAgentPage;

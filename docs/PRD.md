@@ -12,7 +12,7 @@
 
 <table><colgroup><col/><col/></colgroup><thead><tr><th vertical-align="top">字段</th><th vertical-align="top">内容</th></tr></thead><tbody><tr><td vertical-align="top">文档名称</td><td vertical-align="top">校园与园区智能安防系统 PRD（V1.0）</td></tr><tr><td vertical-align="top">版本号</td><td vertical-align="top">V1.0</td></tr><tr><td vertical-align="top">作者</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td></tr><tr><td vertical-align="top">创建日期</td><td vertical-align="top">2026-12-16</td></tr><tr><td vertical-align="top">最后更新</td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">状态</td><td vertical-align="top">草稿 · 已产出可交互原型（待评审）</td></tr></tbody></table>
 
-<table><colgroup><col/><col/><col/><col/></colgroup><thead><tr><th vertical-align="top">版本</th><th vertical-align="top">更新内容</th><th vertical-align="top">修改人</th><th vertical-align="top">修改时间</th></tr></thead><tbody><tr><td vertical-align="top">V1.0</td><td vertical-align="top">初稿：火灾与踩踏的场景识别、介入报警、预防方案</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-16</td></tr><tr><td vertical-align="top">V1.0 修订</td><td vertical-align="top">同步原型页面、角色与范围；原型改为独立静态站点；全文按「现状-问题-影响-解法」精简表述；原型 UI 升级为明亮科技风；按审核意见补齐四类场景演示，明确学校安全负责人与保安适老化简化，修正角色权限与首屏，巡检任务改为通用页面布局</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 2</td><td vertical-align="top">岗位调整为保安、学校安全负责人、区域安全负责人三层递进并重梳理职责与流转；新增校园地图页（楼栋 / 告警 / 设备 / 保安 / 巡逻图层、点位详情与全屏查看）；同步原型 README</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 3</td><td vertical-align="top">校园地图接入高德真实地图底图（标准地图 / 卫星影像），新增全屏实时态势大屏：实时时钟、核心 KPI、区域实时状态列表、实时告警列表、图层与详情联动，区域状态按告警、设备、保安、巡逻数据实时计算</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 4</td><td vertical-align="top">地图数据权限按学校隔离：区域安全负责人默认「全域总览」，一张地图查看所有学校（明德实验学校东 / 西校区、启明中学）并点击学校进入校区地图；学校安全负责人仅可查看本校（明德实验学校）及所属校区；保安仅可查看本人所属校区；新增启明中学演示数据与全域总览学校状态面板；同步更新业务流程图（使用流程泳道图、学校安全负责人 / 保安 / 区域安全负责人流程、地图数据范围流程）与系统流程图</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 5</td><td vertical-align="top">明确 L3 响应时钟（30 秒响应 / 60 秒定性 / 3 分钟控场）与可自行解决判定；按火灾、暴力拥挤、健康异常、异常车辆定义自动预拨与 110 / 119 / 120 / 122 接通硬条件、10 秒取消与全程录音留痕；原型同步新增响应倒计时与接通状态演示</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 6</td><td vertical-align="top">明确手机端从「PC 看板纵向重排」改为 Personal Agent（个人助手）形态：对话优先 + 行动卡片 + 主动提醒，三角色差异化体验，底部仅保留「助手 / 待办 / 我的」；PC / 大屏保留看板做全局监控，手机端默认进入 <code>/agent</code>；新增原型页面 <code>/agent</code>，并同步更新汇报 PPT 第 6 页</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr>
+<table><colgroup><col/><col/><col/><col/></colgroup><thead><tr><th vertical-align="top">版本</th><th vertical-align="top">更新内容</th><th vertical-align="top">修改人</th><th vertical-align="top">修改时间</th></tr></thead><tbody><tr><td vertical-align="top">V1.0</td><td vertical-align="top">初稿：火灾与踩踏的场景识别、介入报警、预防方案</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-16</td></tr><tr><td vertical-align="top">V1.0 修订</td><td vertical-align="top">同步原型页面、角色与范围；原型改为独立静态站点；全文按「现状-问题-影响-解法」精简表述；原型 UI 升级为明亮科技风；按审核意见补齐四类场景演示，明确学校安全负责人与保安适老化简化，修正角色权限与首屏，巡检任务改为通用页面布局</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 2</td><td vertical-align="top">岗位调整为保安、学校安全负责人、区域安全负责人三层递进并重梳理职责与流转；新增校园地图页（楼栋 / 告警 / 设备 / 保安 / 巡逻图层、点位详情与全屏查看）；同步原型 README</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 3</td><td vertical-align="top">校园地图接入高德真实地图底图（标准地图 / 卫星影像），新增全屏实时态势大屏：实时时钟、核心 KPI、区域实时状态列表、实时告警列表、图层与详情联动，区域状态按告警、设备、保安、巡逻数据实时计算</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 4</td><td vertical-align="top">地图数据权限按学校隔离：区域安全负责人默认「全域总览」，一张地图查看所有学校（明德实验学校东 / 西校区、启明中学）并点击学校进入校区地图；学校安全负责人仅可查看本校（明德实验学校）及所属校区；保安仅可查看本人所属校区；新增启明中学演示数据与全域总览学校状态面板；同步更新业务流程图（使用流程泳道图、学校安全负责人 / 保安 / 区域安全负责人流程、地图数据范围流程）与系统流程图</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 5</td><td vertical-align="top">明确 L3 响应时钟（30 秒响应 / 60 秒定性 / 3 分钟控场）与可自行解决判定；按火灾、暴力拥挤、健康异常、异常车辆定义自动预拨与 110 / 119 / 120 / 122 接通硬条件、10 秒取消与全程录音留痕；原型同步新增响应倒计时与接通状态演示</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 6</td><td vertical-align="top">明确手机端从「PC 看板纵向重排」改为 Personal Agent（个人助手）形态：对话优先 + 行动卡片 + 主动提醒，三角色差异化体验，底部仅保留「助手 / 待办 / 我的」；PC / 大屏保留看板做全局监控，手机端默认进入 <code>/agent</code>；新增原型页面 <code>/agent</code>，并同步更新汇报 PPT 第 6 页</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr><tr><td vertical-align="top">V1.0 修订 7</td><td vertical-align="top">补齐手机端 Personal Agent 运行时设计：一个主 Agent + 三角色策略包、快速行动 / 对话问数 / 主动提醒三条路径、15 个工具的角色权限矩阵、写操作人工确认（待确认 → 已执行 / 已取消 / 已拦截）、四层记忆与隐私边界、本地执行记录，以及 L3 自动预拨保持确定性状态机；原型同步落地 <code>agent-runtime.ts</code> 与「我的 → Agent 运行状态 / 执行记录」</td><td vertical-align="top"><cite type="user" user-id="ou_d108f6e2dc522b7ca457057bbc8f6b2f" user-name="飞书用户1078QB"></cite></td><td vertical-align="top">2026-12-17</td></tr>
 </tbody></table>
 
 # 背景与目标
@@ -75,7 +75,7 @@
 
 | 包含范围（V1） | 不包含范围（明确边界） |
 |-|-|
-| ① 四类场景识别：保安在岗与健康、火灾（校内 + 外围）、人员密集与暴力事件、校园周边异常车辆  <br/>② 分级介入报警：声光、广播、平台、移动端、电话升级、自动预拨与分场景接通 110/119/120/122  <br/>③ 预防：热力图、重点时段、巡检、演练、预案库、安全报告  <br/>④ 视频、红外测温、烟感与广播设备接入  <br/>⑤ 误报反馈与数据回流  <br/>⑥ 学校安全负责人智能助手（答案带引用）  <br/>⑦ 手机端 Personal Agent（个人助手）：对话优先 + 行动卡片 + 主动提醒，三角色差异化，底部「助手 / 待办 / 我的」 | ① 自动控制消防设施；真实电话网关外呼（原型仅演示倒计时与接通状态）  <br/>② 人脸识别与身份追踪  <br/>③ 医疗诊断与健康档案  <br/>④ 门禁、消费、校车等非安防系统  <br/>⑤ 土建与设备采购布线  <br/>⑥ 家长端 App  <br/>⑦ 真实语音识别 / 语音唤醒与外部大模型接入（原型个人助手为本地演示回答） |
+| ① 四类场景识别：保安在岗与健康、火灾（校内 + 外围）、人员密集与暴力事件、校园周边异常车辆  <br/>② 分级介入报警：声光、广播、平台、移动端、电话升级、自动预拨与分场景接通 110/119/120/122  <br/>③ 预防：热力图、重点时段、巡检、演练、预案库、安全报告  <br/>④ 视频、红外测温、烟感与广播设备接入  <br/>⑤ 误报反馈与数据回流  <br/>⑥ 学校安全负责人智能助手（答案带引用）  <br/>⑦ 手机端 Personal Agent（个人助手）：对话优先 + 行动卡片 + 主动提醒，三角色差异化，一个主 Agent + 三角色策略包、工具权限闸门、写操作确认、来源引用与本地执行记录，底部「助手 / 待办 / 我的」 | ① 自动控制消防设施；真实电话网关外呼（原型仅演示倒计时与接通状态）  <br/>② 人脸识别与身份追踪  <br/>③ 医疗诊断与健康档案  <br/>④ 门禁、消费、校车等非安防系统  <br/>⑤ 土建与设备采购布线  <br/>⑥ 家长端 App  <br/>⑦ 真实语音识别 / 语音唤醒与外部大模型接入（原型个人助手为本地演示回答） |
 
 ## 原型说明（可交互原型）
 
@@ -126,8 +126,25 @@
 演示数据：明德实验学校（东 / 西校区）、启明中学，安盾保安服务有限公司。
 
 <callout emoji="💡">
-**原型边界**：当前原型已覆盖 V1 四类场景——火灾（含校园外围火情与红外测温）、人员密集与暴力冲突、保安在岗与健康（睡岗 / 玩手机 / 脱岗 / 健康风险）、异常车辆（超速 / 闯入），四类场景均可通过「模拟演示」触发；并实现一屏处置、巡检任务、预防中心、多校区运营与智能助手；新增手机端 Personal Agent `/agent`（对话优先 + 行动卡片 + 主动提醒，底部「助手 / 待办 / 我的」，三角色差异化，PC / 大屏保留看板）与 L3 响应时钟、自动预拨 / 接通状态演示（不真实外呼）。个人助手为本地规则演示回答，不接外部大模型与真实语音识别；确认、派单、广播等需用户明确触发。尚未实现：审计日志、真实电话 / 短信通知与两级超时升级、校长 / 分管领导角色、效果看板与 Bad Case 回流、新增场景的独立可配置阈值。原型另已上线「校园地图」页（高德真实地图底图与标准 / 卫星切换、区域实时状态、楼栋 / 告警 / 设备 / 保安 / 巡逻点位图层与详情、大屏模式、区域安全负责人「全域总览」查看所有学校并点击进入校区，学校安全负责人与保安按学校 / 校区隔离数据范围）。原型为纯前端演示，数据存 localStorage，智能助手为本地演示回答，MVP 范围以 12.1 为准。
+**原型边界**：当前原型已覆盖 V1 四类场景——火灾（含校园外围火情与红外测温）、人员密集与暴力冲突、保安在岗与健康（睡岗 / 玩手机 / 脱岗 / 健康风险）、异常车辆（超速 / 闯入），四类场景均可通过「模拟演示」触发；并实现一屏处置、巡检任务、预防中心、多校区运营与智能助手；新增手机端 Personal Agent `/agent`（对话优先 + 行动卡片 + 主动提醒，底部「助手 / 待办 / 我的」，三角色差异化，PC / 大屏保留看板）与 L3 响应时钟、自动预拨 / 接通状态演示（不真实外呼）。个人助手为本地规则运行时回答，内置工具权限闸门、写操作确认与本地执行记录（localStorage 最近 50 条），不接外部大模型与真实语音识别；本地执行记录仅用于原型演示，不是服务端不可篡改审计。尚未实现：真实电话 / 短信通知与两级超时升级、校长 / 分管领导角色、效果看板与 Bad Case 回流、新增场景的独立可配置阈值。原型另已上线「校园地图」页（高德真实地图底图与标准 / 卫星切换、区域实时状态、楼栋 / 告警 / 设备 / 保安 / 巡逻点位图层与详情、大屏模式、区域安全负责人「全域总览」查看所有学校并点击进入校区，学校安全负责人与保安按学校 / 校区隔离数据范围）。原型为纯前端演示，数据存 localStorage，智能助手为本地演示回答，MVP 范围以 12.1 为准。
 </callout>
+
+### Agent 运行时设计（V1 原型已落地）
+
+**总体架构**：一个主 Agent + 三套角色策略包（学校安全负责人 / 保安 / 区域安全负责人），不做三个独立 Agent。主 Agent 统一负责意图识别、工具选择、权限校验与回复组织；角色策略包决定可用工具、首屏主动卡与快捷指令。
+
+| 能力层 | 设计要点 | V1 原型落地 |
+|-|-|-|
+| 三条路径 | ① 快速行动：首屏卡片与快捷按钮直接触发确定性业务动作，不经大模型；② 对话问数 / 办事：规则 + 结构化上下文回答，带「依据：…」来源引用，写操作先产出待确认动作；③ 主动提醒：按事件 / 任务变化触发，首屏最多保留 1 条，默认不打扰 | `/agent` 同时承载三条路径；主动提醒分为紧急（L3、即将超时、在岗提醒）与常规（L2/L1 汇总）两级 |
+| 工具注册表与权限矩阵 | 15 个工具（7 只读 / 8 写），调用前先过权限闸门；越权写意图直接拦截并记 `blocked`，不交给模型“自由发挥” | 学校安全负责人 5 只读 + 5 写（确认 / 派单 / 广播 / 误报 / 消警）；保安 4 只读 + 3 写（在岗确认 / 接单 / 到场打卡）；区域安全负责人 5 只读 + 0 写 |
+| 写操作人工确认 | 对话识别到写意图后返回待确认动作卡（标题 + 目标 + 确认 / 取消），用户确认后才调用业务动作；重复执行时再次校验角色权限 | 状态流转：`proposed`（待确认）→ `done`（已执行）/ `cancelled`（已取消）/ `blocked`（已拦截） |
+| 记忆与上下文边界 | 四层：会话（当前对话）/ 任务事件（store 实时状态）/ 角色（岗位、校区、数据范围）/ 知识库（预案与规则）；不把未成年人视频、人脸、健康原始数据写入长期记忆，视频不出校 | 原型不接长期向量记忆；角色上下文与业务数据每次从本地 store 读取 |
+| 执行审计 | 只读问数带来源引用；写操作记录工具名、状态、摘要、操作人、时间；可在「我的 → Agent 运行状态 → 查看执行记录」查看 | localStorage `campus-safety-agent-audit-v1`，保留最近 50 条；仅本地演示，验证服务端审计需生产化 |
+| 自动预拨边界 | L3 自动预拨仍是确定性状态机（30 秒响应 / 60 秒定性 / 3 分钟控场、60 秒等待、10 秒取消、无人取消即接通），Agent 只展示与解释，不决策“是否拨号” | 与现有 L3 响应时钟一致，不因对话或确认动作改变拨号规则 |
+
+**分阶段落地**：V1 原型（当前）本地规则运行时，验证三角色路径、权限闸门、写操作确认与审计展示；V1.5 接入权限化业务 API 与服务端不可篡改审计；V2 接入私有化模型做多轮工具调用与主动提醒编排；V3 多校区知识库与跨角色协同。模型默认本地 / 私有化优先，视频不出校，敏感文本脱敏后才允许云端增强。
+
+**验收口径**：越权写操作拦截率 100%；写操作未经确认执行 0 次；关键问数的来源引用覆盖率 100%；待确认动作从提问到出现 ≤ 1 秒（本地演示）；首屏主动提醒 ≤ 1 条。
 
 # 需求描述
 
@@ -171,7 +188,7 @@
 | 评测与迭代 | 标注与 Bad Case 回流 | P1 | 误报、漏报一键入库，按场景与原因打标签 |
 | 评测与迭代 | 效果看板 | P1 | 按校区展示召回率、误报率、响应时长、闭环率 |
 | 智能助手 | 学校安全负责人智能助手 | P1 | 结合事件与预案流式回答，答案注明事件编号与预案条目 |
-| 智能助手 | 移动端 Personal Agent（个人助手） | P0 | 手机端由「PC 看板纵向重排」改为每个角色的随身助手：对话优先 + 行动卡片 + 主动提醒；PC / 大屏保留看板做全局监控；底部仅保留「助手 / 待办 / 我的」；三角色差异化体验；对外广播、派单等需用户明确触发，L3 自动预拨规则不变 |
+| 智能助手 | 移动端 Personal Agent（个人助手） | P0 | 手机端由「PC 看板纵向重排」改为每个角色的随身助手：对话优先 + 行动卡片 + 主动提醒；PC / 大屏保留看板做全局监控；底部仅保留「助手 / 待办 / 我的」；一个主 Agent + 三角色策略包，15 个注册工具按角色授权，越权写操作拦截；对话写操作先给待确认动作，确认后执行；保留本地执行记录；L3 自动预拨规则不变 |
 
 当前原型已覆盖火灾（含校园外围）、人群密集与疑似冲突、保安在岗与健康、异常车辆四类场景，以及一屏处置、巡检任务、预防中心、多校区运营、PC 智能助手与手机端 Personal Agent；并演示 L3 响应时钟、自动预拨倒计时与外部救援接通状态。审计日志、真实电话 / 短信通知与两级超时升级、校长 / 分管领导角色、效果看板与 Bad Case 回流仍待补齐。
 
@@ -423,7 +440,7 @@
 | 火警 L2 复核 | 辅助（Copilot） | AI 给结论与置信度，人确认后触发广播 |
 | 拥挤预警 | 辅助（Copilot） | 误报易引发恐慌，必须人工确认后广播，AI 只提示与生成广播词 |
 | 处置建议与报告 | 辅助（Copilot） | LLM 基于本校预案生成草稿，人编辑后使用 |
-| 手机端 Personal Agent | 辅助（Copilot） | 主动汇总当前最紧急事件 / 任务、解释等级依据并给出行动卡片；确认、派单、广播等由用户明确触发，不替代 L3 自动预拨规则 |
+| 手机端 Personal Agent | 辅助（Copilot） | 一个主 Agent + 三角色策略包：主动汇总最紧急事件 / 任务、解释等级依据并给出行动卡片；15 个注册工具按角色授权，越权请求在权限闸门拦截；确认、派单、广播等写操作先给待确认动作，用户确认后才执行，并记录本地审计；不替代 L3 自动预拨规则 |
 
 **结论**：混合模式——机器负责发现与降噪，人负责对外决策；高置信火警自动本地报警，中低置信与拥挤预警必须人工确认。
 
@@ -436,7 +453,7 @@
 | 现场复核 | L2 调 VLM 给结论与依据 | 看证据做最终确认 | 人最终确认 |
 | 广播疏散 | 生成广播词、播预置音频 | L3 可一键消警；L2/拥挤确认后触发 | 对外动作可人工中断 |
 | 派单处置 | 推荐最近人员、路线与步骤 | 响应处理、到场、回传、消警 | 人负责执行 |
-| 手机端个人助手 | 主动提醒最紧急事项、解释依据、提供可执行卡片与快捷指令 | 点击确认 / 派单 / 广播，完成现场处置与回传 | 高风险动作需用户明确触发；不接外部大模型与真实语音 |
+| 手机端个人助手 | 主动提醒最紧急事项、解释依据、检索预案、提供待确认行动卡与快捷指令 | 确认、派单、广播、接单、到场打卡，完成现场处置与回传 | 工具按角色授权，越权拦截；写操作需人工确认；不接外部大模型与真实语音 |
 | 报告复盘 | 生成时间线与报告草稿 | 审阅修改后发布 | AI 出草稿，人签发 |
 
 ## 技术路线选择
