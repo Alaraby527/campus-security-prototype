@@ -7,7 +7,7 @@ export const LEVEL_LABELS: Record<AlarmLevel, string> = {
 };
 
 export const LEVEL_RULES: Record<AlarmLevel, string> = {
-  L1: '低置信：仅记录，不打扰值班员',
+  L1: '低置信：仅记录，不打扰负责人',
   L2: '中置信：VLM 复核 + 人工确认后处置',
   L3: '高置信：自动触发声光与预置广播，可一键消警',
 };
@@ -52,7 +52,7 @@ export const TYPE_LABELS: Record<EventType, string> = {
   conflict: '疑似冲突',
 };
 
-/** 值班员看得懂的大白话说明：每个告警类型发生了什么。 */
+/** 一线保安和负责人看得懂的大白话说明：每个告警类型发生了什么。 */
 export const TYPE_PLAIN: Record<EventType, string> = {
   fire: '看到明火了，要马上处理',
   smoke: '看到冒烟，先确认是不是真着火',
@@ -60,9 +60,9 @@ export const TYPE_PLAIN: Record<EventType, string> = {
   fall: '有人摔倒了，快去看看',
   intrusion: '有人闯进不该进的地方',
   device: '设备好像坏了或被挡住了',
-  guard_phone: '值班保安在看手机',
-  guard_sleep: '值班保安好像睡着了',
-  guard_absent: '值班保安人不在岗',
+  guard_phone: '当班保安在看手机',
+  guard_sleep: '当班保安好像睡着了',
+  guard_absent: '当班保安人不在岗',
   health_risk: '有人身体不舒服，可能晕倒',
   vehicle_intrusion: '有车硬闯校门，快通知门岗',
   vehicle_speed: '有车在校内开太快',
@@ -70,22 +70,19 @@ export const TYPE_PLAIN: Record<EventType, string> = {
 };
 
 export const ROLE_LABELS: Record<Role, string> = {
-  duty: '监控中心值班员',
-  patrol: '巡检保安',
+  patrol: '保安',
   safety: '学校安全负责人',
-  ops: '项目经理 / 运营',
+  ops: '区域安全负责人',
 };
 
 export const ROLE_HOME_HINT: Record<Role, string> = {
-  duty: '接警、确认、广播、派单、消警',
-  patrol: '响应处理、到场打卡、回传、处置完成',
-  safety: '风险、演练、报告、隐患跟进',
-  ops: '多校区看板、响应时效、闭环率',
+  patrol: '接单、到场处置、拍照回传；在岗应答与异议',
+  safety: '本校告警处置、派单调度、在岗复核与隐患闭环',
+  ops: '多校区统筹、区域考核、阈值与权限管理',
 };
 
 /** 各角色登录 / 切换后的落地页。 */
 export const ROLE_HOME_PATH: Record<Role, string> = {
-  duty: '/',
   patrol: '/mobile',
   safety: '/',
   ops: '/operations',

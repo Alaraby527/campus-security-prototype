@@ -20,28 +20,22 @@ import { COMPANY_NAME } from '@/store/demo-data';
 
 const DEMO_ACCOUNTS = [
   {
-    username: 'safe-admin',
-    role: '值班员',
-    name: '陈守明',
-    note: '接警、确认、广播、派单、消警',
-  },
-  {
     username: 'patrol',
-    role: '巡检保安',
+    role: '保安',
     name: '李卫东',
-    note: '移动端响应处理、到场打卡、回传',
+    note: '一线执勤：接单处置、在岗应答与异议',
   },
   {
     username: 'manager',
-    role: '安全负责人',
+    role: '学校安全负责人',
     name: '周敏',
-    note: '风险看板、演练、安全报告',
+    note: '本校告警处置、派单调度、在岗复核',
   },
   {
     username: 'ops',
-    role: '项目经理',
+    role: '区域安全负责人',
     name: '罗立成',
-    note: '多校区运营、时效与闭环率',
+    note: '多校区统筹、区域考核、阈值与权限',
   },
 ];
 
@@ -49,7 +43,7 @@ const LoginPage: React.FC = () => {
   const { login, currentUser, metrics, users } = useAppStore();
   const navigate = useNavigate();
   const location = useLocation();
-  const [username, setUsername] = useState('safe-admin');
+  const [username, setUsername] = useState('patrol');
   const [password, setPassword] = useState('123456');
   const [error, setError] = useState<string | null>(null);
 
@@ -59,7 +53,7 @@ const LoginPage: React.FC = () => {
 
   const requestedFrom = (location.state as { from?: string } | null)?.from;
   const targetFor = (username: string): string => {
-    const role = users.find((user) => user.username === username)?.role ?? 'duty';
+    const role = users.find((user) => user.username === username)?.role ?? 'safety';
     return requestedFrom && canAccess(role, requestedFrom)
       ? requestedFrom
       : ROLE_HOME[role];
@@ -113,7 +107,7 @@ const LoginPage: React.FC = () => {
             在 30 秒内被看见
           </h1>
           <p className="mt-4 max-w-[400px] text-[13px] leading-relaxed text-muted-foreground">
-            在岗状态、火灾、人群聚集与冲突、异常车辆四类场景持续识别，L2 事件自动复核，L3 事件直接触发本地声光与预置广播。值守员、巡检保安、校区负责人共用一条处置链路。
+            在岗状态、火灾、人群聚集与冲突、异常车辆四类场景持续识别，L2 事件自动复核，L3 事件直接触发本地声光与预置广播。保安、学校安全负责人、区域安全负责人层层递进，共用一条处置链路。
           </p>
         </div>
 
@@ -207,7 +201,7 @@ const LoginPage: React.FC = () => {
                     setError(null);
                   }}
                   className="pl-9"
-                  placeholder="safe-admin"
+                  placeholder="patrol"
                 />
               </div>
             </div>

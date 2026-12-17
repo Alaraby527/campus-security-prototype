@@ -10,19 +10,14 @@ import type { Campus, RolePerms } from '@/store/types';
 
 const PERM_ROWS: { key: keyof RolePerms; title: string; desc: string }[] = [
   {
-    key: 'safetyOperate',
-    title: '安全负责人可执行处置',
-    desc: '开启后，周敏（安全负责人）可在告警处置卡与事件详情里确认、派单、广播、误报、消警、生成报告；关闭时只能查看。',
-  },
-  {
     key: 'safetyEscalate',
-    title: '安全负责人可升级督办',
-    desc: '开启后，安全负责人可把进行中的事件人工升级督办至项目经理，并写入事件时间线。',
+    title: '学校安全负责人可升级督办',
+    desc: '开启后，周敏（学校安全负责人）可把本校进行中的事件升级督办给区域安全负责人，并写入事件时间线。',
   },
   {
     key: 'opsCrossCampus',
-    title: '项目经理可跨校区查看',
-    desc: '开启后，罗立成（项目经理）可在顶栏切换全部校区；关闭后与其他角色一样锁定在所属校区。',
+    title: '区域安全负责人可跨校区查看',
+    desc: '开启后，罗立成（区域安全负责人）可在顶栏切换东 / 西校区与全部校区；关闭后锁定在所属校区。',
   },
 ];
 
@@ -115,7 +110,7 @@ export const UsersTab: React.FC = () => {
 
       <Panel
         title="角色权限"
-        subtitle="按角色控制界面与可执行的处置动作，修改立即生效（仅项目经理可编辑）"
+        subtitle="按角色控制升级督办与跨校区权限，修改立即生效（仅区域安全负责人可编辑）"
         extra={
           <span className="text-[11px] text-muted-foreground">
             保存在本机演示数据
@@ -163,7 +158,7 @@ export const UsersTab: React.FC = () => {
           })}
         </div>
         <p className="border-t border-border px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">
-          数据权限：值班员、巡检保安、安全负责人固定只能查看所属校区；巡检保安只能看本校任务。越权访问页面会看到「403 · 无权访问」提示并可回到角色首页。
+          数据权限：保安、学校安全负责人固定只能查看所属校区；保安只能看本校任务与校园地图。区域安全负责人可切换查看全部校区。越权访问页面会看到「403 · 无权访问」提示并可回到角色首页。
         </p>
       </Panel>
     </div>

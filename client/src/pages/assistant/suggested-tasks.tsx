@@ -33,7 +33,7 @@ export const SUGGESTED_TASKS: SuggestedTask[] = [
     title: '查询教学楼 B 栋疏散预案',
     hint: '疏散路线 · 集合点 · 广播词',
     question:
-      '教学楼 B 栋的疏散预案是什么？请给出疏散路线、集合点和广播词，并列出值班员需要执行的处置步骤。',
+      '教学楼 B 栋的疏散预案是什么？请给出疏散路线、集合点和广播词，并列出学校安全负责人需要执行的处置步骤。',
     icon: BookOpen,
   },
   {

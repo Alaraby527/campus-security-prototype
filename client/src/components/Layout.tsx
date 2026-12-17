@@ -8,6 +8,7 @@ import {
   FileText,
   ClipboardList,
   LayoutDashboard,
+  Map as MapIcon,
   Menu,
   MonitorPlay,
   Search,
@@ -75,51 +76,18 @@ const formatClock = (ms: number) => {
 
 const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const { metrics, currentUser, state } = useAppStore();
-  const role = currentUser?.role ?? 'duty';
+  const role = currentUser?.role ?? 'safety';
   const attendanceBadge = (state.guardReminders ?? []).filter((item) =>
     ['reminded', 'appealed', 'escalated_l1', 'escalated_l2'].includes(item.status),
   ).length;
   const groups: NavGroup[] = useMemo(() => {
-    if (role === 'safety') {
-      return [
-        {
-          label: '安全总览',
-          items: [
-            { to: '/', label: '安全总览', icon: LayoutDashboard, end: true },
-            {
-              to: '/alerts',
-              label: '告警中心',
-              icon: Siren,
-              badge: metrics.pendingCount,
-            },
-            { to: '/prevention', label: '预防中心', icon: ShieldCheck },
-            {
-              to: '/attendance',
-              label: '在岗与巡逻',
-              icon: ShieldCheck,
-              badge: attendanceBadge || undefined,
-            },
-            { to: '/assistant', label: '智能助手', icon: Sparkles },
-          ],
-        },
-        {
-          label: '配置',
-          items: [
-            {
-              to: '/settings?tab=thresholds',
-              label: '阈值与通知',
-              icon: Settings2,
-            },
-          ],
-        },
-      ];
-    }
     if (role === 'patrol') {
       return [
         {
-          label: '巡检',
+          label: '一线执勤',
           items: [
-            { to: '/mobile', label: '我的巡检任务', icon: ClipboardList, end: true },
+            { to: '/mobile', label: '我的任务', icon: ClipboardList, end: true },
+            { to: '/map', label: '校园地图', icon: MapIcon },
           ],
         },
       ];
@@ -127,9 +95,10 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
     if (role === 'ops') {
       return [
         {
-          label: '运营',
+          label: '区域运营',
           items: [
             { to: '/operations', label: '多校区运营', icon: Building2 },
+            { to: '/map', label: '校园地图', icon: MapIcon },
             { to: '/devices', label: '设备管理', icon: Cctv },
             {
               to: '/attendance',
@@ -159,9 +128,10 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
     }
     return [
       {
-        label: '值守',
+        label: '校园安全',
         items: [
-          { to: '/', label: '工作台', icon: LayoutDashboard, end: true },
+          { to: '/', label: '校园安全工作台', icon: LayoutDashboard, end: true },
+          { to: '/map', label: '校园地图', icon: MapIcon },
           { to: '/monitor', label: '实时监控', icon: MonitorPlay },
           {
             to: '/alerts',
@@ -175,24 +145,30 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
             icon: ShieldCheck,
             badge: attendanceBadge || undefined,
           },
+          { to: '/prevention', label: '预防中心', icon: ShieldCheck },
         ],
       },
       {
-        label: '协同',
-        items: [{ to: '/assistant', label: '智能助手', icon: Sparkles }],
+        label: '协同与配置',
+        items: [
+          { to: '/assistant', label: '智能助手', icon: Sparkles },
+          {
+            to: '/settings?tab=thresholds',
+            label: '阈值与通知',
+            icon: Settings2,
+          },
+        ],
       },
     ];
   }, [attendanceBadge, metrics.pendingCount, role]);
 
   const pendingText = `${metrics.pendingConfirmCount}`;
   const dutyStatus =
-    currentUser?.role === 'duty'
-      ? '值守中 · 夜班'
-      : currentUser?.role === 'patrol'
-        ? '巡检在岗'
-        : currentUser?.role === 'safety'
-          ? '负责人在线'
-          : '经理在线';
+    currentUser?.role === 'patrol'
+      ? '在岗执勤'
+      : currentUser?.role === 'safety'
+        ? '校级负责人在线'
+        : '区域负责人在线';
 
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -271,7 +247,7 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
             <span className="ml-auto text-muted-foreground tnum">{pendingText} 待确认</span>
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted-foreground/70">
-            <span className="truncate">{currentUser?.roleLabel ?? ROLE_LABELS.duty}</span>
+            <span className="truncate">{currentUser?.roleLabel ?? ROLE_LABELS.safety}</span>
             <span className="tnum">v1.4.0</span>
           </div>
         </div>
@@ -281,7 +257,8 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
 };
 
 const NAV_TITLES: { match: (path: string) => boolean; title: string }[] = [
-  { match: (path) => path === '/', title: '值班工作台' },
+  { match: (path) => path === '/', title: '校园安全工作台' },
+  { match: (path) => path.startsWith('/map'), title: '校园地图' },
   { match: (path) => path.startsWith('/monitor'), title: '实时监控' },
   { match: (path) => path.startsWith('/alerts/'), title: '事件详情' },
   { match: (path) => path.startsWith('/alerts'), title: '告警中心' },
@@ -291,7 +268,7 @@ const NAV_TITLES: { match: (path: string) => boolean; title: string }[] = [
   { match: (path) => path.startsWith('/assistant'), title: '智能助手' },
   { match: (path) => path.startsWith('/operations'), title: '多校区运营' },
   { match: (path) => path.startsWith('/settings'), title: '系统管理' },
-  { match: (path) => path.startsWith('/mobile'), title: '巡检任务' },
+  { match: (path) => path.startsWith('/mobile'), title: '我的任务' },
 ];
 
 export const Layout: React.FC = () => {
@@ -391,9 +368,7 @@ export const Layout: React.FC = () => {
 
   const title =
     location.pathname === '/'
-      ? currentUser.role === 'safety'
-        ? '安全管理总览'
-        : '值班工作台'
+      ? '校园安全工作台'
       : location.pathname === '/settings' && currentUser.role === 'safety'
         ? '阈值与通知'
         : NAV_TITLES.find((item) => item.match(location.pathname))?.title ?? '校园安防';
@@ -501,7 +476,7 @@ export const Layout: React.FC = () => {
               </span>
             )}
 
-            {currentUser.role === 'duty' ? (
+            {currentUser.role === 'safety' || currentUser.role === 'ops' ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -513,7 +488,7 @@ export const Layout: React.FC = () => {
               </Button>
             ) : null}
 
-            {currentUser.role === 'duty' || currentUser.role === 'safety' ? (
+            {currentUser.role === 'safety' || currentUser.role === 'ops' ? (
             <Popover>
               <PopoverTrigger asChild>
                 <Button
@@ -608,10 +583,9 @@ export const Layout: React.FC = () => {
                   切换角色（演示）
                 </DropdownMenuLabel>
                 {[
-                  { id: 'u_duty', label: '值班员 · 陈守明' },
-                  { id: 'u_patrol', label: '巡检保安 · 李卫东' },
-                  { id: 'u_safety', label: '安全负责人 · 周敏' },
-                  { id: 'u_ops', label: '项目经理 · 罗立成' },
+                  { id: 'u_patrol', label: '保安 · 李卫东' },
+                  { id: 'u_safety', label: '学校安全负责人 · 周敏' },
+                  { id: 'u_ops', label: '区域安全负责人 · 罗立成' },
                 ].map((item) => (
                   <DropdownMenuItem
                     key={item.id}

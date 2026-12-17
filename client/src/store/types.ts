@@ -1,4 +1,4 @@
-export type Role = 'duty' | 'patrol' | 'safety' | 'ops';
+export type Role = 'patrol' | 'safety' | 'ops';
 
 export type AlarmLevel = 'L1' | 'L2' | 'L3';
 
@@ -229,11 +229,11 @@ export interface ThresholdConfig {
 }
 
 export interface RolePerms {
-  /** 安全负责人可执行确认 / 派单 / 消警 / 误报 / 生成报告等处置操作 */
+  /** 学校安全负责人可执行确认 / 派单 / 消警 / 误报 / 生成报告等处置操作 */
   safetyOperate: boolean;
-  /** 安全负责人可将事件升级督办给项目经理 */
+  /** 学校安全负责人可将事件升级督办给区域安全负责人 */
   safetyEscalate: boolean;
-  /** 项目经理可切换查看全部校区 */
+  /** 区域安全负责人可切换查看全部校区 */
   opsCrossCampus: boolean;
 }
 

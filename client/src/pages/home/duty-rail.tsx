@@ -140,7 +140,7 @@ export const OnlinePatrolPanel: React.FC<OnlinePatrolPanelProps> = ({
 
   return (
     <Panel
-      title="在线巡检保安"
+      title="在线保安"
       subtitle="现在在岗、能派去现场的保安"
       extra={
         <span className="text-[11px] text-muted-foreground tnum">

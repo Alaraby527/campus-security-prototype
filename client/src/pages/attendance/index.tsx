@@ -24,26 +24,26 @@ const STATUS_META: Record<
   reminded: {
     label: '已提醒本人',
     style: 'border-status-l2/40 bg-status-l2/10 text-status-l2',
-    flow: '当前流转：值班保安本人（手机端）',
+    flow: '当前流转：当班保安本人（手机端）',
     step: '系统先现场提醒本人，10 分钟内可点「我在岗」或「申请异议」，暂不上报。',
   },
   appealed: {
-    label: '已申请异议 · 待队长复核',
+    label: '已申请异议 · 待学校安全负责人复核',
     style: 'border-info/40 bg-info/10 text-info',
-    flow: '当前流转：保安队长复核',
-    step: '队长看片段和排班：采信 → 提醒误报、不计考核；不采信 → 一级上报并同步值班员。',
+    flow: '当前流转：学校安全负责人复核',
+    step: '学校安全负责人看片段和排班：采信 → 提醒误报、不计考核；不采信 → 一级上报并安排顶岗。',
   },
   escalated_l1: {
-    label: '一级上报 · 队长 + 值班员',
+    label: '一级上报 · 学校安全负责人',
     style: 'border-status-pending/40 bg-status-pending/10 text-status-pending',
-    flow: '已流转：保安队长（主送）、值班员（岗位空缺提示）',
-    step: '队长安排顶岗并督促整改；仍未整改则二级上报。',
+    flow: '已流转：学校安全负责人（主送，安排顶岗）',
+    step: '学校安全负责人安排顶岗并督促整改；仍未整改则二级上报区域安全负责人。',
   },
   escalated_l2: {
-    label: '二级上报 · 安全负责人 + 项目经理',
+    label: '二级上报 · 区域安全负责人',
     style: 'border-destructive/40 bg-destructive/10 text-destructive',
-    flow: '已流转：学校安全负责人、项目经理',
-    step: '计入月报考核，由保安队长跟进整改闭环。',
+    flow: '已流转：区域安全负责人（计入考核）',
+    step: '计入月报考核，由学校安全负责人跟进整改闭环，区域安全负责人复核。',
   },
   answered: {
     label: '本人在岗应答 · 已关闭',
@@ -54,7 +54,7 @@ const STATUS_META: Record<
   appeal_accepted: {
     label: '异议成立 · 提醒误报',
     style: 'border-status-closed/35 bg-status-closed/10 text-status-closed',
-    flow: '队长已采信，流程结束',
+    flow: '学校安全负责人已采信，流程结束',
     step: '标记提醒误报，不计考核。',
   },
   closed: {
@@ -133,10 +133,10 @@ const AttendancePage: React.FC = () => {
 
   const roleHint =
     currentUser?.role === 'safety'
-      ? '安全负责人：接收二级上报（队长核实后仍未整改），确认是否计入考核。'
-      : currentUser?.role === 'ops'
-        ? '项目经理：接收二级上报，结合各校区在岗情况做考核与排班改进。'
-        : '值班员：关注在岗异常，一级上报时接收岗位空缺提示并协调顶岗；不直接考核保安。';
+      ? '学校安全负责人：复核保安异议、接收一级上报并安排顶岗，跟进整改闭环。'
+      : '区域安全负责人：接收二级上报，结合各校区在岗情况做考核与排班改进。';
+  const canReview = currentUser?.role === 'safety';
+  const canEscalateL2 = currentUser?.role === 'safety' || currentUser?.role === 'ops';
 
   return (
     <div className="space-y-5">
@@ -179,13 +179,13 @@ const AttendancePage: React.FC = () => {
         bodyClassName="divide-y divide-border"
       >
         <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
-          <span className="rounded bg-card px-2 py-1">① 现场提醒本人（10 分钟内可申请异议）</span>
+          <span className="rounded bg-card px-2 py-1">① 现场提醒保安本人（10 分钟内可申请异议）</span>
           <span>→</span>
-          <span className="rounded bg-card px-2 py-1">② 保安队长复核</span>
+          <span className="rounded bg-card px-2 py-1">② 达到阈值：一级上报学校安全负责人（核实、安排顶岗）</span>
           <span>→</span>
-          <span className="rounded bg-card px-2 py-1">③ 一级上报：保安队长 + 值班员</span>
+          <span className="rounded bg-card px-2 py-1">③ 异议复核：学校安全负责人（采信不计考核 / 不采信仍上报）</span>
           <span>→</span>
-          <span className="rounded bg-card px-2 py-1">④ 二级上报：安全负责人 + 项目经理（计入考核）</span>
+          <span className="rounded bg-card px-2 py-1">④ 仍未整改：二级上报区域安全负责人（计入月报）</span>
         </div>
         {reminders.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">
@@ -215,7 +215,7 @@ const AttendancePage: React.FC = () => {
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      值班保安：{item.guardName} · 发现时间 {timeOf(item.createdAt)}
+                      当班保安：{item.guardName} · 发现时间 {timeOf(item.createdAt)}
                       {item.appealDeadline && item.status === 'reminded'
                         ? ` · 异议截止 ${timeOf(item.appealDeadline)}`
                         : ''}
@@ -242,7 +242,7 @@ const AttendancePage: React.FC = () => {
                   ) : null}
                 </div>
 
-                {item.status === 'reminded' ? (
+                {item.status === 'reminded' && canEscalateL2 ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs text-muted-foreground">
                       演示：保安本人 10 分钟内未应答且未回岗
@@ -252,7 +252,7 @@ const AttendancePage: React.FC = () => {
                       variant="outline"
                       onClick={() => {
                         escalateGuardReminder(item.id);
-                        toast.success('已一级上报：保安队长 + 值班员（岗位空缺提示）');
+                        toast.success('已一级上报：学校安全负责人（安排顶岗）');
                       }}
                     >
                       模拟超时 → 一级上报
@@ -261,43 +261,49 @@ const AttendancePage: React.FC = () => {
                 ) : null}
 
                 {item.status === 'appealed' ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-muted-foreground">
-                      演示：保安队长复核后
-                    </span>
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        reviewGuardAppeal(item.id, true);
-                        toast.success('已采信异议：标记提醒误报，不计考核');
-                      }}
-                    >
-                      采信异议（误报）
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        reviewGuardAppeal(item.id, false);
-                        toast.warning('已不采信异议：一级上报保安队长，并同步值班员');
-                      }}
-                    >
-                      不采信 · 一级上报
-                    </Button>
-                  </div>
+                  canReview ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        演示：学校安全负责人复核后
+                      </span>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          reviewGuardAppeal(item.id, true);
+                          toast.success('已采信异议：标记提醒误报，不计考核');
+                        }}
+                      >
+                        采信异议（误报）
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          reviewGuardAppeal(item.id, false);
+                          toast.warning('已不采信异议：一级上报学校安全负责人并安排顶岗');
+                        }}
+                      >
+                        不采信 · 一级上报
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      等待学校安全负责人复核，当前角色仅查看。
+                    </p>
+                  )
                 ) : null}
 
-                {item.status === 'escalated_l1' ? (
+                {item.status === 'escalated_l1' && canEscalateL2 ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs text-muted-foreground">
-                      演示：保安队长核实后仍未整改
+                      演示：学校安全负责人核实后仍未整改
                     </span>
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => {
                         escalateGuardReminder(item.id);
-                        toast.error('已二级上报：学校安全负责人 + 项目经理，计入月报考核');
+                        toast.error('已二级上报：区域安全负责人，计入月报考核');
                       }}
                     >
                       仍未整改 → 二级上报
@@ -335,7 +341,7 @@ const AttendancePage: React.FC = () => {
       <div className="grid gap-5 xl:grid-cols-2">
         <Panel
           title="今日排班"
-          subtitle={`${shifts.length} 个值班岗位 · 排班由保安队长维护`}
+          subtitle={`${shifts.length} 个值班岗位 · 排班由学校安全负责人维护`}
           bodyClassName="divide-y divide-border"
         >
           {shifts.map((shift) => {
