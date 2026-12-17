@@ -92,6 +92,8 @@ const MobileAgentPage: React.FC = () => {
   const navigate = useNavigate();
   const now = useNow(1000);
   const { setMode } = useViewMode();
+  const isEmbedded =
+    typeof window !== 'undefined' && window.self !== window.top;
   const {
     currentUser,
     visibleEvents,
@@ -961,8 +963,15 @@ const MobileAgentPage: React.FC = () => {
               className="h-12 w-full rounded-2xl text-[15px]"
               onClick={() => {
                 setProfileOpen(false);
-                setMode('pc');
-                navigate(ROLE_HOME[role]);
+                if (isEmbedded) {
+                  window.parent.postMessage(
+                    { type: 'cs-switch-to-pc', path: ROLE_HOME[role] },
+                    window.location.origin,
+                  );
+                } else {
+                  setMode('pc');
+                  navigate(ROLE_HOME[role]);
+                }
               }}
             >
               <Monitor className="size-4" /> 切换到 PC 看板

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -299,8 +299,64 @@ export const Layout: React.FC = () => {
   const now = useNow(1000);
   const { mode, setMode } = useViewMode();
   const isMobileMode = mode === 'mobile';
+  const isEmbedded =
+    typeof window !== 'undefined' && window.self !== window.top;
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const frameSrcRef = useRef(location.pathname + location.search);
+  const prevMobileShellRef = useRef(false);
+  if (isMobileMode && !isEmbedded && !prevMobileShellRef.current) {
+    frameSrcRef.current = location.pathname + location.search;
+  }
+  prevMobileShellRef.current = isMobileMode && !isEmbedded;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [simOpen, setSimOpen] = useState(false);
+
+  // 移动端演示壳：iframe 内同步路由，切换 PC 时通知外层
+  useEffect(() => {
+    if (isEmbedded || !isMobileMode) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      const data = event.data as { type?: string; path?: string } | null;
+      if (data?.type === 'cs-mobile-route' && typeof data.path === 'string') {
+        navigate(data.path, { replace: true });
+      } else if (data?.type === 'cs-switch-to-pc') {
+        const target = typeof data.path === 'string' ? data.path : '/';
+        setMode('pc');
+        // iframe 内可能切换过角色/业务状态，整页进入 PC 看板，
+        // 让外层从同一份 localStorage 重新初始化，避免父窗口旧状态把路由拦回旧角色首页。
+        window.location.assign(target);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [isEmbedded, isMobileMode, navigate, setMode]);
+
+  // 被嵌套在移动端画框里：路由同步给外层，并响应外层“切换到 PC 看板”
+  useEffect(() => {
+    if (!isEmbedded) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      const data = event.data as { type?: string } | null;
+      if (data?.type === 'cs-switch-to-pc') {
+        const path = currentUser ? ROLE_HOME[currentUser.role] : '/';
+        window.parent.postMessage(
+          { type: 'cs-switch-to-pc', path },
+          window.location.origin,
+        );
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [currentUser, isEmbedded]);
+
+  useEffect(() => {
+    if (!isEmbedded) return;
+    if (location.pathname === '/' || location.pathname === '/operations') return;
+    window.parent.postMessage(
+      { type: 'cs-mobile-route', path: location.pathname + location.search },
+      window.location.origin,
+    );
+  }, [isEmbedded, location.pathname, location.search]);
 
   const pendingEvents = useMemo(
     () =>
@@ -335,6 +391,49 @@ export const Layout: React.FC = () => {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
+  const isSmallScreen =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(max-width: 767px)').matches;
+
+  // 移动端演示：外层只负责手机画框，真实移动页面在 430px 的 iframe 中运行，
+  // 这样待办、告警、地图等页面都会按真实手机宽度自适应，不会落回 PC 布局。
+  if (isMobileMode && !isEmbedded) {
+    if (location.pathname === '/' || location.pathname === '/operations') {
+      return <Navigate to="/agent" replace />;
+    }
+    return (
+      <div className="relative flex min-h-[100svh] items-center justify-center bg-[#dfe9e6] sm:p-6">
+        {!isSmallScreen ? (
+          <button
+            type="button"
+            onClick={() =>
+              frameRef.current?.contentWindow?.postMessage(
+                { type: 'cs-switch-to-pc' },
+                window.location.origin,
+              )
+            }
+            className="absolute left-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3.5 py-2 text-[14px] font-medium text-[#294642] shadow-sm backdrop-blur transition-colors hover:bg-white"
+          >
+            <Monitor className="size-4" /> 切换到 PC 看板
+          </button>
+        ) : null}
+        {!isSmallScreen ? (
+          <div className="pointer-events-none absolute right-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/70 px-3 py-1.5 text-[12px] font-medium text-[#294642] shadow-sm backdrop-blur">
+            <Smartphone className="size-3.5" /> 移动端演示
+          </div>
+        ) : null}
+        <div className="h-[100svh] w-full max-w-[430px] overflow-hidden bg-background sm:h-[min(860px,calc(100svh-48px))] sm:rounded-[32px] sm:border sm:border-black/10 sm:shadow-2xl">
+          <iframe
+            ref={frameRef}
+            title="移动端演示"
+            src={frameSrcRef.current}
+            className="h-full w-full border-0 bg-background"
+          />
+        </div>
+      </div>
+    );
+  }
+
   if (isMobileMode) {
     if (
       location.pathname === '/' ||
@@ -347,40 +446,23 @@ export const Layout: React.FC = () => {
     return <Navigate to={ROLE_HOME[currentUser.role]} replace />;
   }
 
-  const isSmallScreen =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(max-width: 767px)').matches;
-
-  const switchToPc = () => {
-    setMode('pc');
-    navigate(ROLE_HOME[currentUser.role]);
-  };
-
   if (location.pathname === '/agent') {
+    if (isEmbedded) {
+      return (
+        <div className="h-[100svh] w-full overflow-hidden bg-background">
+          <Outlet />
+        </div>
+      );
+    }
     return (
       <div className="relative flex min-h-[100svh] items-center justify-center bg-[#dfe9e6] sm:p-6">
         {!isSmallScreen ? (
-          isMobileMode ? (
-            <button
-              type="button"
-              onClick={switchToPc}
-              className="absolute left-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3.5 py-2 text-[14px] font-medium text-[#294642] shadow-sm backdrop-blur transition-colors hover:bg-white"
-            >
-              <Monitor className="size-4" /> 切换到 PC 看板
-            </button>
-          ) : (
-            <Link
-              to={ROLE_HOME[currentUser.role]}
-              className="absolute left-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3.5 py-2 text-[14px] font-medium text-[#294642] shadow-sm backdrop-blur transition-colors hover:bg-white"
-            >
-              <ArrowLeft className="size-4" /> 返回完整看板
-            </Link>
-          )
-        ) : null}
-        {isMobileMode && !isSmallScreen ? (
-          <div className="pointer-events-none absolute right-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/70 px-3 py-1.5 text-[12px] font-medium text-[#294642] shadow-sm backdrop-blur">
-            <Smartphone className="size-3.5" /> 移动端演示
-          </div>
+          <Link
+            to={ROLE_HOME[currentUser.role]}
+            className="absolute left-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3.5 py-2 text-[14px] font-medium text-[#294642] shadow-sm backdrop-blur transition-colors hover:bg-white"
+          >
+            <ArrowLeft className="size-4" /> 返回完整看板
+          </Link>
         ) : null}
         <div className="h-[100svh] w-full max-w-[430px] overflow-hidden bg-background sm:h-[min(860px,calc(100svh-48px))] sm:rounded-[32px] sm:border sm:border-black/10 sm:shadow-2xl">
           <Outlet />
