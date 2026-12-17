@@ -1,0 +1,113 @@
+{
+  "demo-fire": {
+    "campusId": "c_east",
+    "scene": "lab",
+    "areaName": "烟火样图",
+    "limit": 4,
+    "pos": [64, 30, 2]
+  },
+  "demo-crowd": {
+    "campusId": "c_east",
+    "scene": "gate",
+    "areaName": "楼梯口",
+    "limit": 4,
+    "pos": [46, 34, 1]
+  },
+  "demo-entrance": {
+    "campusId": "c_east",
+    "areaName": "校门口",
+    "scene": "gate",
+    "limit": 10,
+    "pos": [10, 10, 1],
+    "peaks": [
+      {"name": "上学高峰", "start": "07:15", "end": "08:30", "limit": 60},
+      {"name": "放学高峰", "start": "16:00", "end": "17:30", "limit": 60}
+    ],
+    "calendar": {}
+  },
+  "demo-vehicle": {
+    "campusId": "c_east",
+    "scene": "gate",
+    "areaName": "校门外道路",
+    "limit": 10,
+    "pos": [8, 8, 1]
+  },
+  "demo-speed": {
+    "campusId": "c_east",
+    "scene": "gate",
+    "areaName": "测速通道",
+    "limit": 4,
+    "pos": [8, 8, 1]
+  },
+  "demo-dense": {
+    "campusId": "c_east",
+    "areaName": "校门口",
+    "scene": "gate",
+    "limit": 10,
+    "pos": [10, 10, 1],
+    "peaks": [
+      {"name": "上学高峰", "start": "07:15", "end": "08:30", "limit": 60},
+      {"name": "放学高峰", "start": "16:00", "end": "17:30", "limit": 60}
+    ],
+    "calendar": {}
+  },
+  "demo-offpeak": {
+    "campusId": "c_east",
+    "areaName": "校门口",
+    "scene": "gate",
+    "limit": 10,
+    "pos": [10, 10, 1],
+    "peaks": [
+      {"name": "上学高峰", "start": "07:15", "end": "08:30", "limit": 60},
+      {"name": "放学高峰", "start": "16:00", "end": "17:30", "limit": 60}
+    ],
+    "calendar": {}
+  },
+  "demo-blocked": {
+    "campusId": "c_east",
+    "areaName": "校门口",
+    "scene": "gate",
+    "limit": 10,
+    "pos": [10, 10, 1],
+    "peaks": [
+      {"name": "上学高峰", "start": "07:15", "end": "08:30", "limit": 60},
+      {"name": "放学高峰", "start": "16:00", "end": "17:30", "limit": 60}
+    ],
+    "calendar": {}
+  },
+  "demo-periph": {
+    "campusId": "c_east",
+    "areaName": "东北角垃圾站",
+    "scene": "perimeter",
+    "limit": 4,
+    "pos": [220, 200, 1]
+  },
+  "demo-violence": {
+    "campusId": "c_east",
+    "areaName": "食堂一层",
+    "scene": "canteen",
+    "limit": 30,
+    "pos": [70, 26, 1]
+  },
+  "demo-crush": {
+    "campusId": "c_east",
+    "areaName": "教学楼楼梯口",
+    "scene": "stairs",
+    "limit": 20,
+    "pos": [46, 34, 1]
+  },
+  "demo-rescue": {
+    "campusId": "c_east",
+    "areaName": "校门人车混行通道",
+    "scene": "gate",
+    "limit": 10,
+    "pos": [10, 10, 1]
+  },
+  "demo-injured_fire": {
+    "campusId": "c_east",
+    "areaName": "实验楼二层",
+    "scene": "lab",
+    "limit": 4,
+    "pos": [64, 30, 2]
+  }
+}

@@ -1,0 +1,6 @@
+[
+  {"id":"p_li","name":"李卫东","campusId":"c_east","pos":[28,16,1],"phone":"13800000001"},
+  {"id":"p_wang","name":"王建平","campusId":"c_east","pos":[88,42,2],"phone":"13800000002"},
+  {"id":"p_sun","name":"孙立","campusId":"c_east","pos":[12,96,1],"phone":"13800000003"},
+  {"id":"p_zhao","name":"赵海峰","campusId":"c_west","pos":[40,40,1],"phone":"13800000004"}
+]

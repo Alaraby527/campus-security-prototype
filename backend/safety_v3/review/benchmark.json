@@ -1,0 +1,178 @@
+[
+  {
+    "name": "fire",
+    "case": "original",
+    "people": 0,
+    "exact": true,
+    "fire": true,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": true
+  },
+  {
+    "name": "fire",
+    "case": "jpeg45",
+    "people": 0,
+    "exact": true,
+    "fire": true,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": true
+  },
+  {
+    "name": "fire",
+    "case": "dark",
+    "people": 0,
+    "exact": true,
+    "fire": true,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": true
+  },
+  {
+    "name": "fire",
+    "case": "half",
+    "people": 0,
+    "exact": true,
+    "fire": true,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": true
+  },
+  {
+    "name": "crowd",
+    "case": "original",
+    "people": 6,
+    "exact": true,
+    "fire": true,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": true
+  },
+  {
+    "name": "crowd",
+    "case": "jpeg45",
+    "people": 6,
+    "exact": true,
+    "fire": true,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": true
+  },
+  {
+    "name": "crowd",
+    "case": "dark",
+    "people": 6,
+    "exact": true,
+    "fire": true,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": true
+  },
+  {
+    "name": "crowd",
+    "case": "half",
+    "people": 6,
+    "exact": true,
+    "fire": true,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": true
+  },
+  {
+    "name": "entrance",
+    "case": "original",
+    "people": 4,
+    "exact": true,
+    "fire": false,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": false
+  },
+  {
+    "name": "entrance",
+    "case": "jpeg45",
+    "people": 4,
+    "exact": true,
+    "fire": false,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": false
+  },
+  {
+    "name": "entrance",
+    "case": "dark",
+    "people": 4,
+    "exact": true,
+    "fire": false,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": false
+  },
+  {
+    "name": "entrance",
+    "case": "half",
+    "people": 4,
+    "exact": true,
+    "fire": false,
+    "fireOK": true,
+    "vehicles": 0,
+    "vehicleOK": true,
+    "smoke": false
+  },
+  {
+    "name": "vehicle",
+    "case": "original",
+    "people": 6,
+    "exact": true,
+    "fire": false,
+    "fireOK": true,
+    "vehicles": 6,
+    "vehicleOK": true,
+    "smoke": false
+  },
+  {
+    "name": "vehicle",
+    "case": "jpeg45",
+    "people": 5,
+    "exact": false,
+    "fire": false,
+    "fireOK": true,
+    "vehicles": 5,
+    "vehicleOK": true,
+    "smoke": false
+  },
+  {
+    "name": "vehicle",
+    "case": "dark",
+    "people": 5,
+    "exact": false,
+    "fire": false,
+    "fireOK": true,
+    "vehicles": 6,
+    "vehicleOK": true,
+    "smoke": false
+  },
+  {
+    "name": "vehicle",
+    "case": "half",
+    "people": 6,
+    "exact": true,
+    "fire": false,
+    "fireOK": true,
+    "vehicles": 6,
+    "vehicleOK": true,
+    "smoke": false
+  }
+]

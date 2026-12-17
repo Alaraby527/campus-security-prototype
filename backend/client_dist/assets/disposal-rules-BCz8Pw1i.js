@@ -1,0 +1,1 @@
+var e=e=>{let t=e.status===`pending`||e.status===`observing`,n=e.status===`dispatched`;return{confirm:t,falseAlarm:t||n,broadcast:n&&!e.broadcastSent,dispatch:n,transfer:t||n,clear:n,report:e.status===`cleared`}},t=e=>!e.isDemo||!!e.simulation;export{t as n,e as t};

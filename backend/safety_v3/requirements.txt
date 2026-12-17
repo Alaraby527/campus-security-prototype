@@ -1,0 +1,8 @@
+fastapi>=0.110
+pydantic>=2.6
+uvicorn
+httpx
+Pillow>=10.1
+numpy
+ultralytics>=8.3
+opencv-python

@@ -1,0 +1,61 @@
+# 校园安防后端 · 连续行为识别配置
+# 所有阈值集中在此，现场可调，重启生效。时间单位均为秒，坐标均为归一化 [x1,y1,x2,y2]。
+# 注意：以下为试运行参数，尚未经过现场标注验证。
+
+# 时序事件引擎参数（滑窗投票 + 最短持续 + 冷却）
+events:
+  intrusion:    { window: 3.0, min_frames: 2, min_duration: 0.8, cooldown: 20.0 }  # 车辆越界
+  wrong_way:    { window: 3.0, min_frames: 2, min_duration: 0.8, cooldown: 20.0 }  # 车辆逆行
+  fall:         { window: 4.0, min_frames: 3, min_duration: 1.2, cooldown: 30.0 }  # 人员倒地
+  conflict:     { window: 5.0, min_frames: 3, min_duration: 1.6, cooldown: 30.0 }  # 疑似冲突
+
+# 处置响应：保安手环位置 -> 到场时间预估 -> 超过时限自动升级
+# 坐标口径为校园平面米制坐标，现场部署时换成 UWB / 蓝牙信标的实时上报即可
+respond:
+  walk_mps: 1.2          # 平地步行速度（米/秒）
+  detour: 1.25           # 直线距离换算实际路径的绕行系数
+  floor_penalty_s: 25    # 每跨一层楼的额外耗时（秒）
+  sla:                   # 从接警到应到场的时限（秒），0 表示不要求到场
+    L3: 120
+    L2: 300
+    L1: 0
+  ack_timeout:           # 等待人工确认的时限（秒），超时自动升级
+    L3: 30
+    L2: 90
+    L1: 0
+
+# 车辆越界追踪
+tracking:
+  iou_threshold: 0.3        # 相邻帧目标关联的 IoU 阈值（越小越宽松）
+  max_age_frames: 30        # 目标丢失多少帧后放弃跟踪
+  min_hits: 3               # 连续命中多少帧才确认跟踪
+  dwell_s: 5.0              # 车辆在禁行区停留超过此时长，判定为「滞留入侵」
+  speed_scale: 1.0          # 像素速度 -> 实际速度换算系数（需标定，仅演示）
+
+# 人员倒地识别（姿态关键点）
+fall:
+  pose_conf: 0.35           # 关键点置信度阈值，低于视为不可靠
+  torso_angle_deg: 45.0     # 躯干（肩-髋中点连线）与竖直方向夹角阈值（度），主判据
+  wh_ratio: 1.5             # 人员包围框宽高比阈值，超过视为倒地（辅助判据）
+  head_hip_ratio: 0.2       # 头髋垂直落差/框高，低于视为倒地（辅助判据）
+
+# 打架识别（规则级疑似冲突）
+fight:
+  min_persons: 2            # 参与判定所需最少人数
+  proximity_ratio: 0.8      # 两人框重叠程度阈值（IoU 或邻接比例）
+  motion_threshold: 0.15    # 关节归一化速度阈值（每秒位移相对画面尺寸）
+  body_overlap: 0.35        # 躯干框重叠 IoU 阈值，超过视为近距离接触
+
+# 推理
+inference:
+  device: cpu               # cpu / cuda / auto
+  frame_skip: 3             # CPU 上每 N 帧处理 1 帧，1 表示逐帧
+  pose_imgsz: 640           # 姿态模型输入尺寸
+  pose_model: yolo11n-pose.pt
+  # 公开预训练检测权重，作为姿态/规则的并列证据；文件缺失时自动跳过
+  fall_model: fall_best.pt      # 倒地检测，类别 fallen/sitting/standing
+  fall_box_conf: 0.60           # 置信度下限，低于此值在站立人群上会误报
+  fight_model: fight_best.pt    # 打架检测
+  fight_box_conf: 0.50
+  detect_imgsz: 640             # 上述两个检测模型的输入尺寸
+
