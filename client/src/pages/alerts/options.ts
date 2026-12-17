@@ -13,7 +13,6 @@ export const TYPE_ORDER: EventType[] = [
   'guard_sleep',
   'guard_absent',
   'health_risk',
-  'vehicle_intrusion',
   'vehicle_speed',
   'conflict',
 ];

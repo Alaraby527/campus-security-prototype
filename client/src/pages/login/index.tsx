@@ -155,7 +155,7 @@ const LoginPage: React.FC = () => {
           <CameraScene
             scene="gate"
             code="GATE-E-01"
-            detection={{ label: '未授权车辆闯入', tone: 'vehicle', confidence: 0.93 }}
+            detection={{ label: '车辆超速', tone: 'vehicle', confidence: 0.93 }}
             live
             timestamp="23:41:05"
           />

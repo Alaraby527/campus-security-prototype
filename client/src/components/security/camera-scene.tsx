@@ -73,7 +73,7 @@ const photoFileFor = (
   }
 
   if (tone === 'vehicle' || label.includes('车辆')) {
-    return label.includes('闯入') || label.includes('冲撞') ? 'gate-collision' : 'gate-speed';
+    return 'gate-speed';
   }
 
   if (label.includes('可疑人员') || (label.includes('闯入') && !label.includes('车辆'))) {

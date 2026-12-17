@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  Car,
   CloudFog,
   Flame,
   Gauge,
@@ -161,16 +160,6 @@ const SCENARIOS: {
     level: 'L2',
     description: '有车在校门口开太快，通知门卫提醒减速',
     icon: <Gauge className="size-4" />,
-  },
-  {
-    type: 'vehicle_intrusion',
-    buildingId: 'b_gate',
-    group: '场景四 · 异常车辆',
-    title: '车辆强行闯入',
-    location: '东校区 校门 人车混行通道',
-    level: 'L3',
-    description: '有车硬闯校门，通知门卫拦车',
-    icon: <Car className="size-4" />,
   },
 ];
 

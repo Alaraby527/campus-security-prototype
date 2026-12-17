@@ -161,7 +161,7 @@ const loadState = (): AppState => {
         Array.isArray(parsed?.events) &&
         parsed.events.some(
           (event) =>
-            event.type === 'vehicle_intrusion' || event.type === 'conflict',
+            event.type === 'conflict',
         ) &&
         Array.isArray(parsed?.devices) &&
         parsed.devices.some(
@@ -420,26 +420,6 @@ const SIMULATIONS: SimulationSpec[] = [
       basis: ['连续 3 帧车速测算 42 km/h', '路段限速标识 20 km/h', '非上下学高峰时段，学生较少'],
     },
     broadcast: '校门口有车辆超速通过，请门岗注意避让并提醒司机减速。',
-  },
-  {
-    type: 'vehicle_intrusion',
-    campusId: 'c_east',
-    buildingId: 'b_gate',
-    buildingName: '校门',
-    areaName: '人车混行通道',
-    floor: '1F',
-    level: 'L3',
-    confidence: 0.93,
-    triggerReason: '未登记车辆强行跟车闯入校门，车牌被遮挡',
-    source: '卡口相机 CAM-KK-01 / 道闸联动',
-    cameraId: 'CAM-KK-01',
-    scene: 'gate',
-    vlm: {
-      conclusion: '黑色轿车跟车尾随闯入，建议立即拦截并上报',
-      confidence: 0.93,
-      basis: ['车牌区域被遮挡', '跟车距离不足 2 米通过道闸', '车辆未录入白名单'],
-    },
-    broadcast: '校门发现未授权车辆闯入，门岗请立即关闭道闸拦截，巡逻保安前往支援，注意避让。',
   },
   {
     type: 'conflict',
