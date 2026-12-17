@@ -123,7 +123,7 @@ const plainGuide = (
   if (event.status === 'observing') {
     return {
       tone: 'border-info/40 bg-info/10 text-info',
-      title: '仅记录观察：暂不需要出警',
+      title: '先记下：暂时不用派人',
       detail: '风险升高时系统会再次提醒，也可以现在转现场核实。',
     };
   }
@@ -131,20 +131,20 @@ const plainGuide = (
     return {
       tone: 'border-primary/40 bg-primary/10 text-primary',
       title: '处理中：按需一键广播、派单',
-      detail: '现场处理完后点「消警」，再生成事件报告即可闭环。',
+      detail: '现场处理完后点「消警」，再点生成事件报告，这条就处理完了。',
     };
   }
   if (event.status === 'cleared') {
     return {
       tone: 'border-status-closed/35 bg-status-closed/10 text-status-closed',
-      title: '已消警：最后点「生成事件报告」完成闭环',
+      title: '已消警：最后点「生成事件报告」就处理完了',
       detail: '报告会自动归档到 预防中心 · 安全报告。',
     };
   }
   if (event.status === 'closed') {
     return {
       tone: 'border-border bg-muted/50 text-muted-foreground',
-      title: '已闭环：事件报告已归档',
+      title: '已处理完：报告已经存好了',
       detail: '可在 预防中心 · 安全报告 中查看这份报告。',
     };
   }
@@ -251,7 +251,7 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
   const handleReport = (): void => {
     generateEventReport(event.id);
     toast.success('已生成事件报告', {
-      description: '事件已闭环，报告已归档至预防中心 · 安全报告',
+      description: '这条已经处理完了，报告存在预防中心 · 安全报告里',
     });
   };
 
@@ -692,9 +692,9 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
       <ConfirmAction
         open={reportOpen}
         onOpenChange={setReportOpen}
-        title="生成事件报告并闭环？"
-        description="报告将归档到预防中心 · 安全报告，事件状态置为已闭环，之后不可再处置。"
-        confirmText="生成并闭环"
+        title="生成事件报告，把这条处理完？"
+        description="报告会存到预防中心 · 安全报告里，生成后这条就不能再改了。"
+        confirmText="生成报告，处理完"
         onConfirm={handleReport}
       />
     </>

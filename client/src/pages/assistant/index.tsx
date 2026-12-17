@@ -135,7 +135,7 @@ const AssistantPage: React.FC = () => {
     <div className="space-y-5">
       <PageHeader
         title="智能助手"
-        description="值班长助手基于当前事件与预案知识库作答：结论先行、给出处置步骤、标注引用编号。"
+        description="遇到拿不准的情况，可以问它现在该怎么办，它会一步一步告诉你。"
       >
         <Select
           value={selectedEvent?.id ?? 'none'}

@@ -11,11 +11,11 @@ interface FlowStep {
 }
 
 const FLOW: FlowStep[] = [
-  { key: 'pending', label: '待确认' },
-  { key: 'observing', label: '观察中' },
-  { key: 'dispatched', label: '处置中' },
+  { key: 'pending', label: '待处理' },
+  { key: 'observing', label: '先记下' },
+  { key: 'dispatched', label: '处理中' },
   { key: 'cleared', label: '已消警' },
-  { key: 'closed', label: '已闭环' },
+  { key: 'closed', label: '已处理完' },
 ];
 
 const stepIndexOf = (status: EventStatus): number => {
@@ -43,10 +43,10 @@ export const StatusFlowPanel: React.FC<StatusFlowPanelProps> = ({ status }) => {
   const currentIndex = stepIndexOf(status);
 
   return (
-    <Panel title="状态流转" subtitle="待确认 → 观察中 → 处置中 → 已消警 → 已闭环">
+    <Panel title="状态流转" subtitle="待处理 → 先记下 → 处理中 → 已消警 → 已处理完">
       {currentIndex < 0 ? (
         <p className="px-4 py-4 text-[11px] leading-relaxed text-muted-foreground">
-          该事件已标记误报，流程在「待确认」节点终止，不进入消警与闭环。
+          这条已经标成误报了，后面的流程不用再走。
         </p>
       ) : (
         <div className="px-4 py-4">

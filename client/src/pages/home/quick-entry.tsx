@@ -22,9 +22,9 @@ interface QuickEntry {
 
 const ENTRIES: Record<Role, QuickEntry[]> = {
   duty: [
-    { to: '/monitor', label: '实时监控', hint: '监视墙 / 点位', icon: Cctv },
-    { to: '/alerts', label: '告警中心', hint: '接警 / 派单', icon: Siren },
-    { to: '/assistant', label: '智能助手', hint: 'AI 处置建议', icon: Sparkles },
+    { to: '/monitor', label: '实时监控', hint: '看摄像头画面', icon: Cctv },
+    { to: '/alerts', label: '告警中心', hint: '处理报警', icon: Siren },
+    { to: '/assistant', label: '智能助手', hint: '不会处理就问它', icon: Sparkles },
   ],
   safety: [
     { to: '/prevention', label: '预防中心', hint: '风险 / 演练 / 预案', icon: ShieldCheck },
@@ -56,7 +56,7 @@ export const QuickEntryPanel: React.FC = () => {
   const entries = ENTRIES[currentUser?.role ?? 'duty'];
 
   return (
-    <Panel title="快捷入口" subtitle="当前角色常用模块">
+    <Panel title="常用功能" subtitle="点一下就能去">
       <div className="grid grid-cols-2 gap-2 p-4" data-ai-section-type="card-menu">
         {entries.map((entry) => (
           <Link

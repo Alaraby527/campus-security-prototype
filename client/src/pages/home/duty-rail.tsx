@@ -16,7 +16,7 @@ export const L3Banner: React.FC<L3BannerProps> = ({ event }) => {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-[11px] text-muted-foreground">
         <ShieldCheck className="size-4 shrink-0 text-status-online" />
-        当前无 L3 事件
+        当前没有紧急告警
       </div>
     );
   }
@@ -32,13 +32,13 @@ export const L3Banner: React.FC<L3BannerProps> = ({ event }) => {
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <LevelBadge level="L3" compact />
-          <span className="text-[10px] text-status-l3">L3 事件进行中</span>
+          <span className="text-[12px] text-status-l3">紧急告警，正在处理中，点一下去处理</span>
         </span>
         <span className="mt-1 block truncate text-[13px] font-medium">
           {event.buildingName} · {event.areaName}
         </span>
-        <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
-          {event.triggerReason}
+        <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">
+          点开看看画面，马上确认
         </span>
       </span>
       <ArrowRight className="mt-1 size-4 shrink-0 text-status-l3" />
@@ -79,7 +79,7 @@ export const TodayTasksPanel: React.FC<TodayTasksPanelProps> = ({
 }) => (
   <Panel
     title="今日巡检任务"
-    subtitle="未完成任务与负责人"
+    subtitle="还没做完的任务，和负责的人"
     extra={
       <span className="text-[11px] text-muted-foreground tnum">{tasks.length} 项</span>
     }
@@ -122,7 +122,7 @@ export const TodayTasksPanel: React.FC<TodayTasksPanelProps> = ({
     ) : (
       <EmptyState
         title="今日巡检任务已完成"
-        description="暂无未完成的巡检与核查任务，可在预防中心继续下发计划。"
+        description="现在没有没做完的任务。"
         icon={<ClipboardList className="size-4" />}
       />
     )}
@@ -141,7 +141,7 @@ export const OnlinePatrolPanel: React.FC<OnlinePatrolPanelProps> = ({
   return (
     <Panel
       title="在线巡检保安"
-      subtitle="可派单的现场处置力量"
+      subtitle="现在在岗、能派去现场的保安"
       extra={
         <span className="text-[11px] text-muted-foreground tnum">
           {onlineMembers.length}/{patrolMembers.length}
@@ -173,7 +173,7 @@ export const OnlinePatrolPanel: React.FC<OnlinePatrolPanelProps> = ({
       ) : (
         <EmptyState
           title="暂无在线保安"
-          description="当前没有在线巡检人员，派单前请确认班组接岗情况。"
+          description="现在没有在岗的保安，派单前先问一下班组。"
           icon={<ShieldCheck className="size-4" />}
         />
       )}
