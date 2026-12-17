@@ -27,8 +27,10 @@ import {
   seedState,
   users,
 } from './demo-data';
+import { matchingSilence } from './alert-noise';
 import { ROLE_LABELS, STORAGE_KEY, TYPE_LABELS } from './labels';
 import type {
+  AlertSilence,
   AppState,
   AppUser,
   Campus,
@@ -38,6 +40,9 @@ import type {
   GuardReminder,
   GuardReminderType,
   PatrolTask,
+  ReviewLabel,
+  ReviewSample,
+  ReviewSampleStatus,
   RolePerms,
   SecurityEvent,
   ThresholdConfig,
@@ -64,6 +69,30 @@ const makeNode = (title: string, actor: string, note?: string): TimelineNode => 
   actor,
   note,
   done: true,
+});
+
+/** 从已处置事件生成一条复核样本（演示版仅存浏览器本地） */
+const buildReviewSample = (
+  event: SecurityEvent,
+  label: ReviewLabel,
+  source: ReviewSample['source'],
+  nextIndex: number,
+  nowIso: string,
+  reason?: string,
+): ReviewSample => ({
+  id: `RS-${String(nextIndex).padStart(4, '0')}`,
+  eventId: event.id,
+  campusId: event.campusId,
+  buildingName: event.buildingName,
+  areaName: event.areaName,
+  type: event.type,
+  level: event.level,
+  label,
+  reason: reason ?? event.falseAlarmReason,
+  source,
+  status: 'pending',
+  createdAt: nowIso,
+  updatedAt: nowIso,
 });
 
 const parseSeedDate = (value: string): number => {
@@ -165,6 +194,10 @@ const loadState = (): AppState => {
             notifyRoles: notifyRoles.length ? notifyRoles : ['safety', 'ops'],
             escalateTo,
           },
+          silences: Array.isArray(parsed.silences) ? parsed.silences : [],
+          reviewSamples: Array.isArray(parsed.reviewSamples)
+            ? parsed.reviewSamples
+            : [],
         };
         return reanchorDemo(withPerms);
       }
@@ -498,6 +531,22 @@ export interface AppStore {
   }) => string;
   escalateEvent: (eventId: string, manual?: boolean) => void;
   updatePerms: (patch: Partial<RolePerms>) => void;
+  /** 临时静音：同范围内新告警仍留档，但不弹窗、不自动广播；到期自动恢复 */
+  createSilence: (input: {
+    campusId: string;
+    buildingId?: string;
+    buildingName?: string;
+    areaName?: string;
+    type?: EventType;
+    durationMinutes: number;
+    reason: string;
+  }) => AlertSilence | undefined;
+  endSilence: (id: string) => void;
+  /** 当前覆盖某条事件的生效静音规则 */
+  findSilenceForEvent: (event: SecurityEvent) => AlertSilence | undefined;
+  /** 手动把事件加入复核样本库；已存在则返回原样本 */
+  addReviewSample: (eventId: string) => ReviewSample | undefined;
+  setReviewSampleStatus: (id: string, status: ReviewSampleStatus) => void;
   resetDemo: () => void;
   eventById: (eventId: string) => SecurityEvent | undefined;
   /** 识别服务连接状态；未配置 VITE_API_BASE 时为 'off' */
@@ -584,14 +633,26 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
             if (current) {
               byId.set(event.id, mergeRecognition(current, event));
             } else if (!fresh.some((item) => item.id === event.id)) {
+              const silence = matchingSilence(prev.silences, event);
               fresh.push({
                 ...event,
                 assignedPatrolIds: patrolMembers
                   .filter((member) => member.campusId === event.campusId && member.online)
                   .slice(0, 2)
                   .map((member) => member.id),
+                silencedBy: silence?.id,
+                broadcastSent: silence ? false : event.broadcastSent,
                 timeline: [
                   makeNode('触发识别', '识别服务', event.triggerReason),
+                  ...(silence
+                    ? [
+                        makeNode(
+                          '临时静音',
+                          '静音规则',
+                          `命中「${silence.reason}」，本次只留档：不弹窗、不自动广播`,
+                        ),
+                      ]
+                    : []),
                   makeNode('待人工确认', '系统', '等待学校安全负责人确认'),
                 ],
               });
@@ -908,18 +969,46 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     (eventId: string, reason: string) => {
       const operator = currentUser?.name ?? '学校安全负责人';
       reportAction(eventId, 'false_alarm', reason);
-      patchEvent(eventId, (event) => ({
-        ...event,
-        status: 'false_alarm',
-        falseAlarmReason: reason,
-        updatedAt: new Date().toISOString(),
-        timeline: [
-          ...event.timeline,
-          makeNode('标记误报', operator, `误报原因：${reason}`),
-        ],
-      }));
+      setState((prev) => {
+        const event = prev.events.find((item) => item.id === eventId);
+        if (!event) return prev;
+        const nowIso = new Date().toISOString();
+        const hasSample = prev.reviewSamples.some(
+          (sample) => sample.eventId === eventId,
+        );
+        const sample = hasSample
+          ? null
+          : buildReviewSample(
+              event,
+              'false_alarm',
+              'auto_false_alarm',
+              prev.reviewSamples.length + 1,
+              nowIso,
+              reason,
+            );
+        return {
+          ...prev,
+          events: prev.events.map((item) =>
+            item.id === eventId
+              ? {
+                  ...item,
+                  status: 'false_alarm',
+                  falseAlarmReason: reason,
+                  updatedAt: nowIso,
+                  timeline: [
+                    ...item.timeline,
+                    makeNode('标记误报', operator, `误报原因：${reason}`),
+                  ],
+                }
+              : item,
+          ),
+          reviewSamples: sample
+            ? [sample, ...prev.reviewSamples]
+            : prev.reviewSamples,
+        };
+      });
     },
-    [currentUser, patchEvent],
+    [currentUser],
   );
 
   const clearEvent = useCallback(
@@ -957,13 +1046,26 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       setState((prev) => {
         const event = prev.events.find((item) => item.id === eventId);
         if (!event || event.status !== 'cleared') return prev;
+        const nowIso = new Date().toISOString();
+        const hasSample = prev.reviewSamples.some(
+          (sample) => sample.eventId === eventId,
+        );
+        const sample = hasSample
+          ? null
+          : buildReviewSample(
+              event,
+              'true_alarm',
+              'auto_closed',
+              prev.reviewSamples.length + 1,
+              nowIso,
+            );
         const report = {
           id: `RP-${Date.now().toString().slice(-6)}`,
           title: `${event.buildingName}${event.areaName}事件报告`,
           type: 'event' as const,
           campusId: event.campusId,
           period: `${event.timeline[0]?.date ?? todayLabel()} ${event.timeline[0]?.time ?? ''}`,
-          createdAt: new Date().toISOString(),
+          createdAt: nowIso,
           summary: `${event.id}：${TYPE_LABELS[event.type]}告警，判定 ${event.level}，已消警闭环。触发原因：${event.triggerReason}。`,
           highlights: [
             `VLM 复核：${event.vlm?.conclusion ?? '未触发复核'}`,
@@ -979,13 +1081,16 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
         return {
           ...prev,
           reports: [report, ...prev.reports],
+          reviewSamples: sample
+            ? [sample, ...prev.reviewSamples]
+            : prev.reviewSamples,
           events: prev.events.map((item) =>
             item.id === eventId
               ? {
                   ...item,
                   status: 'closed',
                   reportGenerated: true,
-                  updatedAt: new Date().toISOString(),
+                  updatedAt: nowIso,
                   timeline: [
                     ...item.timeline,
                     makeNode('生成报告 · 闭环', operator, '事件报告已生成，事件闭环'),
@@ -1335,7 +1440,18 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       );
       const spec = pool.length ? pool[state.sequence % pool.length] : SIMULATIONS[0];
       const sequence = state.sequence + 1;
-      const createdAt = new Date().toISOString();
+      const nowMs = Date.now();
+      const createdAt = new Date(nowMs).toISOString();
+      const silence = matchingSilence(
+        state.silences,
+        {
+          campusId: spec.campusId,
+          buildingId: spec.buildingId,
+          areaName: spec.areaName,
+          type: spec.type,
+        },
+        nowMs,
+      );
       const event: SecurityEvent = {
         id: seedEventId(sequence),
         campusId: spec.campusId,
@@ -1369,12 +1485,21 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
           .slice(0, 2)
           .map((member) => member.id),
         broadcastText: spec.broadcast,
-        broadcastSent: spec.level === 'L3',
+        broadcastSent: spec.level === 'L3' && !silence,
         isDemo: true,
         simulation: true,
         density: spec.density,
+        silencedBy: silence?.id,
       };
-      if (spec.level === 'L3') {
+      if (silence) {
+        event.timeline.push(
+          makeNode(
+            '临时静音',
+            '静音规则',
+            `命中「${silence.reason}」，本次只留档：不弹窗、不自动广播`,
+          ),
+        );
+      } else if (spec.level === 'L3') {
         event.timeline.push(
           makeNode('自动声光 / 广播', '应急联动', '已触发本地声光与预置广播'),
         );
@@ -1390,7 +1515,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       }));
       return event;
     },
-    [state.sequence],
+    [state.sequence, state.silences],
   );
 
   const startDrill = useCallback(
@@ -1569,6 +1694,108 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     }));
   }, []);
 
+  const createSilence = useCallback(
+    (input: {
+      campusId: string;
+      buildingId?: string;
+      buildingName?: string;
+      areaName?: string;
+      type?: EventType;
+      durationMinutes: number;
+      reason: string;
+    }): AlertSilence | undefined => {
+      const user = currentUser;
+      if (!user || (user.role !== 'safety' && user.role !== 'ops')) {
+        return undefined;
+      }
+      if (user.role === 'safety' && input.campusId !== user.campusId) {
+        return undefined;
+      }
+      const now = new Date();
+      const minutes = Math.max(5, Math.round(input.durationMinutes));
+      const silence: AlertSilence = {
+        id: `SI-${now.getTime().toString().slice(-7)}`,
+        campusId: input.campusId,
+        buildingId: input.buildingId || undefined,
+        buildingName: input.buildingName || undefined,
+        areaName: input.areaName || undefined,
+        type: input.type || undefined,
+        reason: input.reason.trim() || '现场工作临时静音',
+        createdAt: now.toISOString(),
+        expiresAt: new Date(now.getTime() + minutes * 60000).toISOString(),
+        createdBy: user.name,
+      };
+      setState((prev) => ({
+        ...prev,
+        silences: [silence, ...prev.silences],
+      }));
+      return silence;
+    },
+    [currentUser],
+  );
+
+  const endSilence = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      silences: prev.silences.filter((silence) => silence.id !== id),
+    }));
+  }, []);
+
+  const findSilenceForEvent = useCallback(
+    (event: SecurityEvent) => matchingSilence(state.silences, event),
+    [state.silences],
+  );
+
+  const addReviewSample = useCallback(
+    (eventId: string): ReviewSample | undefined => {
+      const user = currentUser;
+      if (!user || (user.role !== 'safety' && user.role !== 'ops')) {
+        return undefined;
+      }
+      const event = state.events.find((item) => item.id === eventId);
+      if (!event) return undefined;
+      const existing = state.reviewSamples.find(
+        (sample) => sample.eventId === eventId,
+      );
+      if (existing) return existing;
+      const nowIso = new Date().toISOString();
+      const label: ReviewLabel =
+        event.status === 'false_alarm' ? 'false_alarm' : 'true_alarm';
+      const sample = buildReviewSample(
+        event,
+        label,
+        'manual',
+        state.reviewSamples.length + 1,
+        nowIso,
+      );
+      setState((prev) =>
+        prev.reviewSamples.some((item) => item.eventId === eventId)
+          ? prev
+          : { ...prev, reviewSamples: [sample, ...prev.reviewSamples] },
+      );
+      return sample;
+    },
+    [currentUser, state.events, state.reviewSamples],
+  );
+
+  const setReviewSampleStatus = useCallback(
+    (id: string, status: ReviewSampleStatus) => {
+      const user = currentUser;
+      if (!user || (user.role !== 'safety' && user.role !== 'ops')) {
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        reviewSamples: prev.reviewSamples.map((sample) =>
+          sample.id === id
+            ? { ...sample, status, updatedAt: new Date().toISOString() }
+            : sample,
+        ),
+      }));
+    },
+    [currentUser],
+  );
+
   const resetDemo = useCallback(() => {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
@@ -1717,6 +1944,11 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     resolveWorkOrder,
     createInspectionTask,
     escalateEvent,
+    createSilence,
+    endSilence,
+    findSilenceForEvent,
+    addReviewSample,
+    setReviewSampleStatus,
     resetDemo,
     eventById,
     bridgeStatus,

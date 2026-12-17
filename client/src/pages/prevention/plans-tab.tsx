@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Inbox, MapPin, Navigation, Phone, Volume2 } from 'lucide-react';
+import { Inbox, MapPin, Navigation, Phone, Search, Volume2 } from 'lucide-react';
 
 import { TypeTag } from '@/components/security/badges';
 import { EmptyState, Panel } from '@/components/security/page-header';
@@ -10,6 +10,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -40,6 +41,7 @@ const PlansTab: React.FC = () => {
   const [campusFilter, setCampusFilter] = useState<string>('all');
   const [buildingFilter, setBuildingFilter] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [keyword, setKeyword] = useState<string>('');
 
   const campusPlans = useMemo(
     () =>
@@ -67,6 +69,8 @@ const PlansTab: React.FC = () => {
     return Array.from(new Set(scoped.map((plan) => plan.type)));
   }, [campusPlans, campusFilter]);
 
+  const normalizedKeyword = keyword.trim().toLowerCase();
+
   const filteredPlans = useMemo(
     () =>
       campusPlans.filter((plan) => {
@@ -75,9 +79,23 @@ const PlansTab: React.FC = () => {
           return false;
         }
         if (typeFilter !== 'all' && plan.type !== typeFilter) return false;
-        return true;
+        if (!normalizedKeyword) return true;
+        const haystack = [
+          plan.id,
+          plan.title,
+          plan.buildingName,
+          TYPE_LABELS[plan.type],
+          plan.broadcast,
+          ...plan.steps,
+          ...plan.route,
+          ...plan.assemblyPoints,
+          ...plan.contacts.map((contact) => `${contact.name} ${contact.role}`),
+        ]
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(normalizedKeyword);
       }),
-    [campusPlans, campusFilter, buildingFilter, typeFilter],
+    [campusPlans, campusFilter, buildingFilter, typeFilter, normalizedKeyword],
   );
 
   const campusName = (id: string): string =>
@@ -87,15 +105,29 @@ const PlansTab: React.FC = () => {
     setCampusFilter('all');
     setBuildingFilter('all');
     setTypeFilter('all');
+    setKeyword('');
   };
 
   return (
     <div className="space-y-4">
       <Panel
-        title="预案筛选"
-        subtitle="按校区、楼栋与事件类型定位预案，展开查看路线、集合点、联系人与广播模板"
+        title="预案筛选与检索"
+        subtitle="按关键词检索预案原文，或按校区、楼栋与事件类型定位；展开查看路线、集合点、联系人与广播模板"
         bodyClassName="p-4"
       >
+        <div className="relative mb-3 max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={keyword}
+            onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+              setKeyword(event.target.value)
+            }
+            placeholder="搜预案编号、路线、步骤或广播词"
+            aria-label="检索预案原文"
+            className="h-10 pl-9 text-[15px]"
+          />
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <Select
             value={campusFilter}
@@ -295,8 +327,11 @@ const PlansTab: React.FC = () => {
                   </ol>
                 </div>
 
-                <p className="mt-3 text-[11px] text-muted-foreground tnum">
-                  最近更新 {formatDateTime(plan.updatedAt)}
+                <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                  <span className="rounded-sm border border-border bg-muted/50 px-1.5 py-0.5">
+                    引用来源：预案条目 <span className="font-mono tnum">{plan.id}</span>
+                  </span>
+                  <span className="tnum">最近更新 {formatDateTime(plan.updatedAt)}</span>
                 </p>
               </AccordionContent>
             </AccordionItem>

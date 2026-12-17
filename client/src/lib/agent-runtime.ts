@@ -1,3 +1,4 @@
+import { availableActions } from '@/store/disposal-rules';
 import { DUTY_PHONE } from '@/store/demo-data';
 import { STATUS_LABELS, TYPE_LABELS } from '@/store/labels';
 import type {
@@ -304,10 +305,13 @@ export const patrolNameOf = (
 export const selectNearestPatrol = (
   event: SecurityEvent,
   members: PatrolMember[],
-): PatrolMember | undefined =>
-  members.find((item) => item.campusId === event.campusId && item.online) ??
-  members.find((item) => item.online) ??
-  members[0];
+): PatrolMember | undefined => {
+  // 派单只允许落到事件所属校区且当前在线的保安，避免“就近”回退到其他校区。
+  const eligible = members.filter(
+    (item) => item.campusId === event.campusId && item.online,
+  );
+  return eligible.find((item) => item.id === event.assigneeId) ?? eligible[0];
+};
 
 const campusNameOf = (campuses: Campus[], campusId: string): string =>
   campuses.find((item) => item.id === campusId)?.name ?? campusId;
@@ -750,6 +754,14 @@ export const runAgentTurn = (
         summary: '广播校验：已播报',
       });
     }
+    if (topEvent.status !== 'dispatched') {
+      return respond({
+        content: `这条告警当前是「${STATUS_LABELS[topEvent.status]}」，还没进入处置中。按处置规则先确认事件，再播报广播。`,
+        sources: [`事件 ${topEvent.id}`],
+        tool: 'get_event_detail',
+        summary: '广播校验：事件尚未确认',
+      });
+    }
     if (!topEvent.broadcastText) {
       return respond({
         content: '这条事件没有预置广播词，建议先到现场核实。',
@@ -848,6 +860,14 @@ export const runAgentTurn = (
         summary: '消警校验：无活跃事件',
       });
     }
+    if (topEvent.status !== 'dispatched') {
+      return respond({
+        content: `这条告警当前是「${STATUS_LABELS[topEvent.status]}」，还不能直接消警。请先确认事件并完成现场处置。`,
+        sources: [`事件 ${topEvent.id}`],
+        tool: 'get_event_detail',
+        summary: '消警校验：事件尚未确认或处置',
+      });
+    }
     return respond({
       content: `准备对「${topEvent.buildingName} · ${TYPE_LABELS[topEvent.type]}」执行消警归档。点下方按钮确认后才会写入。`,
       sources: [`事件 ${topEvent.id}`],
@@ -938,16 +958,20 @@ export const executeAgentPendingAction = (
   ctx: AgentContext,
   handlers: AgentActionHandlers,
 ): AgentActionResult => {
-  if (!isToolAllowed(ctx.role, action.tool)) {
+  const block = (message: string): AgentActionResult => {
     appendAgentAuditLog({
       userName: ctx.currentUser.name,
       role: ctx.role,
       tool: action.tool,
       label: AGENT_TOOLS[action.tool].label,
       status: 'blocked',
-      summary: `已拦截越权执行：${action.title}`,
+      summary: `执行前拦截：${message}`,
     });
-    return { ok: false, message: '当前角色无权执行这个动作。' };
+    return { ok: false, message };
+  };
+
+  if (!isToolAllowed(ctx.role, action.tool)) {
+    return block('当前角色无权执行这个动作。');
   }
 
   const logDone = (summary: string, sources?: string[]): AgentActionResult => {
@@ -962,67 +986,149 @@ export const executeAgentPendingAction = (
     return { ok: true, message: summary, sources };
   };
 
+  // 写操作执行前再次读取最新状态；待确认卡停留期间业务状态可能已经变化。
+  const visibleEvent = (eventId?: string): SecurityEvent | undefined =>
+    eventId ? ctx.events.find((item) => item.id === eventId) : undefined;
+  const ownTask = (taskId?: string): PatrolTask | undefined =>
+    taskId
+      ? ctx.tasks.find(
+          (item) =>
+            item.id === taskId &&
+            (ctx.role !== 'patrol' || item.patrolId === ctx.member?.id),
+        )
+      : undefined;
+
   switch (action.kind) {
     case 'confirm_dispatch': {
       if (!action.eventId || !action.patrolId) {
-        return { ok: false, message: '缺少事件或保安信息，无法派单。' };
+        return block('缺少事件或保安信息，无法派单。');
       }
-      const event = [...ctx.allEvents, ...ctx.events].find(
-        (item) => item.id === action.eventId,
+      const event = visibleEvent(action.eventId);
+      if (!event) return block('事件不存在或当前角色不可见，不能派单。');
+      const rules = availableActions(event);
+      if (!rules.confirm && !rules.dispatch) {
+        return block(`事件当前为「${STATUS_LABELS[event.status]}」，不能再次派单。`);
+      }
+
+      const target = ctx.patrolMembers.find(
+        (item) => item.id === action.patrolId,
       );
-      if (!event) return { ok: false, message: '事件不存在或已不可见。' };
-      if (event.status === 'pending' || event.status === 'observing') {
-        handlers.confirmEvent(event.id);
+      if (!target) return block('目标保安不存在，请重新选择。');
+      if (target.campusId !== event.campusId) {
+        return block('只能派给事件所属校区的保安，不能跨校区派单。');
       }
-      handlers.dispatchEvent(event.id, action.patrolId);
-      const targetName =
-        action.patrolName ??
-        ctx.patrolMembers.find((item) => item.id === action.patrolId)?.name ??
-        '值班保安';
-      return logDone(`已确认并派给 ${targetName}`, [`事件 ${event.id}`]);
+      if (!target.online) {
+        return block(`${target.name} 当前离线，请选择在线保安。`);
+      }
+      if (
+        ctx.tasks.some(
+          (task) =>
+            task.eventId === event.id && task.patrolId === target.id,
+        )
+      ) {
+        return block(`这条事件已经派给 ${target.name}，无需重复派单。`);
+      }
+
+      if (rules.confirm) handlers.confirmEvent(event.id);
+      handlers.dispatchEvent(event.id, target.id);
+      return logDone(`已确认并派给 ${target.name}`, [`事件 ${event.id}`]);
     }
     case 'confirm_event': {
-      if (!action.eventId) return { ok: false, message: '缺少事件信息。' };
-      handlers.confirmEvent(action.eventId);
-      return logDone(`已确认告警 ${action.description}`, [`事件 ${action.eventId}`]);
+      if (!action.eventId) return block('缺少事件信息。');
+      const event = visibleEvent(action.eventId);
+      if (!event) return block('事件不存在或当前角色不可见，不能确认。');
+      if (!availableActions(event).confirm) {
+        return block(`事件当前为「${STATUS_LABELS[event.status]}」，不需要重复确认。`);
+      }
+      handlers.confirmEvent(event.id);
+      return logDone(`已确认告警 ${action.description}`, [`事件 ${event.id}`]);
     }
     case 'broadcast': {
-      if (!action.eventId) return { ok: false, message: '缺少事件信息。' };
-      handlers.broadcastEvent(action.eventId);
+      if (!action.eventId) return block('缺少事件信息。');
+      const event = visibleEvent(action.eventId);
+      if (!event) return block('事件不存在或当前角色不可见，不能播报。');
+      if (event.broadcastSent) return block('这条事件已经播报过，不能重复触发。');
+      if (!availableActions(event).broadcast) {
+        return block(
+          event.status === 'pending' || event.status === 'observing'
+            ? '事件还没有确认，请先确认事件再播报广播。'
+            : `事件当前为「${STATUS_LABELS[event.status]}」，不能播报。`,
+        );
+      }
+      handlers.broadcastEvent(event.id);
       return logDone(`已播报预置疏散广播：${action.description}`, [
-        `事件 ${action.eventId}`,
+        `事件 ${event.id}`,
       ]);
     }
     case 'mark_false_alarm': {
-      if (!action.eventId) return { ok: false, message: '缺少事件信息。' };
+      if (!action.eventId) return block('缺少事件信息。');
+      const event = visibleEvent(action.eventId);
+      if (!event) return block('事件不存在或当前角色不可见，不能标记误报。');
+      if (!availableActions(event).falseAlarm) {
+        return block(`事件当前为「${STATUS_LABELS[event.status]}」，不能再标记误报。`);
+      }
       handlers.markFalseAlarm(
-        action.eventId,
+        event.id,
         action.reason ?? '现场核实为误报（个人助手发起）',
       );
-      return logDone(`已标记误报：${action.description}`, [`事件 ${action.eventId}`]);
+      return logDone(`已标记误报：${action.description}`, [`事件 ${event.id}`]);
     }
     case 'clear_event': {
-      if (!action.eventId) return { ok: false, message: '缺少事件信息。' };
-      handlers.clearEvent(action.eventId);
-      return logDone(`已消警归档：${action.description}`, [`事件 ${action.eventId}`]);
+      if (!action.eventId) return block('缺少事件信息。');
+      const event = visibleEvent(action.eventId);
+      if (!event) return block('事件不存在或当前角色不可见，不能消警。');
+      if (!availableActions(event).clear) {
+        return block(
+          event.status === 'pending' || event.status === 'observing'
+            ? '事件还没有确认，不能直接消警。'
+            : `事件当前为「${STATUS_LABELS[event.status]}」，不能消警。`,
+        );
+      }
+      handlers.clearEvent(event.id);
+      return logDone(`已消警归档：${action.description}`, [`事件 ${event.id}`]);
     }
     case 'guard_respond': {
-      if (!action.reminderId) return { ok: false, message: '缺少在岗提醒信息。' };
-      handlers.guardRespond(action.reminderId);
+      if (!action.reminderId) return block('缺少在岗提醒信息。');
+      const reminder = ctx.guardReminders.find(
+        (item) => item.id === action.reminderId,
+      );
+      if (!reminder) return block('在岗提醒不存在，不能应答。');
+      if (ctx.role !== 'patrol' || reminder.guardName !== ctx.member?.name) {
+        return block('只能由被提醒的当班保安本人确认在岗。');
+      }
+      if (reminder.status !== 'reminded') {
+        return block(`这条提醒当前为「${reminder.status}」，不需要重复确认在岗。`);
+      }
+      handlers.guardRespond(reminder.id);
       return logDone(`已确认在岗：${action.description}`, ['在岗提醒数据']);
     }
     case 'accept_task': {
-      if (!action.taskId) return { ok: false, message: '缺少任务信息。' };
-      handlers.acceptTask(action.taskId);
+      if (!action.taskId) return block('缺少任务信息。');
+      const task = ownTask(action.taskId);
+      if (!task) return block('任务不存在，或不属于当前保安。');
+      if (task.status !== 'pending') {
+        return block('这条任务已经接单，无需重复操作。');
+      }
+      handlers.acceptTask(task.id);
       return logDone(`已接单：${action.description}`, ['任务数据']);
     }
     case 'arrive_task': {
-      if (!action.taskId) return { ok: false, message: '缺少任务信息。' };
-      handlers.arriveTask(action.taskId);
+      if (!action.taskId) return block('缺少任务信息。');
+      const task = ownTask(action.taskId);
+      if (!task) return block('任务不存在，或不属于当前保安。');
+      if (task.status === 'pending') return block('请先接单，再记录到场。');
+      if (task.status !== 'accepted') {
+        return block(
+          task.status === 'arrived'
+            ? '这条任务已经记录过到场，无需重复操作。'
+            : '任务已经完成，不能再记录到场。',
+        );
+      }
+      handlers.arriveTask(task.id);
       return logDone(`已记录到场：${action.description}`, ['任务数据']);
     }
     default:
-      return { ok: false, message: '暂不支持这个动作。' };
+      return block('暂不支持这个动作。');
   }
 };
 

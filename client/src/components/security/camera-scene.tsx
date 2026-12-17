@@ -356,6 +356,8 @@ interface CameraSceneProps {
   offlineLabel?: string;
   live?: boolean;
   compact?: boolean;
+  /** 在目标区域上叠加隐私遮罩，用于监控墙与证据片段脱敏预览。 */
+  privacyMask?: boolean;
 }
 
 export const CameraScene: React.FC<CameraSceneProps> = ({
@@ -368,6 +370,7 @@ export const CameraScene: React.FC<CameraSceneProps> = ({
   offlineLabel = '信号丢失',
   live = false,
   compact = false,
+  privacyMask = false,
 }) => {
   const box = BOX[scene];
   const color = detection ? TONE_COLOR[detection.tone] : '#7d8f8d';
@@ -376,6 +379,7 @@ export const CameraScene: React.FC<CameraSceneProps> = ({
   const base = import.meta.env.BASE_URL || '/';
   const photoUrl = `${base}${base.endsWith('/') ? '' : '/'}scenes/${photoFile}.jpg`;
   const showPhoto = failedPhoto !== photoFile;
+  const masked = privacyMask && !offline;
 
   return (
     <div
@@ -427,11 +431,29 @@ export const CameraScene: React.FC<CameraSceneProps> = ({
 
       <div className="scanlines pointer-events-none absolute inset-0 opacity-45" />
 
+      {masked ? (
+        <div
+          className="privacy-mask pointer-events-none absolute z-[1] flex items-center justify-center overflow-hidden rounded-sm border border-primary/35"
+          style={{
+            left: box.left,
+            top: box.top,
+            width: box.width,
+            height: box.height,
+          }}
+          role="img"
+          aria-label="隐私遮罩，目标区域已脱敏"
+        >
+          <span className="rounded-sm bg-background/75 px-1.5 py-0.5 text-[10px] font-medium text-foreground/85">
+            已脱敏
+          </span>
+        </div>
+      ) : null}
+
       {!offline ? (
         <>
           {detection ? (
             <div
-              className="pointer-events-none absolute border-2"
+              className="pointer-events-none absolute z-[2] border-2"
               style={{
                 left: box.left,
                 top: box.top,

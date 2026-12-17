@@ -172,3 +172,62 @@ export const filterEvents = (
     ].some((value) => value.toLowerCase().includes(keyword));
   });
 };
+
+export const isActiveEvent = (event: SecurityEvent): boolean =>
+  event.status === 'pending' ||
+  event.status === 'observing' ||
+  event.status === 'dispatched';
+
+/** 同位置同类型在此时长内触发的进行中告警，视为同源重复（参考 Alertmanager grouping） */
+export const RELATED_WINDOW_MS = 15 * 60 * 1000;
+
+export interface RelatedEventGroup {
+  key: string;
+  primary: SecurityEvent;
+  duplicates: SecurityEvent[];
+}
+
+const groupKeyOf = (event: SecurityEvent): string =>
+  [event.campusId, event.buildingId, event.areaName, event.type].join('|');
+
+/**
+ * 把同校区、同楼栋、同区域、同类型且在 15 分钟内的进行中告警合成一组。
+ * 组内第一条（最新）作为主告警，其余收为「同源重复」；已闭环 / 误报事件保持独立。
+ */
+export const groupRelatedEvents = (
+  events: SecurityEvent[],
+): RelatedEventGroup[] => {
+  const consumed = new Set<string>();
+  const groups: RelatedEventGroup[] = [];
+
+  events.forEach((event) => {
+    if (consumed.has(event.id)) return;
+    consumed.add(event.id);
+
+    if (!isActiveEvent(event)) {
+      groups.push({ key: event.id, primary: event, duplicates: [] });
+      return;
+    }
+
+    const key = groupKeyOf(event);
+    const baseTime = new Date(event.createdAt).getTime();
+    const duplicates: SecurityEvent[] = [];
+
+    events.forEach((other) => {
+      if (consumed.has(other.id) || !isActiveEvent(other)) return;
+      if (groupKeyOf(other) !== key) return;
+      const delta = Math.abs(new Date(other.createdAt).getTime() - baseTime);
+      if (delta > RELATED_WINDOW_MS) return;
+      consumed.add(other.id);
+      duplicates.push(other);
+    });
+
+    groups.push({
+      key: `${key}|${event.id}`,
+      primary: event,
+      duplicates,
+    });
+  });
+
+  return groups;
+};

@@ -65,29 +65,74 @@
 
 ## 使用数据说明
 
-- **数据来源**：全部为自造演示数据（明德实验学校东 / 西校区、启明中学、安盾保安服务有限公司、告警与预案记录），未使用真实业务数据，无需脱敏。监控画面、告警现场图与登录页预览使用写实演示图片（`client/public/scenes`），仅作原型评审，不代表真实校园监控记录；接入识别服务后由真实截图自动替换。
-- **数据边界**：仅存浏览器 `localStorage`——业务状态 `campus-safety-state-v1`（可在「系统管理」重置），Personal Agent 执行记录 `campus-safety-agent-audit-v1`（保留最近 50 条，仅本地演示、非服务端不可篡改审计），演示端选择 `campus-safety-view-mode-v1`（PC / 移动端，单屏演示切换）；旧缓存缺少新场景时会自动补种一次演示数据；智能助手与手机端 Personal Agent 均为本地规则运行时回答，不调用外部大模型或真实语音识别；识别结果为演示数据，指标以 PRD 中 PoC 与验收目标为准。
+- **数据来源**：业务记录均为自造演示数据（明德实验学校东 / 西校区、启明中学、安盾保安服务有限公司、告警与预案记录），未使用真实业务数据。监控画面、告警现场图与登录页预览来自仓库内的演示图片（`client/public/scenes`），仅作原型评审，不代表真实校园监控记录；正式公开或商业使用前需补齐素材来源与授权记录，接入识别服务后由授权截图替换。
+- **数据边界**：仅存浏览器 `localStorage`——业务状态 `campus-safety-state-v1`（含 `silences` 临时静音与 `reviewSamples` 复核样本，可在「系统管理」重置），Personal Agent 执行记录 `campus-safety-agent-audit-v1`（保留最近 50 条，仅本地演示、非服务端不可篡改审计），演示端选择 `campus-safety-view-mode-v1`（PC / 移动端，单屏演示切换）；旧缓存缺少新场景时会自动补种一次演示数据；智能助手与手机端 Personal Agent 均为本地规则运行时回答，不调用外部大模型或真实语音识别；识别结果为演示数据，指标以 PRD 中 PoC 与验收目标为准。
 - **版本更新**：重新部署后旧页面会自动刷新一次取新资源，避免旧分包文件名失效导致「页面出错了」。
+- **隐私与证据链**：监控墙与事件详情默认开启演示用隐私遮罩，可在本地切换查看；事件详情只展示由现有事件字段推导出的识别与复核记录，不把未执行的 VLM 复核写成已完成。
 
 ## 后续深化建议
 
 1. **真实设备 PoC**：打通 RTSP / GB28181 / ONVIF 摄像头、红外测温与既有烟感主机，1 所学校 1–2 栋楼跑 2 周影子模式。
 2. **模型与算力选型**：按 16 路/节点压测边缘盒子，用自建评测集（≥300 段）对比烟火、密度模型与 7B–14B VLM。
-3. **预案 RAG**：结构化各校疏散预案，替换预置模板，做到每条建议可回溯原文。
-4. **数据飞轮**：打通确认/误报 → 标注 → 评测集 → 规则/Prompt/模型迭代闭环。
+3. **预案 RAG**：原型已支持预案关键词检索、匹配依据与引用来源标注；下一步结构化各校真实疏散预案，替换预置模板，并做到片段级召回与原文回溯。
+4. **数据飞轮**：原型已支持误报 / 闭环样本自动沉淀、人工筛选入集与评测集 JSON 导出；下一步对接真实标注平台、训练评测流水线与 Bad Case 回流。
 5. **产品补齐**：服务端不可篡改审计日志与合规留痕、电话 / 短信通知与两级超时升级、校长 / 分管领导角色、效果看板与 Bad Case 回流、新增场景的独立阈值配置。
 6. **商业化**：补齐多校区计费、SLA 报表导出、开放 API 与监管平台对接。
 
+## 参考项目与本次优化
+
+本次没有复制第三方业务代码、模型或数据，只借鉴以下开源项目的公开设计思路：
+
+- [Frigate](https://github.com/blakeblackshear/frigate)：参考本地 NVR、区域遮罩、误报复核与告警证据片的组织方式。
+- [Roboflow Supervision](https://github.com/roboflow/supervision)：参考区域计数、目标标注与可视化证据的交互思路。
+- [Resgrid Core](https://github.com/Resgrid/Core)：参考人员状态、角色派单、任务到场与闭环的状态模型。
+- [LangGraph](https://github.com/langchain-ai/langgraph)：参考有状态 Agent、人工介入与执行前校验的思路。
+- [ORB-HD/deface](https://github.com/ORB-HD/deface)：参考人脸脱敏和隐私遮罩的产品表达。
+
+相对原 `main` 的主要改动：
+
+1. **隐私遮罩**：实时监控与事件详情新增「隐私遮罩」开关；监控墙遮住目标区域，真实识别截图在遮罩模式下整体模糊，并明确显示「已脱敏」。
+2. **识别与复核记录**：事件详情新增可折叠的四环节记录（识别触发、规则校验、二次复核、人工确认），内容和状态均由事件现有字段实时推导，未触发 VLM 的场景明确显示「未触发」。
+3. **Agent 写操作执行前校验**：待确认动作执行时会重新校验角色权限、事件可见范围、事件最新状态、校区归属、保安在线状态、重复派单与任务归属；校验不通过会写入本地执行记录并拦截。
+4. **说明修正**：更新 React 版本、运行方式、第三方资源边界和本次新增内容，避免把演示数据、公开瓦片和真实接入混在一起。
+
+### 本轮 GitHub 调研与合并（告警降噪 · 复核样本 · 预案溯源）
+
+前序已参考 Frigate、Roboflow Supervision、Resgrid Core、LangGraph、ORB-HD/deface。本轮围绕「值班员被重复告警淹没」「误报与闭环事件无法回流评测」「预案建议难回溯原文」三个痛点，补充调研并只借鉴公开设计思路，未复制第三方代码、模型或数据：
+
+- [Prometheus Alertmanager](https://github.com/prometheus/alertmanager)：借鉴告警分组（grouping）与静音（silences）模型，落地同源重复合并与按范围、限时的临时静音。
+- [Keep](https://github.com/keephq/keep) 与 [Grafana OnCall](https://github.com/grafana/oncall)：借鉴告警去重 / 关联与值班确认升级的组织方式；本轮只做演示内的降噪与静音，不接短信、电话或广播网关。
+- [Label Studio](https://github.com/HumanSignal/label-studio) 与 [FiftyOne](https://github.com/voxel51/fiftyone)：借鉴标注队列、bad-case 沉淀与评测集导出的流程，做复核样本库与评测集 JSON 导出。
+- [RAGFlow](https://github.com/infiniflow/ragflow)：借鉴检索结果附来源引用的交互方式，做预案引用来源标注与预案知识库关键词检索（不调用向量模型）。
+- [Traccar](https://github.com/traccar/traccar)、[NetBox](https://github.com/netbox-community/netbox)、[ThingsBoard](https://github.com/thingsboard/thingsboard)：作为后续巡检轨迹回放、设备台账与物联规则引擎的参考，本轮未接入代码或数据。
+
+本轮合并进原型的改动：
+
+1. **告警同源合并**：告警中心默认把同校区、同楼栋、同区域、同类型且在 15 分钟内的进行中重复告警合成一组；最新一条作为主告警并显示「同源 N 条」，组内其余可逐组展开，也可一键关闭合并查看全部。
+2. **临时静音**：可按校区 / 楼栋 / 告警类型静音 15 分钟–2 小时，选择演练、检修、现场核查等常见原因，并可随时提前解除；静音期间新告警仍留档，但不弹窗、不自动广播，在列表与处置卡标注「静音期间 · 只留档」。处置卡内提供「同位置静音 30 分钟」快捷入口，到期自动恢复。
+3. **复核样本库（数据飞轮）**：标记误报或生成事件报告闭环时，自动把事件沉淀为复核样本；也可在事件详情手动加入。预防中心新增「复核样本」页签（学校安全负责人、区域安全负责人可见），展示样本总数、待复核、已入评测集与误报占比，支持按状态 / 结论筛选、入评测集、不采用、恢复待复核，以及导出评测集 JSON（本机下载，含触发原因、VLM 结论与依据等演示字段）。
+4. **预案引用来源**：事件详情的「引用预案」与一屏处置卡统一使用同一套匹配规则（同楼栋同类型 → 同楼栋 → 同类型备用），显示命中依据、预案编号 / 标题与更新时间；预案知识库新增按编号、路线、步骤、联系人与广播词的关键词检索，并标注引用来源。
+5. **演示数据补齐**：种子数据预置 3 条复核样本（1 条蒸汽误报已入集、2 条已闭环真实告警）便于直接演示；旧版本地缓存会自动补齐 `silences` / `reviewSamples` 字段，不丢原有演示状态。
+
+## 第三方资源与边界
+
+- **开发依赖**：React 19.2、Vite、TypeScript、Tailwind CSS、shadcn/ui（Radix UI）、lucide-react、React Router、TanStack Query、ECharts、Leaflet、Framer Motion、Sonner 等，具体版本见 `package.json` / `package-lock.json`。
+- **地图底图**：地图页使用高德公开瓦片 URL（标准图与卫星图，见 `client/src/components/security/real-campus-map.tsx`）；演示点位、区域与告警为自造数据。未配置高德 API Key，正式上线或商业使用前需确认地图服务条款和授权。
+- **演示图片**：`client/public/scenes/*.jpg` 为仓库内演示视觉素材，不是真实校园监控截图；提交评审前请保留来源与授权记录，或在接入真实设备后替换。
+- **AI 调用边界**：当前演示版没有接入外部大模型，个人助手与智能助手均为本地规则运行时；可选识别服务联调见 `docs/api-bridge.md`，未配置 `VITE_API_BASE` 时不发请求。
+- **数据存储**：业务状态、Agent 执行记录与演示端选择均存浏览器 `localStorage`，不是服务端不可篡改审计，也不做跨设备同步。
+- **告警降噪与数据飞轮边界**：临时静音只是原型内的演示规则（影响新告警是否自动广播、列表提示与同源合并展示），不接真实短信 / 电话 / 声光广播网关；复核样本与导出的评测集 JSON 只存在本机浏览器并由浏览器下载，不上传服务器，也未接入标注平台或模型训练评测流水线。
+
 ## 其他
 
-- **技术栈**：React 18 + TypeScript + Vite + Tailwind CSS + shadcn/ui；纯前端静态站点，`localStorage` 持久化，GitHub Actions 自动部署到 GitHub Pages。
+- **技术栈**：React 19.2 + TypeScript + Vite + Tailwind CSS + shadcn/ui；纯前端静态站点，`localStorage` 持久化，GitHub Actions 自动部署到 GitHub Pages。
 - **AI 工具**：飞书文档 / 豆包用于 PRD 协作、原型与代码辅助。
 - **代码仓库**：https://github.com/Alaraby527/campus-security-prototype
 - **协作方式**：公开仓库，可 fork 提 PR 或在 Settings → Collaborators 添加成员。
 
 ## 本地运行
 
-环境要求：Node.js ≥ 20、npm ≥ 10，无需后端。
+环境要求：Node.js ≥ 20、npm ≥ 10，默认无需后端。
 
 ```bash
 npm install
@@ -95,6 +140,8 @@ npm run dev      # http://localhost:5173
 npm run build    # 产物在 dist/
 npm run preview
 ```
+
+如需联调识别服务，可运行 `VITE_API_BASE=http://127.0.0.1:8000 npm run dev`，并先启动 `python3 tools/mock_ai_server.py`；详见 `docs/api-bridge.md`。
 
 14 个页面：登录、校园安全工作台、校园地图、实时监控、告警中心、事件详情、在岗与巡逻、预防中心、个人助手（`/agent`，手机端默认入口）、我的任务、设备管理、多校区运营、智能助手、系统管理。
 

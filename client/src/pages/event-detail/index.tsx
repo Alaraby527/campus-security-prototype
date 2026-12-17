@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, FileQuestion } from 'lucide-react';
+import { ArrowLeft, Eye, FileQuestion, ShieldCheck } from 'lucide-react';
 
 import { EventSnapshot } from '@/components/security/event-snapshot';
 import { LevelBadge, StatusBadge, TypeTag } from '@/components/security/badges';
@@ -14,6 +14,7 @@ import { ActionsPanel } from './actions';
 import { DisposalRecordPanel } from './disposal-record';
 import { EmergencyCallCard } from './emergency-call-card';
 import { EvidencePanel } from './evidence';
+import { RecognitionTracePanel } from './recognition-trace';
 import { dateTimeOf, detectionToneOf } from './helpers';
 import { PlanPanel, SensorPanel, VlmPanel } from './side-panels';
 import { StatusFlowPanel } from './status-flow';
@@ -28,6 +29,7 @@ const EventDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const canGoBack = location.key !== 'default';
   const event = eventId ? eventById(eventId) : undefined;
+  const [privacyMask, setPrivacyMask] = useState(true);
 
   if (!event) {
     return (
@@ -94,12 +96,29 @@ const EventDetailPage: React.FC = () => {
             title="现场画面"
             subtitle={event.source}
             extra={
-              <span className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                {isLive ? (
-                  <span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-status-l3" />
-                ) : null}
-                {isLive ? '实时回传' : '证据定格'}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                  {isLive ? (
+                    <span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-status-l3" />
+                  ) : null}
+                  {isLive ? '实时回传' : '证据定格'}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 text-[12px]"
+                  aria-pressed={privacyMask}
+                  onClick={() => setPrivacyMask((value) => !value)}
+                >
+                  {privacyMask ? (
+                    <ShieldCheck className="size-3.5" />
+                  ) : (
+                    <Eye className="size-3.5" />
+                  )}
+                  {privacyMask ? '隐私遮罩已开' : '显示原始画面'}
+                </Button>
+              </div>
             }
           >
             <div className="p-4">
@@ -108,6 +127,7 @@ const EventDetailPage: React.FC = () => {
                 detection={detection}
                 timestamp={dateTimeOf(event.updatedAt)}
                 live={isLive}
+                privacyMask={privacyMask}
                 className="h-[280px] w-full"
               />
 
@@ -146,9 +166,10 @@ const EventDetailPage: React.FC = () => {
             </div>
           </Panel>
 
+          <RecognitionTracePanel event={event} />
           <TimelinePanel event={event} />
           <FieldTasks eventId={event.id} />
-          <EvidencePanel event={event} />
+          <EvidencePanel event={event} privacyMask={privacyMask} />
           <DisposalRecordPanel event={event} />
         </div>
 

@@ -200,9 +200,15 @@ export const SimulationDialog: React.FC<SimulationDialogProps> = ({
     const event = triggerSimulation(type, buildingId);
     setLastId(event.id);
     onOpenChange(false);
-    toast.success('已经模拟了一条告警', {
-      description: `${event.buildingName} ${event.areaName}`,
-    });
+    if (event.silencedBy) {
+      toast.success('已模拟一条静音中的告警', {
+        description: `${event.buildingName} ${event.areaName} · 命中临时静音，只留档、不弹窗、不自动广播`,
+      });
+    } else {
+      toast.success('已经模拟了一条告警', {
+        description: `${event.buildingName} ${event.areaName}`,
+      });
+    }
     navigate(`/alerts?focus=${event.id}`);
   };
 

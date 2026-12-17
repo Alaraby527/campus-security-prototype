@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, FileText, Megaphone, Send, ShieldOff, Sparkles } from 'lucide-react';
+import { Check, Database, FileText, Megaphone, Send, ShieldOff, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { StatusBadge } from '@/components/security/badges';
@@ -48,6 +48,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
     clearEvent,
     generateEventReport,
     escalateEvent,
+    addReviewSample,
   } = useAppStore();
   const [pickedPatrol, setPickedPatrol] = useState<string>('');
   const [falseAlarmOpen, setFalseAlarmOpen] = useState<boolean>(false);
@@ -128,6 +129,44 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
   );
   const canViewReports = canAccess(currentUser?.role ?? 'safety', '/prevention');
   const canAskAssistant = canAccess(currentUser?.role ?? 'safety', '/assistant');
+  const sampleEligible =
+    event.status === 'false_alarm' ||
+    event.status === 'cleared' ||
+    event.status === 'closed';
+  const existingSample = state.reviewSamples.find(
+    (sample) => sample.eventId === event.id,
+  );
+  const canAddSample = (isSafety || role === 'ops') && sampleEligible;
+
+  const handleAddSample = (): void => {
+    const sample = addReviewSample(event.id);
+    if (!sample) {
+      toast.error('没能加入复核样本', {
+        description: '当前角色无权操作，或这条事件已经不在列表里。',
+      });
+      return;
+    }
+    toast.success('已加入复核样本库', {
+      description: '可在预防中心 · 复核样本里查看，并决定是否放进评测集',
+    });
+  };
+
+  const sampleAction = canAddSample ? (
+    existingSample ? (
+      <Button asChild variant="outline" className="w-full">
+        <Link to="/prevention?tab=samples">
+          <Database className="size-4" />
+          已在复核样本库 · 去查看
+        </Link>
+      </Button>
+    ) : (
+      <Button variant="outline" className="w-full" onClick={handleAddSample}>
+        <Database className="size-4" />
+        加入复核样本
+      </Button>
+    )
+  ) : null;
+
   const escalationButton = canEscalate && isActive && !alreadyEscalated ? (
     <Button variant="outline" className="w-full" onClick={handleEscalate}>
       <Send className="size-4" />
@@ -151,6 +190,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
             当前为只读视图：事件确认、派单、广播、误报、消警由学校安全负责人操作，本角色仅查看证据与时间线并可升级督办。
           </p>
           {escalationButton}
+          {sampleAction}
           {event.status === 'closed' && canViewReports ? (
             <Button asChild className="w-full">
               <Link to="/prevention?tab=reports">
@@ -269,6 +309,8 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
             误报原因：{event.falseAlarmReason ?? '未记录'}
           </p>
         ) : null}
+
+        {sampleAction}
 
         <div className="space-y-2 border-t border-border/60 pt-3">
           {isClosed ? (

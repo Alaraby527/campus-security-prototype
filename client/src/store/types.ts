@@ -103,6 +103,8 @@ export interface SecurityEvent {
   external?: boolean;
   evidence?: EventEvidence;
   simulation?: boolean;
+  /** 命中临时静音时记录静音规则 id：事件仍留档，但不弹窗、不自动广播 */
+  silencedBy?: string;
 }
 
 export interface PatrolTask {
@@ -300,6 +302,41 @@ export interface PatrolTrack {
   points: PatrolPoint[];
 }
 
+/** 临时静音规则：按校区 / 楼栋 / 区域 / 事件类型圈定范围，到期自动失效 */
+export interface AlertSilence {
+  id: string;
+  campusId: string;
+  buildingId?: string;
+  buildingName?: string;
+  areaName?: string;
+  type?: EventType;
+  reason: string;
+  createdAt: string;
+  expiresAt: string;
+  createdBy: string;
+}
+
+export type ReviewLabel = 'true_alarm' | 'false_alarm';
+
+export type ReviewSampleStatus = 'pending' | 'in_dataset' | 'excluded';
+
+/** 复核样本：把确认过的真实告警与误报沉淀为评测集素材（演示仅存本地） */
+export interface ReviewSample {
+  id: string;
+  eventId: string;
+  campusId: string;
+  buildingName: string;
+  areaName: string;
+  type: EventType;
+  level: AlarmLevel;
+  label: ReviewLabel;
+  reason?: string;
+  source: 'auto_false_alarm' | 'auto_closed' | 'manual';
+  status: ReviewSampleStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppState {
   currentUserId: string | null;
   activeCampusId: string;
@@ -317,6 +354,8 @@ export interface AppState {
   sequence: number;
   seedDate: string;
   falseAlarmTags: string[];
+  silences: AlertSilence[];
+  reviewSamples: ReviewSample[];
 }
 
 export interface DashboardMetrics {

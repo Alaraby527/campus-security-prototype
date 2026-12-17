@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Ban,
+  BellOff,
   ExternalLink,
   Check,
   ChevronRight,
@@ -174,6 +175,8 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
     markFalseAlarm,
     clearEvent,
     generateEventReport,
+    createSilence,
+    findSilenceForEvent,
   } = useAppStore();
   const now = useNow(1000);
   const canOperate = currentUser?.role === 'safety';
@@ -208,6 +211,34 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
   const broadcastText = event.broadcastText;
   const lengthWarn = broadcastText.length > 80;
   const guide = plainGuide(event);
+  const coveredBySilence = findSilenceForEvent(event);
+  const triggeredSilence = event.silencedBy
+    ? state.silences.find((silence) => silence.id === event.silencedBy)
+    : undefined;
+
+  const handleSilenceHere = (): void => {
+    const silence = createSilence({
+      campusId: event.campusId,
+      buildingId: event.buildingId,
+      buildingName: event.buildingName,
+      areaName: event.areaName,
+      type: event.type,
+      durationMinutes: 30,
+      reason: '现场核查中，临时静音同位置',
+    });
+    if (!silence) {
+      toast.error('没能设置静音', {
+        description: '请换学校安全负责人账号再试一次。',
+      });
+      return;
+    }
+    const until = new Date(silence.expiresAt);
+    const hh = String(until.getHours()).padStart(2, '0');
+    const mm = String(until.getMinutes()).padStart(2, '0');
+    toast.success('已静音这个位置 30 分钟', {
+      description: `到 ${hh}:${mm} 自动恢复；期间新告警只留档，不弹窗、不自动广播`,
+    });
+  };
 
   const handleConfirm = (): void => {
     confirmEvent(event.id);
@@ -304,6 +335,28 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
                 <ExternalLink className="size-3" />
               </Link>
             </SheetDescription>
+            {canOperate ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 border-info/40 text-[13px] text-info hover:bg-info/10"
+                  disabled={Boolean(coveredBySilence)}
+                  onClick={handleSilenceHere}
+                >
+                  <BellOff className="size-3.5" />
+                  {coveredBySilence
+                    ? `本位置已静音至 ${formatClock(coveredBySilence.expiresAt)}`
+                    : '同位置静音 30 分钟'}
+                </Button>
+                {coveredBySilence ? (
+                  <span className="text-[12px] text-muted-foreground">
+                    静音期间新告警只留档，不弹窗、不自动广播
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
           </SheetHeader>
 
           <div
@@ -337,6 +390,20 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
                   </div>
                 </div>
               )
+            ) : null}
+
+            {event.silencedBy ? (
+              <div className="flex items-start gap-2 rounded-md border border-info/40 bg-info/[0.08] px-3 py-2 text-info">
+                <BellOff className="mt-0.5 size-4 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[14px] font-medium">
+                    这条告警在临时静音期间触发
+                  </p>
+                  <p className="mt-0.5 text-[12px] leading-relaxed text-info/85">
+                    命中「{triggeredSilence?.reason ?? '临时静音规则'}」，已留档但没有弹窗、没有自动广播；确认真实后请照常派单处置。
+                  </p>
+                </div>
+              </div>
             ) : null}
 
             {/* ① 是什么、现在该做什么 */}

@@ -31,6 +31,7 @@ const MonitorPage: React.FC = () => {
   const now: number = useNow(1000);
   const [buildingId, setBuildingId] = useState<string>(ALL);
   const [areaName, setAreaName] = useState<string>(ALL);
+  const [privacyMask, setPrivacyMask] = useState<boolean>(true);
 
   const activeCampusId: string = state.activeCampusId;
 
@@ -221,7 +222,13 @@ const MonitorPage: React.FC = () => {
         />
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <CameraWall tiles={tiles} timestamp={formatClock(now)} onReset={handleReset} />
+          <CameraWall
+            tiles={tiles}
+            timestamp={formatClock(now)}
+            privacyMask={privacyMask}
+            onTogglePrivacyMask={() => setPrivacyMask((value) => !value)}
+            onReset={handleReset}
+          />
           <DeviceStatusColumn
             devices={deviceUnits}
             buildingNameById={buildingNameById}

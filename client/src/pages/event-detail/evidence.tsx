@@ -12,9 +12,13 @@ const FRAME_OFFSETS: number[] = [0, 4000, 12000];
 
 interface EvidencePanelProps {
   event: SecurityEvent;
+  privacyMask?: boolean;
 }
 
-export const EvidencePanel: React.FC<EvidencePanelProps> = ({ event }) => {
+export const EvidencePanel: React.FC<EvidencePanelProps> = ({
+  event,
+  privacyMask = false,
+}) => {
   const base = new Date(event.createdAt).getTime();
   const frames = FRAME_OFFSETS.map((offset, index) => ({
     label: FRAME_LABELS[index],
@@ -38,6 +42,7 @@ export const EvidencePanel: React.FC<EvidencePanelProps> = ({ event }) => {
               scene={event.scene}
               code={`${event.cameraId ?? 'CAM'}-0${index + 1}`}
               compact
+              privacyMask={privacyMask}
               timestamp={frame.time}
               detection={
                 index === 1

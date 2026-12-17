@@ -1,16 +1,24 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { BellOff, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { PageHeader } from '@/components/security/page-header';
 import { SimulationDialog } from '@/components/simulation-dialog';
 import { Button } from '@/components/ui/button';
+import { useNow } from '@/hooks/use-now';
 import { cn } from '@/lib/utils';
+import {
+  activeSilences,
+  describeSilenceScope,
+} from '@/store/alert-noise';
 import { useAppStore } from '@/store/app-store';
+import { TYPE_LABELS } from '@/store/labels';
 import type { SecurityEvent } from '@/store/types';
 import { DisposalSheet } from './disposal-sheet';
 import { EventList } from './event-list';
 import { FilterBar } from './filter-bar';
+import { SilenceDialog } from './silence-dialog';
 import type { EventFilters } from './utils';
 import { DEFAULT_FILTERS, filterEvents, hasActiveFilters } from './utils';
 
@@ -42,9 +50,25 @@ const StatBlock: React.FC<{
   </button>
 );
 
+const pad2 = (value: number): string => String(value).padStart(2, '0');
+
+const untilLabel = (iso: string): string => {
+  const date = new Date(iso);
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+};
+
 const AlertsPage: React.FC = () => {
-  const { visibleEvents, campuses, state, metrics, setActiveCampus, eventById } =
-    useAppStore();
+  const {
+    visibleEvents,
+    campuses,
+    state,
+    metrics,
+    currentUser,
+    setActiveCampus,
+    eventById,
+    endSilence,
+  } = useAppStore();
+  const now = useNow(30000);
   const [searchParams, setSearchParams] = useSearchParams();
   const filters: EventFilters = {
     level: (searchParams.get('level') as EventFilters['level']) ?? DEFAULT_FILTERS.level,
@@ -87,6 +111,28 @@ const AlertsPage: React.FC = () => {
       todayClosed: !filters.todayClosed,
     });
   const [simulationOpen, setSimulationOpen] = useState<boolean>(false);
+  const [silenceOpen, setSilenceOpen] = useState<boolean>(false);
+  const [silencesExpanded, setSilencesExpanded] = useState<boolean>(false);
+
+  const scopedSilences = useMemo(
+    () =>
+      activeSilences(state.silences, now).filter(
+        (silence) =>
+          state.activeCampusId === 'all' ||
+          silence.campusId === state.activeCampusId,
+      ),
+    [state.silences, state.activeCampusId, now],
+  );
+
+  const campusShortName = (campusId: string): string =>
+    campuses.find((campus) => campus.id === campusId)?.shortName ?? campusId;
+
+  const handleEndSilence = (silenceId: string): void => {
+    endSilence(silenceId);
+    toast.success('已解除临时静音', {
+      description: '这个范围的新告警会恢复正常弹窗与自动广播',
+    });
+  };
 
   const focusId = searchParams.get('focus');
   const focusEvent: SecurityEvent | undefined = focusId
@@ -156,6 +202,15 @@ const AlertsPage: React.FC = () => {
         <Button
           variant="outline"
           size="sm"
+          className="border-info/40 text-info hover:bg-info/10"
+          onClick={() => setSilenceOpen(true)}
+        >
+          <BellOff />
+          临时静音
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           className="border-status-l2/40 text-status-l2 hover:bg-status-l2/10"
           onClick={() => setSimulationOpen(true)}
         >
@@ -165,6 +220,62 @@ const AlertsPage: React.FC = () => {
       </PageHeader>
 
       <div className="space-y-4">
+        {scopedSilences.length > 0 ? (
+          <div className="overflow-hidden rounded-lg border border-info/35 bg-info/[0.06]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2.5">
+              <BellOff className="size-4 shrink-0 text-info" />
+              <p className="text-[14px] font-medium text-info">
+                正在临时静音 {scopedSilences.length} 项
+              </p>
+              <p className="text-[13px] text-muted-foreground">
+                静音范围内新告警只留档，不弹窗、不自动广播
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-auto h-9 px-2 text-[14px]"
+                aria-expanded={silencesExpanded}
+                onClick={() => setSilencesExpanded((value) => !value)}
+              >
+                {silencesExpanded ? '收起' : '查看 / 解除'}
+              </Button>
+            </div>
+            {silencesExpanded ? (
+              <ul className="divide-y divide-border/60 border-t border-info/20">
+                {scopedSilences.map((silence) => (
+                  <li
+                    key={silence.id}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[14px]">
+                        {campusShortName(silence.campusId)} ·{' '}
+                        {describeSilenceScope(
+                          silence,
+                          (type) => TYPE_LABELS[type],
+                        )}
+                      </p>
+                      <p className="mt-0.5 text-[13px] text-muted-foreground">
+                        原因：{silence.reason} · {silence.createdBy} 设置 · 到{' '}
+                        <span className="tnum">{untilLabel(silence.expiresAt)}</span>{' '}
+                        自动恢复
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9 text-[13px]"
+                      onClick={() => handleEndSilence(silence.id)}
+                    >
+                      提前解除
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatBlock
             label="待处置"
@@ -222,6 +333,15 @@ const AlertsPage: React.FC = () => {
       </div>
 
       <SimulationDialog open={simulationOpen} onOpenChange={setSimulationOpen} />
+      <SilenceDialog
+        open={silenceOpen}
+        onOpenChange={setSilenceOpen}
+        defaultCampusId={
+          state.activeCampusId === 'all'
+            ? currentUser?.campusId ?? campuses[0]?.id ?? ''
+            : state.activeCampusId
+        }
+      />
 
       {focusEvent ? (
         <DisposalSheet key={focusEvent.id} event={focusEvent} onClose={closeEvent} />

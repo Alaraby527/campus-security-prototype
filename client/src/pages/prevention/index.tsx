@@ -7,6 +7,7 @@ import {
   CheckCircle,
   ClipboardList,
   Clock,
+  Database,
   FileText,
   LayoutGrid,
   ShieldAlert,
@@ -22,10 +23,19 @@ import PatrolTab from './patrol-tab';
 import PlansTab from './plans-tab';
 import ReportsTab from './reports-tab';
 import RiskHeatmapTab from './risk-heatmap-tab';
+import SamplesTab from './samples-tab';
 import TimingTab from './timing-tab';
 import { isSameMonth, percent } from './risk';
 
-const TAB_KEYS = ['risk', 'timing', 'patrol', 'drill', 'plans', 'reports'] as const;
+const TAB_KEYS = [
+  'risk',
+  'timing',
+  'patrol',
+  'drill',
+  'plans',
+  'samples',
+  'reports',
+] as const;
 
 type TabKey = (typeof TAB_KEYS)[number];
 
@@ -41,6 +51,7 @@ const TABS: TabSpec[] = [
   { key: 'patrol', label: '巡检任务', icon: ClipboardList },
   { key: 'drill', label: '演练模式', icon: ShieldAlert },
   { key: 'plans', label: '预案知识库', icon: BookOpen },
+  { key: 'samples', label: '复核样本', icon: Database },
   { key: 'reports', label: '安全报告', icon: FileText },
 ];
 
@@ -55,7 +66,7 @@ const PreventionPage: React.FC = () => {
   const tabParam = searchParams.get('tab');
   const roleTabs =
     currentUser?.role === 'ops'
-      ? TABS.filter((tab) => tab.key === 'reports')
+      ? TABS.filter((tab) => tab.key === 'reports' || tab.key === 'samples')
       : TABS;
   const requestedTab: TabKey = isTabKey(tabParam) ? tabParam : roleTabs[0].key;
   const activeTab: TabKey = roleTabs.some((tab) => tab.key === requestedTab)
@@ -170,6 +181,9 @@ const PreventionPage: React.FC = () => {
         </TabsContent>
         <TabsContent value="plans" className="rise">
           <PlansTab />
+        </TabsContent>
+        <TabsContent value="samples" className="rise">
+          <SamplesTab />
         </TabsContent>
         <TabsContent value="reports" className="rise">
           <ReportsTab />

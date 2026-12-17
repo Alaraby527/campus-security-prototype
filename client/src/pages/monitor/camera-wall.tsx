@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, CameraOff } from 'lucide-react';
+import { ArrowUpRight, CameraOff, Eye, ShieldCheck } from 'lucide-react';
 
 import {
   DeviceStatusDot,
@@ -16,12 +16,16 @@ import { buildDetection, type CameraTile } from './utils';
 interface CameraWallProps {
   tiles: CameraTile[];
   timestamp: string;
+  privacyMask: boolean;
+  onTogglePrivacyMask: () => void;
   onReset: () => void;
 }
 
 export const CameraWall: React.FC<CameraWallProps> = ({
   tiles,
   timestamp,
+  privacyMask,
+  onTogglePrivacyMask,
   onReset,
 }) => {
   const onlineCount = tiles.filter(
@@ -36,9 +40,22 @@ export const CameraWall: React.FC<CameraWallProps> = ({
       title="监控画面"
       subtitle={`${onlineCount} / ${tiles.length} 路能看到`}
       extra={
-        <span className="text-[13px] text-muted-foreground tnum">
-          发现异常 {detectionCount} 处
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="hidden text-[13px] text-muted-foreground tnum sm:inline">
+            发现异常 {detectionCount} 处
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="gap-1.5 text-[12px]"
+            aria-pressed={privacyMask}
+            onClick={onTogglePrivacyMask}
+          >
+            {privacyMask ? <ShieldCheck className="size-3.5" /> : <Eye className="size-3.5" />}
+            {privacyMask ? '隐私遮罩已开' : '显示原始画面'}
+          </Button>
+        </div>
       }
       bodyClassName="p-3"
     >
@@ -56,7 +73,12 @@ export const CameraWall: React.FC<CameraWallProps> = ({
       ) : (
         <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {tiles.map((tile: CameraTile) => (
-            <CameraTileCard key={tile.id} tile={tile} timestamp={timestamp} />
+            <CameraTileCard
+              key={tile.id}
+              tile={tile}
+              timestamp={timestamp}
+              privacyMask={privacyMask}
+            />
           ))}
         </div>
       )}
@@ -64,10 +86,11 @@ export const CameraWall: React.FC<CameraWallProps> = ({
   );
 };
 
-const CameraTileCard: React.FC<{ tile: CameraTile; timestamp: string }> = ({
-  tile,
-  timestamp,
-}) => {
+const CameraTileCard: React.FC<{
+  tile: CameraTile;
+  timestamp: string;
+  privacyMask: boolean;
+}> = ({ tile, timestamp, privacyMask }) => {
   const detection = tile.event ? buildDetection(tile.event) : undefined;
   const online = tile.status === 'online';
 
@@ -82,6 +105,7 @@ const CameraTileCard: React.FC<{ tile: CameraTile; timestamp: string }> = ({
           offline={!online}
           offlineLabel={tile.status === 'occluded' ? '画面遮挡' : '信号丢失'}
           timestamp={timestamp}
+          privacyMask={privacyMask}
           className="aspect-video w-full"
         />
         {tile.event ? (

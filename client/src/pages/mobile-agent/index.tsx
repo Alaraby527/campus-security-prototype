@@ -357,6 +357,11 @@ const MobileAgentPage: React.FC = () => {
   const [memoryOff, setMemoryOff] = useState<string[]>(() => loadMemoryOff());
   const scrollRef = useRef<HTMLElement | null>(null);
   const seqRef = useRef(0);
+  const previousPatrolWorkRef = useRef<{
+    userId: string;
+    taskIds: Set<string>;
+    reminderIds: Set<string>;
+  } | null>(null);
 
   const campusOf = (campusId: string) => campuses.find((item) => item.id === campusId);
 
@@ -438,6 +443,43 @@ const MobileAgentPage: React.FC = () => {
     saveThread(currentUser.id, messages);
   }, [messages, currentUser?.id, threadUserId]);
 
+  useEffect(() => {
+    if (!currentUser || !isPatrol || !member) {
+      previousPatrolWorkRef.current = null;
+      return;
+    }
+
+    const currentReminders = (state.guardReminders ?? []).filter(
+      (item) => item.guardName === member.name && item.status === 'reminded',
+    );
+    const taskIds = new Set(myTasks.map((task) => task.id));
+    const reminderIds = new Set(currentReminders.map((item) => item.id));
+    const previous = previousPatrolWorkRef.current;
+
+    if (previous?.userId === currentUser.id && tab !== 'today') {
+      const newReminder = currentReminders.find((item) => !previous.reminderIds.has(item.id));
+      const newTask = myTasks.find((task) => !previous.taskIds.has(task.id));
+
+      if (newReminder) {
+        toast.info('安盾提醒你', {
+          description: `${newReminder.buildingName} · ${newReminder.areaName}有一条在岗提醒。`,
+          duration: 8000,
+        });
+      } else if (newTask) {
+        toast.info('安盾提醒你', {
+          description: `有一项新任务：${newTask.title}。打开“今天”查看。`,
+          duration: 8000,
+        });
+      }
+    }
+
+    previousPatrolWorkRef.current = {
+      userId: currentUser.id,
+      taskIds,
+      reminderIds,
+    };
+  }, [currentUser?.id, isPatrol, member, myTasks, state.guardReminders, tab]);
+
   if (!currentUser) return null;
 
   const roleLabel = ROLE_LABELS[role];
@@ -460,7 +502,7 @@ const MobileAgentPage: React.FC = () => {
     ? activeReminder
       ? '先在手机上点「我在岗」或「申请异议」，超时才会往上报，不影响考核。'
       : topTask
-        ? '建议现在打开任务页，点「开始处理」，到场后点「我到了」，做完拍照回传。'
+        ? '建议现在打开任务页，点「开始处理」，到场后点「到场打卡」，做完拍照回传。'
         : '保持手机畅通，值班室派单后会第一时间出现在这里。'
     : topEvent
       ? topEvent.level === 'L3'
@@ -470,11 +512,17 @@ const MobileAgentPage: React.FC = () => {
         : '先看现场确认是否真实，再决定派单、转现场或标记误报。'
       : '没有需要马上处理的告警，有变化我会主动提醒你。';
 
-  const guardAdvice = activeReminder
-    ? '如果你现在就在岗位上，点下面「我在岗」就行；觉得提醒不对，点「看我的待办」里申请异议。'
+  const patrolAgentMessage = activeReminder
+    ? activeReminder.status === 'reminded'
+      ? `这边有一条在岗提醒，地点在${activeReminder.buildingName} · ${activeReminder.areaName}。如果你正在岗位上，点“我在岗”；觉得提醒不对，去待办里说明原因。`
+      : '你已经说明了情况，队长正在核实。可以去待办看进度。'
     : topTask
-      ? '到了现场再点手机，按提示一步步点就行，不用打字。'
-      : '保持手机畅通，有事我会响一声提醒你。';
+      ? topTask.status === 'pending'
+        ? `先处理“${topTask.title}”。到${topTask.location}后，按页面提示一步步做。`
+        : topTask.status === 'accepted'
+          ? `你已经开始处理“${topTask.title}”。到现场后点“到场打卡”。`
+          : `你已经到现场处理“${topTask.title}”。处理好后拍照或写下情况，再点“确认做完了”。`
+      : '现在没有要处理的任务。新任务来了，我会主动提醒你。';
 
   const scopedEvents = isOps ? state.events : visibleEvents;
   const scopedDevices =
@@ -919,7 +967,7 @@ const MobileAgentPage: React.FC = () => {
   );
 
   const speakBrief = () => {
-    const text = `安盾提醒你。${brief.headline}。${brief.summary}。${guardAdvice}`;
+    const text = patrolAgentMessage;
     try {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -988,7 +1036,7 @@ const MobileAgentPage: React.FC = () => {
             </h1>
             <p className={cn('mt-1 text-white/70', isPatrol ? 'text-[15px]' : 'text-[13px]')}>
               {isPatrol
-                ? '有事我会主动提醒你，不用自己翻'
+                ? '有事我会主动告诉你'
                 : isOps
                   ? `${brief.periodLabel} · 跨校区异常和周报我先替你看一遍`
                   : `${brief.periodLabel} · 只把需要你决定的事放最前面`}
@@ -1004,100 +1052,90 @@ const MobileAgentPage: React.FC = () => {
 
       <main ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4">
         {tab === 'today' && isPatrol ? (
-          <div className="space-y-3">
-            <section
-              className={cn(
-                'rounded-3xl border-2 bg-white p-4 shadow-[0_10px_30px_-18px_rgba(14,107,99,0.35)]',
-                activeReminder
-                  ? 'border-status-l2/50'
-                  : topTask
-                    ? 'border-primary/35'
-                    : 'border-status-online/35',
-              )}
-            >
-              {activeReminder ? (
-                <>
-                  <span className="inline-flex items-center gap-2 rounded-full bg-status-l2/10 px-3 py-1.5 text-[15px] font-semibold text-status-l2">
-                    <Activity className="size-4" /> 安盾提醒你
-                  </span>
-                  <h2 className="mt-2.5 text-[24px] font-bold leading-snug">
-                    {TYPE_PLAIN[activeReminder.type]}
-                  </h2>
-                  <p className="mt-2 flex items-center gap-2 text-[18px] text-[#294642]">
-                    <MapPin className="size-5 shrink-0" />
-                    {activeReminder.buildingName} · {activeReminder.areaName}
-                  </p>
-                  <p className="mt-3 rounded-2xl bg-[#eef5f3] p-3 text-[16px] leading-relaxed text-[#294642]">
-                    {guardAdvice}
-                  </p>
-                  <div className="mt-3 space-y-2.5">
-                    {activeReminder.status === 'reminded' ? (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="mt-1 flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Sparkles className="size-5" />
+              </span>
+              <section className="min-w-0 flex-1 rounded-3xl rounded-tl-md border border-border bg-white p-4">
+                <p className="mb-2 text-[14px] font-semibold text-primary">安盾</p>
+                {activeReminder ? (
+                  <>
+                    <p className="text-[18px] font-semibold leading-snug">
+                      {activeReminder.status === 'reminded'
+                        ? '这边有一条在岗提醒。'
+                        : '你的在岗异议正在等队长核实。'}
+                    </p>
+                    <p className="mt-2 flex items-center gap-2 text-[16px] text-foreground">
+                      <MapPin className="size-5 shrink-0 text-muted-foreground" />
+                      {activeReminder.buildingName} · {activeReminder.areaName}
+                    </p>
+                    <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+                      {activeReminder.status === 'reminded'
+                        ? '如果你正在岗位上，点“我在岗”。觉得提醒不对，去待办里说明原因。'
+                        : '你已经说明了情况，队长正在核实。可以去待办看进度。'}
+                    </p>
+                    <div className="mt-4 space-y-2">
+                      {activeReminder.status === 'reminded' ? (
+                        <Button
+                          className="h-14 w-full rounded-2xl text-[18px] font-semibold"
+                          onClick={() => {
+                            guardRespond(activeReminder.id);
+                            toast.success('已确认在岗，提醒关闭，不计考核');
+                          }}
+                        >
+                          我在岗
+                        </Button>
+                      ) : null}
                       <Button
-                        className="h-14 w-full rounded-2xl text-[19px] font-semibold"
-                        onClick={() => {
-                          guardRespond(activeReminder.id);
-                          toast.success('已确认在岗，提醒关闭，不计考核');
-                        }}
+                        asChild
+                        variant={activeReminder.status === 'reminded' ? 'outline' : 'default'}
+                        className="h-14 w-full rounded-2xl text-[17px] font-semibold"
                       >
-                        我在岗
+                        <Link to="/mobile?tab=active">
+                          {activeReminder.status === 'reminded' ? '去待办看看' : '查看进度'}
+                        </Link>
                       </Button>
-                    ) : (
-                      <Button asChild className="h-14 w-full rounded-2xl text-[19px] font-semibold">
-                        <Link to="/mobile?tab=active">看我的异议</Link>
-                      </Button>
-                    )}
-                    <Button asChild variant="outline" className="h-14 w-full rounded-2xl text-[18px]">
-                      <Link to="/mobile?tab=active">看我的待办</Link>
-                    </Button>
-                  </div>
-                </>
-              ) : topTask ? (
-                <>
-                  <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-[15px] font-semibold text-primary">
-                    <ClipboardList className="size-4" /> 现在做这一件
-                  </span>
-                  <h2 className="mt-2.5 text-[24px] font-bold leading-snug">{topTask.title}</h2>
-                  <p className="mt-2 flex items-center gap-2 text-[18px] text-[#294642]">
-                    <MapPin className="size-5 shrink-0" />
-                    {campusLabel} · {topTask.location}
-                  </p>
-                  <p className="mt-2.5 rounded-2xl bg-[#eef5f3] p-3 text-[16px] leading-relaxed text-[#294642]">
-                    {openTasks.length > 1
-                      ? `做完这一件，还有 ${openTasks.length - 1} 件。不着急，我一件一件提醒你。`
-                      : '今天只剩这一件，做完就可以歇一会儿。'}
-                  </p>
-                  <div className="mt-4 space-y-3">
-                    <Button asChild className="h-14 w-full rounded-2xl text-[19px] font-semibold">
+                    </div>
+                  </>
+                ) : topTask ? (
+                  <>
+                    <p className="text-[18px] font-semibold leading-snug">
+                      {topTask.status === 'pending'
+                        ? '先处理这件事。'
+                        : topTask.status === 'accepted'
+                          ? '你已经开始处理这件事。'
+                          : '你已经到现场了。'}
+                    </p>
+                    <p className="mt-2 text-[17px] font-medium leading-snug">{topTask.title}</p>
+                    <p className="mt-2 flex items-center gap-2 text-[16px] text-foreground">
+                      <MapPin className="size-5 shrink-0 text-muted-foreground" />
+                      {topTask.location}
+                    </p>
+                    <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+                      {topTask.status === 'pending'
+                        ? '点“去处理”查看现场指引。'
+                        : topTask.status === 'accepted'
+                          ? '到现场后点“到场打卡”。'
+                          : '处理好后拍照或写下情况，再点“确认做完了”。'}
+                    </p>
+                    <Button
+                      asChild
+                      className="mt-4 h-14 w-full rounded-2xl text-[18px] font-semibold"
+                    >
                       <Link
                         to={`/mobile?tab=${topTask.status === 'pending' ? 'pending' : 'active'}`}
                       >
-                        去处理
+                        {topTask.status === 'pending' ? '去处理' : '继续处理'}
                       </Link>
                     </Button>
-                    <Button asChild variant="outline" className="h-14 w-full rounded-2xl text-[18px]">
-                      <Link to="/mobile?tab=active">看全部待办</Link>
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <span className="inline-flex items-center gap-2 rounded-full bg-status-online/10 px-3 py-1.5 text-[15px] font-semibold text-status-online">
-                    <ShieldCheck className="size-4" /> 现在没事
-                  </span>
-                  <h2 className="mt-3 text-[25px] font-bold leading-snug">今天的活都干完了</h2>
-                  <p className="mt-2 text-[18px] leading-relaxed text-[#294642]">
-                    保持手机畅通，有事我会响一声提醒你。
+                  </>
+                ) : (
+                  <p className="text-[18px] leading-relaxed">
+                    现在没有要处理的任务。新任务来了，我会主动提醒你。
                   </p>
-                </>
-              )}
-            </section>
-
-            <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-white p-3 text-[15px] leading-relaxed text-[#294642]">
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-primary" />
-              <p>
-                今天做的事我已经记好了，
-                <span className="font-semibold">会自动交给队长</span>，你不用填表。
-              </p>
+                )}
+              </section>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">

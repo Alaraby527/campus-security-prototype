@@ -9,6 +9,7 @@ import type {
   PatrolMember,
   PatrolTask,
   PatrolTrack,
+  ReviewSample,
   SafetyReport,
   SecurityDevice,
   SecurityEvent,
@@ -1751,6 +1752,65 @@ export const patrolTracks: PatrolTrack[] = [
   },
 ];
 
+const seedSecurityEvents = events.filter(
+  (event) =>
+    event.type !== 'guard_sleep' &&
+    event.type !== 'guard_phone' &&
+    event.type !== 'guard_absent',
+);
+
+/** 预置 3 条已沉淀的复核样本：1 条误报、2 条闭环真实告警，便于演示数据飞轮 */
+const seedReviewSamples = (): ReviewSample[] => {
+  const samples: ReviewSample[] = [];
+  const push = (
+    event: SecurityEvent,
+    label: ReviewSample['label'],
+    status: ReviewSample['status'],
+    source: ReviewSample['source'],
+    reason?: string,
+  ) => {
+    const at = event.updatedAt || event.createdAt;
+    samples.push({
+      id: `RS-${String(samples.length + 1).padStart(4, '0')}`,
+      eventId: event.id,
+      campusId: event.campusId,
+      buildingName: event.buildingName,
+      areaName: event.areaName,
+      type: event.type,
+      level: event.level,
+      label,
+      reason,
+      source,
+      status,
+      createdAt: at,
+      updatedAt: at,
+    });
+  };
+
+  const falseAlarm = seedSecurityEvents.find(
+    (event) => event.status === 'false_alarm',
+  );
+  if (falseAlarm) {
+    push(
+      falseAlarm,
+      'false_alarm',
+      'in_dataset',
+      'auto_false_alarm',
+      falseAlarm.falseAlarmReason,
+    );
+  }
+  const closedEvents = seedSecurityEvents.filter(
+    (event) => event.status === 'closed',
+  );
+  if (closedEvents[0]) {
+    push(closedEvents[0], 'true_alarm', 'in_dataset', 'auto_closed');
+  }
+  if (closedEvents[1]) {
+    push(closedEvents[1], 'true_alarm', 'pending', 'auto_closed');
+  }
+  return samples;
+};
+
 export const seedState = (): AppState => ({
   currentUserId: null,
   activeCampusId: 'c_east',
@@ -1759,12 +1819,7 @@ export const seedState = (): AppState => ({
     safetyEscalate: true,
     opsCrossCampus: true,
   },
-  events: events.filter(
-    (event) =>
-      event.type !== 'guard_sleep' &&
-      event.type !== 'guard_phone' &&
-      event.type !== 'guard_absent',
-  ),
+  events: seedSecurityEvents,
   tasks,
   devices,
   plans,
@@ -1785,6 +1840,8 @@ export const seedState = (): AppState => ({
   sequence: 44,
   seedDate: day(new Date()),
   falseAlarmTags: ['蒸汽', '反光', '正常活动', '设备故障', '施工扬尘', '飞虫遮挡'],
+  silences: [],
+  reviewSamples: seedReviewSamples(),
 });
 
 export const patrolTaskSeed = (): PatrolTask[] => tasks;

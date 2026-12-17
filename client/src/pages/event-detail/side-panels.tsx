@@ -3,6 +3,7 @@ import { MapPin, ScrollText, ScanEye } from 'lucide-react';
 
 import { EmptyState, Panel } from '@/components/security/page-header';
 import { cn } from '@/lib/utils';
+import { formatDateTime, matchPlan } from '@/pages/alerts/utils';
 import { TYPE_LABELS } from '@/store/labels';
 import type {
   EmergencyPlan,
@@ -144,9 +145,16 @@ interface PlanPanelProps {
 }
 
 export const PlanPanel: React.FC<PlanPanelProps> = ({ event, plans }) => {
-  const plan = plans.find(
-    (item) => item.buildingId === event.buildingId && item.type === event.type,
-  );
+  const plan = matchPlan(plans, event);
+  const matchedBy = !plan
+    ? ''
+    : plan.buildingId === event.buildingId
+      ? plan.type === event.type
+        ? '同校区、同楼栋、同事件类型'
+        : '同校区、同楼栋（相近类型预案）'
+      : plan.type === event.type
+        ? '同校区、同事件类型（跨楼栋备用预案）'
+        : '同校区、相近类型（跨楼栋备用预案）';
 
   return (
     <Panel
@@ -193,6 +201,21 @@ export const PlanPanel: React.FC<PlanPanelProps> = ({ event, plans }) => {
             <p className="text-[10px] tracking-wide text-muted-foreground">预置广播词</p>
             <p className="mt-1.5 rounded-sm border border-border/70 bg-background/40 px-2.5 py-2 text-[11px] leading-relaxed text-foreground/90">
               {plan.broadcast}
+            </p>
+          </div>
+
+          <div className="border-t border-border/60 pt-2.5">
+            <p className="text-[11px] font-medium text-muted-foreground">引用来源</p>
+            <p className="mt-1 rounded-sm border border-border bg-muted/30 px-2.5 py-2 text-[12px] leading-relaxed">
+              预案条目 <span className="font-mono tnum">{plan.id}</span> ·{' '}
+              {plan.title}
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+              命中依据：{matchedBy}；路线、集合点与广播词均摘自该预案原文，最近更新{' '}
+              <span className="tnum">{formatDateTime(plan.updatedAt)}</span>。
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+              说明：仅按预案库规则匹配原文，不调用外部大模型；现场情况变化时以学校安全负责人判断为准。
             </p>
           </div>
         </div>
