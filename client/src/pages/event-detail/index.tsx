@@ -12,6 +12,7 @@ import { TYPE_LABELS } from '@/store/labels';
 
 import { ActionsPanel } from './actions';
 import { DisposalRecordPanel } from './disposal-record';
+import { EmergencyCallCard } from './emergency-call-card';
 import { EvidencePanel } from './evidence';
 import { dateTimeOf, detectionToneOf } from './helpers';
 import { PlanPanel, SensorPanel, VlmPanel } from './side-panels';
@@ -152,6 +153,10 @@ const EventDetailPage: React.FC = () => {
         </div>
 
         <aside className="space-y-4">
+          <EmergencyCallCard
+            event={event}
+            canCancel={currentUser?.role === 'safety' || currentUser?.role === 'ops'}
+          />
           <StatusFlowPanel status={event.status} />
           <ActionsPanel event={event} />
           <SensorPanel sensors={event.sensors} />

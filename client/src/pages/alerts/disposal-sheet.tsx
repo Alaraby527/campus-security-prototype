@@ -38,6 +38,7 @@ import { useAppStore } from '@/store/app-store';
 import { availableActions, isTimedEscalation } from '@/store/disposal-rules';
 import { ROLE_LABELS, TYPE_LABELS } from '@/store/labels';
 import type { SecurityEvent } from '@/store/types';
+import { EmergencyCallCard } from '@/pages/event-detail/emergency-call-card';
 import { FalseAlarmDialog } from './false-alarm-dialog';
 import {
   detectionTone,
@@ -345,6 +346,11 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
                 {guide.detail}
               </p>
             </div>
+
+            <EmergencyCallCard
+              event={event}
+              canCancel={currentUser?.role === 'safety' || currentUser?.role === 'ops'}
+            />
 
             <Panel
               title="现场画面"
