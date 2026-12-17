@@ -42,7 +42,7 @@ export const DisposalRecordPanel: React.FC<DisposalRecordPanelProps> = ({
   ];
 
   return (
-    <Panel title="处置记录" subtitle="时间线之外的结构化处置信息">
+    <Panel title="处置记录导览" subtitle="快速定位下方时间线与任务里的关键动作">
       <dl className="divide-y divide-border/60">
         {rows.map((row) => (
           <div

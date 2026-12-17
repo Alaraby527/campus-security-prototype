@@ -433,6 +433,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
         ? state.devices
         : state.devices.filter((device) => device.campusId === state.activeCampusId);
     const today = scoped.filter((event) => isToday(event.createdAt));
+    const todayValid = today.filter((event) => event.status !== 'false_alarm');
     const resolved = scoped.filter(
       (event) => event.status === 'closed' || event.status === 'cleared',
     );
@@ -464,20 +465,23 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     const avg =
       responseMinutes.length > 0
         ? responseMinutes.reduce((sum, value) => sum + value, 0) / responseMinutes.length
-        : 0.9;
+        : null;
 
     return {
-      todayCount: today.length,
+      todayCount: todayValid.length,
       pendingCount: scoped.filter((event) =>
         ACTIVE_STATUSES.includes(event.status),
+      ).length,
+      pendingConfirmCount: scoped.filter(
+        (event) => event.status === 'pending' || event.status === 'observing',
       ).length,
       closedCount: today.filter(
         (event) => event.status === 'closed' || event.status === 'cleared',
       ).length,
       onlineDeviceCount: devices.filter((device) => device.status === 'online').length,
       totalDeviceCount: devices.length,
-      avgFirstActionMinutes: Number(avg.toFixed(1)),
-      l3Today: today.filter((event) => event.level === 'L3').length,
+      avgFirstActionMinutes: avg === null ? null : Number(avg.toFixed(1)),
+      l3Today: todayValid.filter((event) => event.level === 'L3').length,
     };
   }, [state.events, state.devices, state.activeCampusId]);
 
@@ -1020,7 +1024,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const createReport = useCallback(
     (type: 'weekly' | 'monthly' | 'drill') => {
-      const id = `RP-${Date.now().toString().slice(-5)}`;
+      const nowDate = new Date();
+      const pad2 = (n: number) => String(n).padStart(2, '0');
+      const id = `RP-${pad2(nowDate.getMonth() + 1)}${pad2(nowDate.getDate())}-${pad2(
+        nowDate.getHours(),
+      )}${pad2(nowDate.getMinutes())}${pad2(nowDate.getSeconds())}${String(
+        Date.now(),
+      ).slice(-3)}`;
       setState((prev) => {
         const windowDays = type === 'monthly' ? 30 : 7;
         const since = Date.now() - windowDays * 24 * 3600 * 1000;

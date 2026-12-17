@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -46,10 +46,10 @@ const isMobileTab = (value: string): value is MobileTab =>
   (MOBILE_TABS as readonly string[]).includes(value);
 
 const FLOW_STEPS: { label: string; text: string }[] = [
-  { label: '开始处理', text: 'PC 端派单后即时推送至手机' },
+  { label: '开始处理', text: 'PC 端派单后即时同步至手机' },
   { label: '到场打卡', text: '写入事件时间线「到场」节点' },
-  { label: '拍照 / 语音', text: '现场证据与口述转写回传' },
-  { label: '处置完成', text: '事件同步消警，PC 端可见' },
+  { label: '拍照 / 语音', text: '回传现场照片与语音转写（演示数据）' },
+  { label: '处置完成', text: '告警事件同步消警并闭环，PC 端可见' },
 ];
 
 const MobilePage: React.FC = () => {
@@ -66,7 +66,17 @@ const MobilePage: React.FC = () => {
   const readOnly = currentUser?.role !== 'patrol';
   const patrolUser = users.find((user) => user.role === 'patrol');
 
-  const [tab, setTab] = useState<MobileTab>('pending');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const tab: MobileTab = isMobileTab(tabParam ?? '') ? (tabParam as MobileTab) : 'pending';
+  const setTab = useCallback(
+    (next: MobileTab): void => {
+      const params = new URLSearchParams(searchParams);
+      params.set('tab', next);
+      setSearchParams(params, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
   const [pendingComplete, setPendingComplete] = useState<PatrolTask | null>(null);
 
   const member: PatrolMember = useMemo(() => {
@@ -130,10 +140,15 @@ const MobilePage: React.FC = () => {
   );
 
   const handleCompleteSubmit = (taskId: string, note: string): void => {
+    const task = state.tasks.find((item: PatrolTask) => item.id === taskId);
     completeTask(taskId, note);
     setPendingComplete(null);
     setTab('done');
-    toast.success('任务已处置完成，事件已同步消警');
+    toast.success(
+      task?.eventId
+        ? '任务已处置完成，关联事件已同步消警'
+        : '巡检任务已完成，记录已归档',
+    );
   };
 
   const renderList = (items: PatrolTask[]): React.ReactNode =>
@@ -293,7 +308,7 @@ const MobilePage: React.FC = () => {
             </Tabs>
 
             <p className="pb-1 text-center text-[9px] text-muted-foreground/60 tnum">
-              校园安防 · 巡检端 v1.4.0
+              校园安防 · 巡检端 · 演示数据同步
             </p>
           </div>
         </PhoneFrame>

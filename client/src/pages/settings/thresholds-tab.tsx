@@ -16,8 +16,10 @@ import {
 interface ThresholdsTabProps {
   draft: ThresholdDraft;
   errors: ThresholdErrors;
+  dirty: boolean;
   setField: (key: keyof ThresholdDraft, value: string) => void;
   save: () => boolean;
+  reset: () => void;
 }
 
 const LEVELS: AlarmLevel[] = ['L1', 'L2', 'L3'];
@@ -25,8 +27,10 @@ const LEVELS: AlarmLevel[] = ['L1', 'L2', 'L3'];
 export const ThresholdsTab: React.FC<ThresholdsTabProps> = ({
   draft,
   errors,
+  dirty,
   setField,
   save,
+  reset,
 }) => {
   const l1: number = toPercent(draft.l1Max, 55);
   const l2: number = toPercent(draft.l2Max, 80);
@@ -147,6 +151,8 @@ export const ThresholdsTab: React.FC<ThresholdsTabProps> = ({
       <SaveBar
         label="保存阈值"
         hint="保存后立即生效，并写入当前浏览器的本地存储；未保存的修改不会影响演示数据。"
+        dirty={dirty}
+        onReset={reset}
         onSave={() => {
           save();
         }}

@@ -73,6 +73,7 @@ const PatrolTab: React.FC = () => {
 
   const [inspectionOpen, setInspectionOpen] = useState<boolean>(false);
   const openTasks = scopedTasks.filter((task) => task.status !== 'done');
+  const doneTasks = scopedTasks.filter((task) => task.status === 'done');
   const previewTasks = openTasks.slice(0, 2);
 
   const memberName = (patrolId: string): string =>
@@ -95,7 +96,9 @@ const PatrolTab: React.FC = () => {
     }
     completeTask(task.id);
     toast.success(`${task.id} 处置完成`, {
-      description: '关联事件已同步置为消警',
+      description: task.eventId
+        ? '关联事件已同步置为消警'
+        : '巡检任务已完成，记录已归档',
     });
   };
 
@@ -108,7 +111,7 @@ const PatrolTab: React.FC = () => {
         extra={
           <div className="flex items-center gap-3">
             <span className="text-[11px] text-muted-foreground tnum">
-              未完成 {openTasks.length} / 全部 {scopedTasks.length}
+              已完成 {doneTasks.length}/{scopedTasks.length} · 未完成 {openTasks.length}
             </span>
             <Button size="sm" onClick={() => setInspectionOpen(true)}>
               <Plus className="size-3.5" />
@@ -120,8 +123,8 @@ const PatrolTab: React.FC = () => {
       >
         {scopedTasks.length === 0 ? (
           <EmptyState
-            title="当前校区暂无任务"
-            description="告警确认后可在告警中心向巡检保安派单，派单会立即出现在这里与移动端。"
+            title="暂无任务"
+            description="告警确认后可在告警中心向巡检保安派单，也可点右上角「新建巡检」发起日常巡检。"
             icon={<Inbox className="size-4" />}
             action={
               <Button asChild variant="outline" size="sm">

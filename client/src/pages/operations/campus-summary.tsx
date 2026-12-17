@@ -25,8 +25,11 @@ export const CampusSummary: React.FC<CampusSummaryProps> = ({
     { label: '今日闭环', value: String(metrics.closedCount), unit: '条' },
     {
       label: '平均首次干预',
-      value: String(Math.round(metrics.avgFirstActionMinutes * 60)),
-      unit: '秒',
+      value:
+        metrics.avgFirstActionMinutes === null
+          ? '—'
+          : String(Math.round(metrics.avgFirstActionMinutes * 60)),
+      unit: metrics.avgFirstActionMinutes === null ? '' : '秒',
     },
     { label: 'L3 今日', value: String(metrics.l3Today), unit: '条' },
     {
@@ -45,7 +48,7 @@ export const CampusSummary: React.FC<CampusSummaryProps> = ({
       extra={
         <span className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
           <Building2 className="size-3.5" />
-          切换校区仅影响本摘要
+          切换后全站按该校区过滤
         </span>
       }
     >

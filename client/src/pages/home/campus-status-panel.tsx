@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Building2 } from 'lucide-react';
 
 import { LevelBadge } from '@/components/security/badges';
 import { EmptyState, Panel } from '@/components/security/page-header';
 import { cn } from '@/lib/utils';
+import { useAppStore } from '@/store/app-store';
 import type {
   AlarmLevel,
   Campus,
@@ -57,6 +59,8 @@ export const CampusStatusPanel: React.FC<CampusStatusPanelProps> = ({
   events,
   devices,
 }) => {
+  const navigate = useNavigate();
+  const { setActiveCampus } = useAppStore();
   const summaries = useMemo<CampusSummary[]>(
     () =>
       campuses.map((campus) => {
@@ -124,9 +128,15 @@ export const CampusStatusPanel: React.FC<CampusStatusPanelProps> = ({
       {hasData ? (
         <div className="grid gap-3 p-4 sm:grid-cols-2">
           {summaries.map((summary) => (
-            <div
+            <button
               key={summary.id}
-              className="rounded-md border border-border bg-background/30 p-3 transition-colors hover:border-border/80 hover:bg-accent/30"
+              type="button"
+              title={`切换到${summary.name}并查看实时监控`}
+              onClick={() => {
+                setActiveCampus(summary.id);
+                navigate('/monitor');
+              }}
+              className="w-full rounded-md border border-border bg-background/30 p-3 text-left transition-colors hover:border-border/80 hover:bg-accent/30"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -199,7 +209,7 @@ export const CampusStatusPanel: React.FC<CampusStatusPanelProps> = ({
                   </li>
                 )}
               </ul>
-            </div>
+            </button>
           ))}
         </div>
       ) : (

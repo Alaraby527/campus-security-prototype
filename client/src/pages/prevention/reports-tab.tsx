@@ -38,18 +38,24 @@ const CREATE_LABELS: Record<'weekly' | 'monthly' | 'drill', string> = {
 
 const ReportsTab: React.FC = () => {
   const { state, campuses, createReport } = useAppStore();
-  const { reports } = state;
+  const { reports, activeCampusId } = state;
   const [openReportIds, setOpenReportIds] = useState<string[]>([]);
 
   const sortedReports = useMemo(
     () =>
       reports
+        .filter(
+          (report) =>
+            activeCampusId === 'all' ||
+            report.campusId === activeCampusId ||
+            !report.campusId,
+        )
         .slice()
         .sort(
           (a, b) =>
             new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
         ),
-    [reports],
+    [reports, activeCampusId],
   );
 
   const campusName = (campusId?: string): string => {

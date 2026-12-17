@@ -60,7 +60,7 @@ const DutyHomePage: React.FC = () => {
         title="安全值守工作台"
         description={`${currentUser?.name ?? '值班员'} · ${
           currentUser?.roleLabel ?? '监控中心值班员'
-        }｜${activeCampus?.name ?? '全部校区'} · 今日 ${metrics.todayCount} 条告警，${
+        }｜${activeCampus?.name ?? '全部校区'} · 今日 ${metrics.todayCount} 条有效告警，${
           metrics.pendingCount
         } 条待处置`}
       >
@@ -84,7 +84,7 @@ const DutyHomePage: React.FC = () => {
           label="今日告警"
           value={metrics.todayCount}
           unit="条"
-          hint={`其中 L3 自动处置 ${metrics.l3Today} 条`}
+          hint={`不含误报 · 其中 L3 自动处置 ${metrics.l3Today} 条`}
           icon={<Siren className="size-3.5" />}
         />
         <MetricCard
@@ -117,7 +117,7 @@ const DutyHomePage: React.FC = () => {
         />
         <MetricCard
           label="平均首次干预"
-          value={metrics.avgFirstActionMinutes}
+          value={metrics.avgFirstActionMinutes ?? '—'}
           unit="分钟"
           hint="从触发到首次处置动作"
           icon={<Timer className="size-3.5" />}
@@ -129,10 +129,10 @@ const DutyHomePage: React.FC = () => {
           <LiveAlertsPanel events={visibleEvents} />
           <CampusStatusPanel
             campuses={campuses}
-            events={state.events}
+            events={visibleEvents}
             devices={state.devices}
           />
-          <TrendChartPanel events={state.events} />
+          <TrendChartPanel events={visibleEvents} />
         </div>
 
         <aside className="space-y-4">

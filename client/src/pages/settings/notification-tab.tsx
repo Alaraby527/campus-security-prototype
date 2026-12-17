@@ -26,10 +26,12 @@ import {
 interface NotificationTabProps {
   draft: ThresholdDraft;
   errors: ThresholdErrors;
+  dirty: boolean;
   setField: (key: keyof ThresholdDraft, value: string) => void;
   toggleNotifyRole: (role: Role) => void;
   setEscalateTo: (role: Role) => void;
   save: () => boolean;
+  reset: () => void;
 }
 
 const isRole = (value: string): value is Role =>
@@ -38,10 +40,12 @@ const isRole = (value: string): value is Role =>
 export const NotificationTab: React.FC<NotificationTabProps> = ({
   draft,
   errors,
+  dirty,
   setField,
   toggleNotifyRole,
   setEscalateTo,
   save,
+  reset,
 }) => {
   const seconds: number = Math.round(toDecimal(draft.escalateSeconds, 30, 600));
   const escalateLabel: string = ROLE_LABELS[draft.escalateTo];
@@ -162,6 +166,8 @@ export const NotificationTab: React.FC<NotificationTabProps> = ({
       <SaveBar
         label="保存通知与升级设置"
         hint="通知对象、升级对象与签收时限与告警阈值共用同一份配置，保存后立即生效。"
+        dirty={dirty}
+        onReset={reset}
         onSave={() => {
           save();
         }}

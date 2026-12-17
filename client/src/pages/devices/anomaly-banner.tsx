@@ -66,7 +66,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({ devices }) => {
         </div>
         <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
           其中 <span className="tnum">{noWorkOrderCount}</span>{' '}
-          台尚未创建运维工单，请在下方清单内创单并跟进处理。
+          台尚未创建运维工单，请在下方「设备清单」对应行点击「创建运维工单」跟进处理。
         </p>
       </div>
       <span className="hidden shrink-0 rounded-sm border border-status-l2/30 bg-status-l2/10 px-2 py-1 text-[10px] text-status-l2 sm:inline-flex">

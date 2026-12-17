@@ -65,6 +65,10 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
   const isCleared = event.status === 'cleared';
   const isClosed = event.status === 'closed';
   const isFalseAlarm = event.status === 'false_alarm';
+  const isActive =
+    event.status === 'pending' ||
+    event.status === 'observing' ||
+    event.status === 'dispatched';
 
   const handleConfirm = () => {
     confirmEvent(event.id);
@@ -143,11 +147,11 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
   }
 
   return (
-    <Panel title="处置操作" subtitle="与告警中心一致的处置链路">
+    <Panel title="处置操作" subtitle="按当前状态可执行的下一步">
       <div className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <StatusBadge status={event.status} />
-          {event.level === 'L3' && !isClosed ? (
+          {event.level === 'L3' && isActive ? (
             <span className="text-[10px] text-status-l3">L3 自动联动进行中</span>
           ) : null}
         </div>

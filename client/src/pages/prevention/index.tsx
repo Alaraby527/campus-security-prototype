@@ -77,7 +77,9 @@ const PreventionPage: React.FC = () => {
     const doneTasks = scopedTasks.filter((task) => task.status === 'done').length;
 
     return {
-      monthEvents: scopedEvents.filter((event) => isSameMonth(event.createdAt)).length,
+      monthEvents: scopedEvents.filter(
+        (event) => event.status !== 'false_alarm' && isSameMonth(event.createdAt),
+      ).length,
       drillCount: scopedDrills.length,
       ongoingDrills: scopedDrills.filter((drill) => drill.status === 'ongoing').length,
       planCount: scopedPlans.length,
@@ -107,7 +109,7 @@ const PreventionPage: React.FC = () => {
           label="本月事件"
           value={overview.monthEvents}
           unit="条"
-          hint={`${campusLabel} · 本月累计告警`}
+          hint={`${campusLabel} · 本月有效告警`}
           icon={<CalendarDays className="size-4" />}
           accent
         />

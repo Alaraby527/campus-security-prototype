@@ -26,6 +26,7 @@ export const TrendChartPanel: React.FC<TrendChartPanelProps> = ({ events }) => {
     const counts = starts.map(
       (dayStart) =>
         events.filter((event) => {
+          if (event.status === 'false_alarm') return false;
           const time = new Date(event.createdAt).getTime();
           return time >= dayStart && time < dayStart + DAY_MS;
         }).length,
@@ -49,7 +50,7 @@ export const TrendChartPanel: React.FC<TrendChartPanelProps> = ({ events }) => {
     yAxis: { type: 'value', minInterval: 1 },
     series: [
       {
-        name: '告警数',
+        name: '有效告警',
         type: 'line',
         data: trend.counts,
         smooth: true,
@@ -65,7 +66,7 @@ export const TrendChartPanel: React.FC<TrendChartPanelProps> = ({ events }) => {
   return (
     <Panel
       title="近 7 日告警趋势"
-      subtitle="按事件触发时间统计，含各等级告警"
+      subtitle="按事件触发时间统计，已排除误报"
       extra={
         <span className="text-[11px] text-muted-foreground">
           累计 <span className="tnum text-foreground">{trend.total}</span> 条

@@ -50,7 +50,7 @@ export const CompleteSheet: React.FC<CompleteSheetProps> = ({
           <SheetTitle className="text-[15px]">处置完成确认</SheetTitle>
           <SheetDescription className="text-[11px] leading-relaxed">
             {task ? `${task.id} · ${task.title}` : ''}
-            提交后任务归档，PC 端告警中心同步写入处置完成与消警节点。
+            提交后任务归档；告警处置任务会同步写入事件处置完成与消警节点，日常巡检任务仅归档。
           </SheetDescription>
         </SheetHeader>
 

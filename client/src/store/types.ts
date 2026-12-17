@@ -244,9 +244,10 @@ export interface AppState {
 export interface DashboardMetrics {
   todayCount: number;
   pendingCount: number;
+  pendingConfirmCount: number;
   closedCount: number;
   onlineDeviceCount: number;
   totalDeviceCount: number;
-  avgFirstActionMinutes: number;
+  avgFirstActionMinutes: number | null;
   l3Today: number;
 }

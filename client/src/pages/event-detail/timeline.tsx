@@ -3,13 +3,22 @@ import { Clock } from 'lucide-react';
 
 import { EmptyState, Panel } from '@/components/security/page-header';
 import { cn } from '@/lib/utils';
-import type { SecurityEvent } from '@/store/types';
+import type { EventStatus, SecurityEvent } from '@/store/types';
+
+const NEXT_STEP: Partial<Record<EventStatus, string>> = {
+  pending: '确认事件，或标记误报 / 转现场核查',
+  observing: '观察结束后确认事件，或转现场核查',
+  dispatched: '等待现场回传，必要时消警',
+  cleared: '生成事件报告完成闭环',
+};
 
 interface TimelinePanelProps {
   event: SecurityEvent;
 }
 
-export const TimelinePanel: React.FC<TimelinePanelProps> = ({ event }) => (
+export const TimelinePanel: React.FC<TimelinePanelProps> = ({ event }) => {
+  const nextStep = NEXT_STEP[event.status];
+  return (
   <Panel
     title="处置时间线"
     subtitle="触发 → 复核 → 确认 → 广播 → 派单 → 到场 → 消警"
@@ -64,6 +73,19 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({ event }) => (
             </li>
           );
         })}
+        {nextStep ? (
+          <li className="relative flex gap-3">
+            <span
+              className="mt-1.5 size-2.5 shrink-0 rounded-full border-2 border-dashed border-border"
+              aria-hidden
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] text-muted-foreground">
+                下一步：{nextStep}
+              </p>
+            </div>
+          </li>
+        ) : null}
       </ol>
     ) : (
       <EmptyState
@@ -73,4 +95,5 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({ event }) => (
       />
     )}
   </Panel>
-);
+  );
+};
