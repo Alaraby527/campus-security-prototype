@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { ConfirmAction } from '@/components/security/confirm-action';
 import { EmptyState } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
 import {
@@ -95,6 +96,7 @@ const MobileTasksPage: React.FC = () => {
 
   const [pendingComplete, setPendingComplete] = useState<PatrolTask | null>(null);
   const [appealTarget, setAppealTarget] = useState<GuardReminder | null>(null);
+  const [onDutyTarget, setOnDutyTarget] = useState<GuardReminder | null>(null);
   const [appealReason, setAppealReason] = useState(APPEAL_REASONS[0]);
   const [appealNote, setAppealNote] = useState('');
 
@@ -118,13 +120,14 @@ const MobileTasksPage: React.FC = () => {
     [campuses, member],
   );
 
-  // GuardReminder 只有 guardName 字段，按姓名匹配
+  // GuardReminder 只有姓名字段，按「姓名 + 校区」匹配，避免不同校区同名保安串号
   const myReminders = useMemo(
     () =>
       member
         ? (state.guardReminders ?? []).filter(
             (item) =>
               item.guardName === member.name &&
+              item.campusId === member.campusId &&
               (item.status === 'reminded' || item.status === 'appealed'),
           )
         : [],
@@ -331,10 +334,7 @@ const MobileTasksPage: React.FC = () => {
                           <div className="mt-3 grid grid-cols-2 gap-2">
                             <Button
                               className="h-11 rounded-lg text-[15px]"
-                              onClick={() => {
-                                guardRespond(item.id);
-                                toast.success('已确认在岗，提醒关闭，不计考核');
-                              }}
+                              onClick={() => setOnDutyTarget(item)}
                             >
                               我在岗
                             </Button>
@@ -508,6 +508,21 @@ const MobileTasksPage: React.FC = () => {
         </DialogContent>
       </Dialog>
 
+      <ConfirmAction
+        open={onDutyTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setOnDutyTarget(null);
+        }}
+        title="确认你现在在岗？"
+        description={onDutyTarget ? `${onDutyTarget.buildingName} · ${onDutyTarget.areaName}：确认后这条提醒关闭，不计考核。请确保你本人此刻在岗位上。` : ''}
+        confirmText="我在岗，关闭提醒"
+        onConfirm={() => {
+          if (!onDutyTarget) return;
+          guardRespond(onDutyTarget.id);
+          setOnDutyTarget(null);
+          toast.success('已确认在岗，提醒关闭，不计考核');
+        }}
+      />
       <CompleteSheet
         task={pendingComplete}
         open={pendingComplete !== null}

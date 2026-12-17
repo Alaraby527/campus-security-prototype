@@ -7,7 +7,7 @@
 - **纯前端可交互原型**：演示数据 + `localStorage` 持久化，**没有后端接口**。不要新增 NestJS 模块、API 路由或数据库表。
 - 唯一数据源：`client/src/store/`。所有页面通过 `useAppStore()` 读写，**禁止页面内自建 mock 数组、禁止 fetch / axios**。
 - 持久化 key：`campus-safety-state-v1`（`store/labels.ts` 的 `STORAGE_KEY`）；`resetDemo()` 可恢复种子数据。
-- 演示账号（密码统一 `123456`）：`safe-admin` 陈守明（值班员）、`patrol` 李卫东（巡检保安）、`manager` 周敏（安全负责人）、`ops` 罗立成（项目经理）。
+- 演示账号（密码统一 `123456`）：`patrol` 李卫东（巡检保安）、`manager` 周敏（学校安全负责人，承担值班处置）、`ops` 罗立成（区域安全负责人 / 项目经理）。
 
 ## 数据契约（唯一事实源，写页面先读这两个文件）
 
@@ -49,7 +49,7 @@ resetDemo()
 
 `begin` 级约束：`status` 仅 `pending | observing | dispatched | closed | cleared | false_alarm`；`task.status` 仅 `pending | accepted | arrived | done`。
 
-角色路由：`ROLE_HOME_PATH.ops = '/operations'`；学校安全负责人可访问 `/settings`，但仅显示「阈值」「通知」两个页签（用户 / 校区 / DangerZone 仅项目经理可见）；巡检保安走统一 `Layout`（侧栏仅「我的巡检任务」），无专属手机框。
+角色路由：`ROLE_HOME_PATH.ops = '/operations'`；学校安全负责人可访问 `/settings`，但仅显示「阈值」「通知」两个页签（用户 / 校区 / DangerZone 仅项目经理可见）；巡检保安走统一 `Layout`（侧栏「我的巡检任务」「个人助手」）。事件详情 / `?focus=` 按角色范围取事件（`lib/role-access.ts` 的 `findScopedEvent`）：保安仅能看派给自己的任务关联事件，其他角色仅限 `visibleEvents`。顶栏「手机演示」模式下外层只渲染 `MobileDemoShell`（手机框 + iframe），store / 升级计时 / 接口轮询只在 iframe 内运行。
 
 ## 共享组件（已实现，直接复用，不要重写）
 
@@ -78,13 +78,13 @@ resetDemo()
 
 | 项 | 取值 | 用途 |
 |---|---|---|
-| 背景 | `--background` hsl(200 24% 7%) | 页面底色 |
-| 卡片 | `--card` hsl(199 20% 10%) | 面板 / 指标卡 |
-| 正文 | `--foreground` hsl(190 18% 92%) | 主要文字 |
-| 次要文字 | `--muted-foreground` hsl(196 10% 60%) | 说明 / 表头 |
-| 主色 | `--primary` hsl(164 62% 44%) 应急绿 | 主操作、选中、在线 |
-| 强调色 | `--status-l2` 琥珀 hsl(36 92% 55%) | L2、待确认、演示按钮 |
-| 边框 | `--border` hsl(198 14% 19%) | 分隔线、输入框 |
+| 背景 | `--background` hsl(218 50% 97%) | 页面底色 |
+| 卡片 | `--card` hsl(0 0% 100%) | 面板 / 指标卡 |
+| 正文 | `--foreground` hsl(222 47% 11%) | 主要文字 |
+| 次要文字 | `--muted-foreground` hsl(215 16% 47%) | 说明 / 表头 |
+| 主色 | `--primary` hsl(221 83% 53%) 科技蓝 | 主操作、选中 |
+| 强调色 | `--status-l2` 琥珀 hsl(30 95% 44%) | L2、待确认、演示按钮 |
+| 边框 | `--border` hsl(214 32% 91%) | 分隔线、输入框 |
 | 语义色 | L3 `--status-l3` / L2 `--status-l2` / L1 `--status-l1` / 在线 `--status-online` / 离线 `--status-offline` | 等级与设备状态 |
 | 字体 | 标题 `var(--font-serif)`（Barlow Condensed + Noto Sans SC）/ 正文 `var(--font-sans)` / 数字 `var(--font-mono)` | |
 | 圆角 | `--radius` 6px（sm 2 / md 4 / lg 6） | 面板、按钮、标签 |
@@ -120,12 +120,10 @@ resetDemo()
 - 交互反馈用 `toast`（`sonner`，已挂载）表示提交结果，字段级错误就地展示。
 - 图表：`ReactECharts theme="ud"`，高度 ≥300px，色板 `#2fd3a0 #3fb8f5 #f5b441 #ff5a4e #b98cff`，`legend bottom:0`、`grid containLabel`、饼图关闭 label。
 
-## 智能助手（真实 AI）
+## 智能问答（/assistant）
 
-- 插件实例：`campus_security_ai_assistant_1`（`ai-text-generate`，流式 `textGenerate`）
-- 入参：`user_question`（必填）、`alert_data`、`knowledge_summary`
-- 调用：`capabilityClient.load('campus_security_ai_assistant_1').callStream('textGenerate', input)`，按 chunk.content 拼接
-- 类型见 `shared/plugin-types.ts`；回答要展示引用来源（事件数据 / 预案条目）。
+- 当前为演示模式：`pages/assistant/use-assistant-chat.ts` 基于本地事件数据与预案知识库拼出「结论 → 依据 → 处置步骤 → 引用」回答，不调用外部大模型，回答中明示「未连接外部大模型」。
+- 若接入真实模型，只能经 `client/src/store/api-bridge.ts` 且仅当 `VITE_API_BASE` 已配置；回答必须展示引用来源（事件数据 / 预案条目）。
 
 ## 页面路由
 
@@ -140,7 +138,10 @@ resetDemo()
 | `/alerts/:eventId` | 事件详情 | 已完成 |
 | `/prevention` | 预防中心 | 已完成 |
 | `/devices` | 设备管理 | 已完成 |
-| `/assistant` | 智能助手 | 已完成 |
+| `/assistant` | 智能问答（侧栏名；演示模式基于本地事件与预案生成回答） | 已完成 |
 | `/operations` | 多校区运营 | 已完成 |
 | `/settings` | 系统管理 | 已完成 |
-| `/mobile` | 巡检任务（原巡检移动端，统一页面布局） | 已完成 |
+| `/mobile` | 我的巡检任务（统一页面布局；手机演示模式下为移动版任务页） | 已完成 |
+| `/agent` | 个人助手（今天 / 待办或告警 / 校区 / 报告 / 我的；写操作先出确认卡，执行前复核数据） | 已完成 |
+| `/attendance` | 在岗管理（睡岗 / 玩手机 / 脱岗提醒与异议，按姓名 + 校区匹配保安） | 已完成 |
+| `/map` | 校园地图 | 已完成 |

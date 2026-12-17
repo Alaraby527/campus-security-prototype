@@ -323,6 +323,7 @@ const MobileAgentPage: React.FC = () => {
     return (state.guardReminders ?? []).find(
       (item) =>
         item.guardName === member.name &&
+        item.campusId === member.campusId &&
         (item.status === 'reminded' || item.status === 'appealed'),
     );
   }, [member, state.guardReminders]);

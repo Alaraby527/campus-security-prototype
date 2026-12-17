@@ -1605,7 +1605,7 @@ const MapPage: React.FC = () => {
                           点地图空白处返回
                         </span>
                       </div>
-                      <div className="min-h-0 flex-1 overflow-y-auto bg-white text-foreground">
+                      <div className="min-h-0 flex-1 overflow-y-auto bg-card text-card-foreground">
                         {renderDetail()}
                       </div>
                     </>
@@ -1674,7 +1674,7 @@ const MapPage: React.FC = () => {
 
                 {/* 小屏详情卡片 */}
                 {selected ? (
-                  <div className="absolute bottom-16 left-3 right-3 z-20 max-h-[45vh] overflow-y-auto rounded-xl bg-white text-foreground shadow-2xl lg:hidden">
+                  <div className="absolute bottom-16 left-3 right-3 z-20 max-h-[45vh] overflow-y-auto rounded-xl bg-card text-card-foreground shadow-2xl lg:hidden">
                     {renderDetail()}
                   </div>
                 ) : null}

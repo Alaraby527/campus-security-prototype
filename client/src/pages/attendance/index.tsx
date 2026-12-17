@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { PageHeader, Panel } from '@/components/security/page-header';
+import { EmptyState, PageHeader, Panel } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/app-store';
@@ -188,9 +188,10 @@ const AttendancePage: React.FC = () => {
           <span className="rounded bg-card px-2 py-1">④ 仍未整改：二级上报区域安全负责人（计入月报）</span>
         </div>
         {reminders.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-            当前没有在岗异常提醒
-          </p>
+          <EmptyState
+            title="当前没有在岗异常提醒"
+            description="识别到睡岗、玩手机、脱岗时会在这里出现，可在顶栏「模拟演示」注入一条试试。"
+          />
         ) : (
           reminders.map((item) => {
             const meta = STATUS_META[item.status];
@@ -348,6 +349,7 @@ const AttendancePage: React.FC = () => {
             const activeReminder = (state.guardReminders ?? []).find(
               (item) =>
                 item.guardName === shift.guardName &&
+                item.campusId === shift.campusId &&
                 item.buildingName === shift.buildingName &&
                 ACTIVE_STATUSES.includes(item.status),
             );

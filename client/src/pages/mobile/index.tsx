@@ -111,9 +111,10 @@ const MobilePage: React.FC = () => {
       (state.guardReminders ?? []).filter(
         (item) =>
           item.guardName === member.name &&
+          item.campusId === member.campusId &&
           (item.status === 'reminded' || item.status === 'appealed'),
       ),
-    [state.guardReminders, member.name],
+    [state.guardReminders, member.name, member.campusId],
   );
 
   const campusName = useMemo(

@@ -465,10 +465,10 @@ const RealCampusMap: React.FC<RealCampusMapProps> = ({
         selected?.kind === 'building' && selected.buildingId === item.buildingId;
       const arrow =
         item.status === 'alert'
-          ? '▲'
+          ? '警'
           : item.status === 'watch'
-            ? '●'
-            : '✓';
+            ? '注'
+            : '安';
       const icon = L.divIcon({
         className: 'campus-div-icon',
         html: `<span class="campus-region-label ${dark ? 'is-dark' : ''} status-${item.status} ${active ? 'is-active' : ''}" style="--region-color:${palette.pill};border-color:${palette.stroke}"><span class="arrow">${arrow}</span><span class="name">${escapeHtml(item.buildingName)}</span></span>`,
@@ -697,7 +697,7 @@ export const RealSchoolOverviewMap: React.FC<RealSchoolOverviewMapProps> = ({
 
       const center = L.latLngBounds(bounds).getCenter();
       const arrow =
-        item.status === 'alert' ? '▲' : item.status === 'watch' ? '●' : '✓';
+        item.status === 'alert' ? '警' : item.status === 'watch' ? '注' : '安';
       const icon = L.divIcon({
         className: 'campus-div-icon',
         html: `<span class="campus-school-label ${dark ? 'is-dark' : ''} status-${item.status}" style="--region-color:${palette.pill};border-color:${palette.stroke}"><span class="school-head"><span class="arrow">${arrow}</span><span class="name">${escapeHtml(item.schoolName)}</span></span><span class="school-sub">${item.shortName && item.shortName !== item.schoolName ? `${escapeHtml(item.shortName)} · ` : ''}${item.statusLabel}${item.activeEvents > 0 ? ` · 告警 ${item.activeEvents}` : ''}</span></span>`,
