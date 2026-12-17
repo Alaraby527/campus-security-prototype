@@ -715,7 +715,7 @@ export const events: SecurityEvent[] = [
     triggerReason: '值守姿态识别持续 12 分钟低头伏案、无动作，疑似睡岗',
     source: '摄像头 CAM-GT-02-01',
     cameraId: 'CAM-GT-02-01',
-    scene: 'gate',
+    scene: 'guard',
     createdAt: iso(6),
     updatedAt: iso(5),
     vlm: {
@@ -940,7 +940,7 @@ export const events: SecurityEvent[] = [
     triggerReason: '红外测温 68℃ 超阈值 + 烟雾识别命中，垃圾站出现阴燃',
     source: '摄像头 CAM-PH-01 / 红外测温 IR-PH-01',
     cameraId: 'CAM-PH-01',
-    scene: 'playground',
+    scene: 'perimeter',
     createdAt: iso(56),
     updatedAt: iso(44),
     vlm: {
@@ -1040,8 +1040,8 @@ export const devices: SecurityDevice[] = [
   { id: 'd34', code: 'M-PW-01', campusId: 'c_east', buildingId: 'b_power', areaName: '配电间门口', type: 'manual', name: '配电间手动报警按钮', status: 'online', lastSeen: iso(0) },
   { id: 'd35', code: 'M-GT-01', campusId: 'c_east', buildingId: 'b_gate', areaName: '门卫室', type: 'manual', name: '校门手动报警按钮', status: 'online', lastSeen: iso(0) },
   { id: 'd36', code: 'M-GY-01', campusId: 'c_west', buildingId: 'b_gym', areaName: '一层入口', type: 'manual', name: '体育馆手动报警按钮', status: 'online', lastSeen: iso(0) },
-  { id: 'd37', code: 'CAM-GT-02-01', campusId: 'c_east', buildingId: 'b_gate', areaName: '门卫室值班岗', type: 'camera', name: '东校门门卫室值班岗', status: 'online', lastSeen: iso(0), scene: 'gate', channel: 'CH-52' },
-  { id: 'd38', code: 'CAM-PH-01', campusId: 'c_east', buildingId: 'b_periph', areaName: '东北角垃圾站', type: 'camera', name: '校园外围东北角垃圾站', status: 'online', lastSeen: iso(0), scene: 'playground', channel: 'CH-63' },
+  { id: 'd37', code: 'CAM-GT-02-01', campusId: 'c_east', buildingId: 'b_gate', areaName: '门卫室值班岗', type: 'camera', name: '东校门门卫室值班岗', status: 'online', lastSeen: iso(0), scene: 'guard', channel: 'CH-52' },
+  { id: 'd38', code: 'CAM-PH-01', campusId: 'c_east', buildingId: 'b_periph', areaName: '东北角垃圾站', type: 'camera', name: '校园外围东北角垃圾站', status: 'online', lastSeen: iso(0), scene: 'perimeter', channel: 'CH-63' },
   { id: 'd39', code: 'IR-PH-01', campusId: 'c_east', buildingId: 'b_periph', areaName: '东北角垃圾站', type: 'ir', name: '校园外围东北角红外测温', status: 'online', lastSeen: iso(0) },
   { id: 'd40', code: 'CAM-KK-01', campusId: 'c_east', buildingId: 'b_gate', areaName: '校门外主路', type: 'camera', name: '东校门口车辆卡口', status: 'online', lastSeen: iso(0), scene: 'gate', channel: 'CH-53' },
 ];

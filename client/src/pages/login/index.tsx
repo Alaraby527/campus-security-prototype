@@ -113,7 +113,7 @@ const LoginPage: React.FC = () => {
             在 30 秒内被看见
           </h1>
           <p className="mt-4 max-w-[400px] text-[13px] leading-relaxed text-muted-foreground">
-            烟雾、明火、人群密度持续识别，L2 事件自动 VLM 复核，L3 事件直接触发本地声光与预置广播。值守员、巡检保安、校区负责人共用一条处置链路。
+            在岗状态、火灾、人群聚集与冲突、异常车辆四类场景持续识别，L2 事件自动复核，L3 事件直接触发本地声光与预置广播。值守员、巡检保安、校区负责人共用一条处置链路。
           </p>
         </div>
 
@@ -133,14 +133,16 @@ const LoginPage: React.FC = () => {
             timestamp="23:41:07"
           />
           <CameraScene
-            scene="canteen"
-            code="CANTEEN-1F-04"
+            scene="guard"
+            code="GATE-E-02"
+            detection={{ label: '疑似睡岗', tone: 'guard', confidence: 0.82 }}
             live
             timestamp="23:41:06"
           />
           <CameraScene
             scene="gate"
             code="GATE-E-01"
+            detection={{ label: '未授权车辆闯入', tone: 'vehicle', confidence: 0.93 }}
             live
             timestamp="23:41:05"
           />

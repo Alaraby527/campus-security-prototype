@@ -40,6 +40,8 @@ export type SceneKind =
   | 'canteen'
   | 'lab'
   | 'gate'
+  | 'guard'
+  | 'perimeter'
   | 'playground'
   | 'power'
   | 'dorm';

@@ -3,13 +3,25 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 import type { SceneKind } from '@/store/types';
 
-type DetectionTone = 'fire' | 'smoke' | 'crowd' | 'fall';
+type DetectionTone =
+  | 'fire'
+  | 'smoke'
+  | 'crowd'
+  | 'fall'
+  | 'guard'
+  | 'health'
+  | 'vehicle'
+  | 'conflict';
 
 const TONE_COLOR: Record<DetectionTone, string> = {
   fire: '#ff5a4e',
   smoke: '#f5b441',
   crowd: '#4cc4ff',
   fall: '#b98cff',
+  guard: '#b98cff',
+  health: '#ff7676',
+  vehicle: '#ffb020',
+  conflict: '#ff5a4e',
 };
 
 const BOX: Record<SceneKind, { left: string; top: string; width: string; height: string }> = {
@@ -18,6 +30,8 @@ const BOX: Record<SceneKind, { left: string; top: string; width: string; height:
   canteen: { left: '22%', top: '44%', width: '34%', height: '28%' },
   lab: { left: '38%', top: '38%', width: '28%', height: '32%' },
   gate: { left: '32%', top: '32%', width: '24%', height: '42%' },
+  guard: { left: '34%', top: '34%', width: '28%', height: '44%' },
+  perimeter: { left: '26%', top: '42%', width: '44%', height: '34%' },
   playground: { left: '34%', top: '44%', width: '22%', height: '30%' },
   power: { left: '36%', top: '34%', width: '26%', height: '40%' },
   dorm: { left: '30%', top: '36%', width: '26%', height: '40%' },
@@ -134,6 +148,57 @@ const SceneArt: React.FC<{ scene: SceneKind }> = ({ scene }) => {
           <rect x="146" y="52" width="94" height="5" fill="#3d6a62" />
           <rect x="92" y="18" width="136" height="12" fill="#1c3335" />
           <rect x="0" y="66" width="320" height="3" fill="#223f41" />
+        </g>
+      );
+    case 'guard':
+      return (
+        <g>
+          <rect x="0" y="0" width="320" height="180" fill="#0c191b" />
+          <rect x="0" y="0" width="320" height="118" fill="#13272a" />
+          <rect x="222" y="24" width="76" height="58" fill="#0a1a24" />
+          <rect x="222" y="24" width="76" height="58" fill="none" stroke="#2b4649" strokeWidth="2" />
+          <path d="M260 24 L260 82 M222 53 L298 53" stroke="#2b4649" strokeWidth="1.5" />
+          <circle cx="248" cy="38" r="3" fill="#3d5f5c" />
+          <rect x="54" y="120" width="212" height="14" fill="#24403f" />
+          <rect x="62" y="134" width="8" height="38" fill="#1a3033" />
+          <rect x="250" y="134" width="8" height="38" fill="#1a3033" />
+          <rect x="188" y="94" width="42" height="26" fill="#16323a" stroke="#2b4649" strokeWidth="1.5" />
+          <rect x="194" y="100" width="30" height="3" fill="#3d6a62" />
+          <rect x="194" y="106" width="20" height="3" fill="#2b5550" />
+          <rect x="92" y="92" width="44" height="34" fill="#1d3437" />
+          <circle cx="120" cy="78" r="13" fill="#2f4c4a" />
+          <path d="M100 120 Q120 94 140 120 Z" fill="#2a4744" />
+          <rect x="110" y="64" width="20" height="5" fill="#1f3a3c" />
+          <rect x="14" y="30" width="40" height="16" fill="#1b3135" />
+          <rect x="20" y="35" width="28" height="3" fill="#3d6a62" />
+        </g>
+      );
+    case 'perimeter':
+      return (
+        <g>
+          <rect x="0" y="0" width="320" height="180" fill="#0b1719" />
+          <rect x="0" y="0" width="320" height="96" fill="#0f2024" />
+          <circle cx="56" cy="34" r="2" fill="#4f8f6a" opacity="0.7" />
+          <circle cx="104" cy="22" r="1.5" fill="#4f8f6a" opacity="0.5" />
+          <circle cx="286" cy="40" r="1.5" fill="#4f8f6a" opacity="0.5" />
+          <rect x="0" y="96" width="320" height="50" fill="#1b3135" />
+          <path d="M0 112 L320 112 M0 128 L320 128" stroke="#24403f" strokeWidth="1" />
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((index) => (
+            <rect
+              key={index}
+              x={8 + index * 27}
+              y="70"
+              width="3"
+              height="26"
+              fill="#2b4649"
+            />
+          ))}
+          <path d="M0 70 L320 70" stroke="#2b4649" strokeWidth="2" />
+          <rect x="122" y="100" width="34" height="42" fill="#22403f" />
+          <rect x="162" y="108" width="38" height="34" fill="#1d3437" />
+          <path d="M118 100 L139 88 L160 100 Z" fill="#2b4c49" />
+          <rect x="0" y="146" width="320" height="34" fill="#0e1e20" />
+          <path d="M0 154 L320 150" stroke="#233b3b" strokeWidth="1.5" />
         </g>
       );
     case 'playground':
