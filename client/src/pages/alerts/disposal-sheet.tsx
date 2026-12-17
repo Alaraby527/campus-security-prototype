@@ -5,6 +5,7 @@ import {
   Ban,
   ExternalLink,
   Check,
+  ChevronRight,
   ClipboardList,
   MapPin,
   Send,
@@ -34,7 +35,7 @@ import {
 import { useNow } from '@/hooks/use-now';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/app-store';
-import { availableActions } from '@/store/disposal-rules';
+import { availableActions, isTimedEscalation } from '@/store/disposal-rules';
 import { ROLE_LABELS, TYPE_LABELS } from '@/store/labels';
 import type { SecurityEvent } from '@/store/types';
 import { FalseAlarmDialog } from './false-alarm-dialog';
@@ -74,7 +75,7 @@ const SensorChip: React.FC<{ label: string; value: string; state: SensorValue }>
 }) => (
   <span
     className={cn(
-      'inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 text-[11px]',
+      'inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 text-[12px]',
       SENSOR_TONE[state],
     )}
   >
@@ -89,10 +90,70 @@ const InfoItem: React.FC<{ label: string; value: React.ReactNode }> = ({
   value,
 }) => (
   <div className="min-w-0">
-    <p className="text-[10px] tracking-wide text-muted-foreground">{label}</p>
-    <p className="mt-0.5 truncate text-[12px] tnum">{value}</p>
+    <p className="text-[12px] tracking-wide text-muted-foreground">{label}</p>
+    <p className="mt-0.5 truncate text-[14px] tnum">{value}</p>
   </div>
 );
+
+/** 一句话指引：用大白话告诉老年值班员“现在该做什么”。 */
+const plainGuide = (
+  event: SecurityEvent,
+): { tone: string; title: string; detail: string } => {
+  if (event.status === 'pending') {
+    if (event.level === 'L3') {
+      return {
+        tone: 'border-status-l3/50 bg-status-l3/10 text-status-l3',
+        title: '红色 · 高危：请立即确认并派单',
+        detail: '系统已自动启动声光和广播。确认后立刻派最近的保安到现场，处理完点「消警」。',
+      };
+    }
+    if (event.level === 'L1') {
+      return {
+        tone: 'border-status-l1/50 bg-status-l1/10 text-status-l1',
+        title: '蓝色 · 仅提示：可以先转现场看一眼',
+        detail: '系统判断风险较低。可转现场核实，确认没事后标记「误报」。',
+      };
+    }
+    return {
+      tone: 'border-status-l2/50 bg-status-l2/10 text-status-l2',
+      title: '黄色 · 待确认：先点「确认并处理」',
+      detail: '确认后可以一键广播、派最近的保安到场；现场处理完点「消警」。',
+    };
+  }
+  if (event.status === 'observing') {
+    return {
+      tone: 'border-info/40 bg-info/10 text-info',
+      title: '仅记录观察：暂不需要出警',
+      detail: '风险升高时系统会再次提醒，也可以现在转现场核实。',
+    };
+  }
+  if (event.status === 'dispatched') {
+    return {
+      tone: 'border-primary/40 bg-primary/10 text-primary',
+      title: '处理中：按需一键广播、派单',
+      detail: '现场处理完后点「消警」，再生成事件报告即可闭环。',
+    };
+  }
+  if (event.status === 'cleared') {
+    return {
+      tone: 'border-status-closed/35 bg-status-closed/10 text-status-closed',
+      title: '已消警：最后点「生成事件报告」完成闭环',
+      detail: '报告会自动归档到 预防中心 · 安全报告。',
+    };
+  }
+  if (event.status === 'closed') {
+    return {
+      tone: 'border-border bg-muted/50 text-muted-foreground',
+      title: '已闭环：事件报告已归档',
+      detail: '可在 预防中心 · 安全报告 中查看这份报告。',
+    };
+  }
+  return {
+    tone: 'border-border bg-muted/50 text-muted-foreground',
+    title: `已标记误报${event.falseAlarmReason ? `（${event.falseAlarmReason}）` : ''}`,
+    detail: '该事件不计入真实告警统计。',
+  };
+};
 
 interface DisposalSheetProps {
   event: SecurityEvent;
@@ -140,19 +201,12 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
   const overdue = elapsed - threshold;
   const remaining = Math.max(0, threshold - elapsed);
   const escalateToLabel = ROLE_LABELS[state.thresholds.escalateTo];
+  const timed = isTimedEscalation(event);
 
   const actions = availableActions(event);
   const broadcastText = event.broadcastText;
   const lengthWarn = broadcastText.length > 80;
-
-  const statusNote =
-    event.status === 'cleared'
-      ? '告警已解除，关联巡检任务已结束。可生成事件报告完成闭环。'
-      : event.status === 'closed'
-        ? '事件已闭环，事件报告已归档至运营报表。'
-        : event.status === 'false_alarm'
-          ? `已标记为误报${event.falseAlarmReason ? `（${event.falseAlarmReason}）` : ''}，该事件不计入真实告警统计。`
-          : null;
+  const guide = plainGuide(event);
 
   const handleConfirm = (): void => {
     confirmEvent(event.id);
@@ -228,14 +282,14 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
               <LevelBadge level={event.level} compact />
               <StatusBadge status={event.status} />
               <TypeTag type={event.type} />
-              <span className="ml-auto text-[11px] text-muted-foreground tnum">
+              <span className="ml-auto text-[12px] text-muted-foreground tnum">
                 {event.id}
               </span>
             </div>
-            <SheetTitle className="font-display text-[18px] leading-tight">
+            <SheetTitle className="font-display text-[22px] leading-tight">
               {event.buildingName} · {event.areaName}
             </SheetTitle>
-            <SheetDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+            <SheetDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
               <span>
                 {campusName} · {event.floor} · 触发于{' '}
                 {formatDateTime(event.createdAt)}
@@ -256,15 +310,15 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
             tabIndex={-1}
             className="flex-1 space-y-3 overflow-y-auto px-4 py-3 outline-none"
           >
-            {event.status === 'pending' ? (
+            {timed && event.status === 'pending' ? (
               overdue > 0 ? (
                 <div className="flex items-start gap-2 rounded-md border border-destructive/45 bg-destructive/10 px-3 py-2 text-destructive">
                   <Timer className="mt-0.5 size-4 shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-[12px] font-medium">
+                    <p className="text-[14px] font-medium">
                       已超时未签收，已升级至 {escalateToLabel}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-destructive/80 tnum">
+                    <p className="mt-0.5 text-[12px] text-destructive/80 tnum">
                       已超时 {overdue} 秒 · 阈值 {threshold} 秒未确认自动升级
                     </p>
                   </div>
@@ -273,10 +327,10 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
                 <div className="flex items-start gap-2 rounded-md border border-status-l2/40 bg-status-l2/10 px-3 py-2 text-status-l2">
                   <Timer className="mt-0.5 size-4 shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-[12px] font-medium tnum">
+                    <p className="text-[14px] font-medium tnum">
                       距自动升级还有 {remaining} 秒
                     </p>
-                    <p className="mt-0.5 text-[11px] text-status-l2/80">
+                    <p className="mt-0.5 text-[12px] text-status-l2/80">
                       {threshold} 秒内未签收将升级至 {escalateToLabel}
                     </p>
                   </div>
@@ -284,123 +338,46 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
               )
             ) : null}
 
+            {/* ① 是什么、现在该做什么 */}
+            <div className={cn('rounded-lg border px-3.5 py-3', guide.tone)}>
+              <p className="text-[16px] font-semibold leading-snug">{guide.title}</p>
+              <p className="mt-1 text-[13px] leading-relaxed opacity-90">
+                {guide.detail}
+              </p>
+            </div>
+
             <Panel
-              title="现场画面 / 关键帧"
+              title="现场画面"
               subtitle={event.cameraId ?? event.source}
               bodyClassName="p-3"
             >
-              <div className="space-y-2">
-                <EventSnapshot
-                  event={event}
-                  live
-                  timestamp={formatClock(event.createdAt)}
-                  detection={{
-                    label: TYPE_LABELS[event.type],
-                    tone: detectionTone(event.type),
-                    confidence: event.confidence,
-                  }}
-                  className="h-[210px] w-full"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  {frames.map((frame, index) => (
-                    <div key={`${frame.time}-${index}`} className="relative">
-                      <CameraScene
-                        scene={event.scene}
-                        code={event.cameraId ?? 'CAM'}
-                        compact
-                        className="h-[86px] w-full"
-                      />
-                      <span className="absolute bottom-1 left-1.5 rounded-sm bg-black/55 px-1 text-[10px] text-white/75 tnum">
-                        {frame.time}
-                      </span>
-                      <span className="absolute bottom-1 right-1.5 max-w-[70%] truncate text-[10px] text-white/60">
-                        {frame.label}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Panel>
-
-            <Panel title="位置与传感器" bodyClassName="space-y-3 p-4">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <InfoItem label="校区" value={campusName} />
-                <InfoItem label="楼栋" value={event.buildingName} />
-                <InfoItem label="楼层 / 区域" value={`${event.floor} · ${event.areaName}`} />
-                <InfoItem
-                  label="视觉置信度"
-                  value={event.confidence.toFixed(2)}
-                />
-              </div>
-              <div className="rounded-md border border-border bg-muted/25 p-2.5">
-                <p className="text-[10px] text-muted-foreground">触发原因</p>
-                <p className="mt-1 text-[12px] leading-relaxed">{event.triggerReason}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <SensorChip
-                  label="烟感"
-                  value={SENSOR_LABELS[event.sensors.smoke]}
-                  state={event.sensors.smoke}
-                />
-                <SensorChip
-                  label="温感"
-                  value={
-                    event.sensors.temp === 'offline'
-                      ? '离线'
-                      : `${event.sensors.tempValue}℃${
-                          event.sensors.temp === 'high' ? ' 超阈值' : ''
-                        }`
-                  }
-                  state={event.sensors.temp}
-                />
-                <SensorChip
-                  label="手报"
-                  value={SENSOR_LABELS[event.sensors.manual]}
-                  state={event.sensors.manual}
-                />
-              </div>
-            </Panel>
-
-            <Panel title="VLM 复核" subtitle="多模态二次复核结论与依据" bodyClassName="space-y-2 p-4">
-              {event.vlm ? (
-                <>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-[13px] leading-relaxed">{event.vlm.conclusion}</p>
-                    <span className="rounded-sm border border-primary/35 bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary tnum">
-                      复核置信度 {event.vlm.confidence.toFixed(2)}
-                    </span>
-                  </div>
-                  <ul className="space-y-1">
-                    {event.vlm.basis.map((basis) => (
-                      <li
-                        key={basis}
-                        className="flex gap-2 text-[11px] leading-relaxed text-muted-foreground"
-                      >
-                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary/70" />
-                        <span>{basis}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <p className="text-[12px] leading-relaxed text-muted-foreground">
-                  本次未触发 VLM 复核：视觉置信度 {event.confidence.toFixed(2)} 未达复核阈值，
-                  系统仅记录并持续观察画面；若置信度或风险指标继续上升，将自动发起二次复核。
-                </p>
-              )}
+              <EventSnapshot
+                event={event}
+                live
+                timestamp={formatClock(event.createdAt)}
+                detection={{
+                  label: TYPE_LABELS[event.type],
+                  tone: detectionTone(event.type),
+                  confidence: event.confidence,
+                }}
+                className="h-[220px] w-full"
+              />
+              <p className="mt-2 text-[13px] leading-relaxed text-foreground/85">
+                触发原因：{event.triggerReason}
+              </p>
             </Panel>
 
             <Panel
-              title="处置预案"
-              subtitle={plan ? plan.title : '未匹配到该楼栋的专用预案'}
+              title="先做这几步"
+              subtitle={plan ? plan.title : '未匹配到专用预案，按通用流程处置'}
               bodyClassName="space-y-3 p-4"
             >
               {plan ? (
                 <>
-                  <ol className="space-y-1.5">
+                  <ol className="space-y-2">
                     {plan.steps.map((step, index) => (
-                      <li key={step} className="flex gap-2 text-[12px] leading-relaxed">
-                        <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm border border-primary/35 bg-primary/10 text-[10px] text-primary tnum">
+                      <li key={step} className="flex gap-2.5 text-[14px] leading-relaxed">
+                        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border border-primary/35 bg-primary/10 text-[13px] font-medium text-primary tnum">
                           {index + 1}
                         </span>
                         <span>{step}</span>
@@ -408,14 +385,14 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
                     ))}
                   </ol>
                   <div className="rounded-md border border-border bg-muted/25 p-2.5">
-                    <p className="text-[10px] text-muted-foreground">集合点</p>
-                    <p className="mt-1 text-[12px] leading-relaxed">
+                    <p className="text-[12px] text-muted-foreground">集合点</p>
+                    <p className="mt-1 text-[14px] leading-relaxed">
                       {plan.assemblyPoints.join(' · ')}
                     </p>
                   </div>
                 </>
               ) : (
-                <p className="text-[12px] leading-relaxed text-muted-foreground">
+                <p className="text-[14px] leading-relaxed text-muted-foreground">
                   该校区 / 楼栋暂无对应类型的专项预案，请按通用疏散流程处置，并在事后由安全负责人补充预案。
                 </p>
               )}
@@ -426,12 +403,12 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
               subtitle={event.broadcastSent ? '已播报' : '确认后可一键播报'}
               bodyClassName="p-4"
             >
-              <div className="rounded-md border border-border bg-muted/25 p-3 text-[12px] leading-relaxed">
+              <div className="rounded-md border border-border bg-muted/25 p-3 text-[14px] leading-relaxed">
                 {broadcastText || '暂无预置广播词，请值班员现场口播。'}
               </div>
               <p
                 className={cn(
-                  'mt-2 text-[10px] text-muted-foreground tnum',
+                  'mt-2 text-[12px] text-muted-foreground tnum',
                   lengthWarn && 'text-status-l2',
                 )}
               >
@@ -440,20 +417,18 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
               </p>
             </Panel>
 
-            <FieldTasks eventId={event.id} />
-
             <Panel
-              title="附近巡检保安"
-              subtitle="同校区在线人员"
+              title="派给谁"
+              subtitle="同校区在线保安，默认选最近一位"
               extra={
-                <span className="text-[11px] text-muted-foreground tnum">
+                <span className="text-[12px] text-muted-foreground tnum">
                   {nearby.length} 人在线
                 </span>
               }
               bodyClassName="p-3"
             >
               {nearby.length === 0 ? (
-                <p className="px-1 py-2 text-[12px] text-muted-foreground">
+                <p className="px-1 py-2 text-[14px] text-muted-foreground">
                   本校区暂无在线巡检保安，请通过电话联系值班组长。
                 </p>
               ) : (
@@ -467,7 +442,7 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
                     <label
                       key={member.id}
                       className={cn(
-                        'flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 transition-colors',
+                        'flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 transition-colors',
                         member.id === activePatrolId
                           ? 'border-primary/50 bg-primary/[0.08]'
                           : 'border-border bg-muted/25 hover:bg-muted/50',
@@ -478,15 +453,15 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
                         aria-label={`选择 ${member.name}`}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2 text-[13px]">
+                        <span className="flex items-center gap-2 text-[15px]">
                           {member.name}
-                          <span className="text-[10px] text-status-online">在线</span>
+                          <span className="text-[12px] text-status-online">在线</span>
                         </span>
-                        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                        <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
                           {member.zone}
                         </span>
                       </span>
-                      <span className="shrink-0 text-[11px] text-muted-foreground tnum">
+                      <span className="shrink-0 text-[13px] text-muted-foreground tnum">
                         {member.phone}
                       </span>
                     </label>
@@ -494,98 +469,207 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
                 </RadioGroup>
               )}
             </Panel>
+
+            <FieldTasks eventId={event.id} />
+
+            {/* ③ 非关键信息收进折叠区，减少一屏的信息量 */}
+            <details className="fold-panel rounded-lg border border-border bg-card">
+              <summary className="flex items-center gap-2 px-4 py-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
+                <ChevronRight className="fold-chevron size-4 shrink-0 transition-transform" />
+                更多信息：位置与传感器 · AI 二次确认依据 · 关键帧
+              </summary>
+              <div className="space-y-3 border-t border-border p-3">
+                <Panel title="位置与传感器" bodyClassName="space-y-3 p-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <InfoItem label="校区" value={campusName} />
+                    <InfoItem label="楼栋" value={event.buildingName} />
+                    <InfoItem
+                      label="楼层 / 区域"
+                      value={`${event.floor} · ${event.areaName}`}
+                    />
+                    <InfoItem
+                      label="AI 识别可信度"
+                      value={`${Math.round(event.confidence * 100)}%`}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SensorChip
+                      label="烟感"
+                      value={SENSOR_LABELS[event.sensors.smoke]}
+                      state={event.sensors.smoke}
+                    />
+                    <SensorChip
+                      label="温感"
+                      value={
+                        event.sensors.temp === 'offline'
+                          ? '离线'
+                          : `${event.sensors.tempValue}℃${
+                              event.sensors.temp === 'high' ? ' 超阈值' : ''
+                            }`
+                      }
+                      state={event.sensors.temp}
+                    />
+                    <SensorChip
+                      label="手报"
+                      value={SENSOR_LABELS[event.sensors.manual]}
+                      state={event.sensors.manual}
+                    />
+                  </div>
+                </Panel>
+
+                <Panel
+                  title="AI 二次确认（VLM）"
+                  subtitle="多模态二次复核结论与依据"
+                  bodyClassName="space-y-2 p-4"
+                >
+                  {event.vlm ? (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-[14px] leading-relaxed">
+                          {event.vlm.conclusion}
+                        </p>
+                        <span className="rounded-sm border border-primary/35 bg-primary/10 px-1.5 py-0.5 text-[12px] text-primary tnum">
+                          可信度 {Math.round(event.vlm.confidence * 100)}%
+                        </span>
+                      </div>
+                      <ul className="space-y-1">
+                        {event.vlm.basis.map((basis) => (
+                          <li
+                            key={basis}
+                            className="flex gap-2 text-[13px] leading-relaxed text-muted-foreground"
+                          >
+                            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary/70" />
+                            <span>{basis}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p className="text-[14px] leading-relaxed text-muted-foreground">
+                      本次未触发 AI 二次确认：识别可信度{' '}
+                      {Math.round(event.confidence * 100)}% 未达复核阈值，
+                      系统仅记录并持续观察画面。
+                    </p>
+                  )}
+                </Panel>
+
+                <Panel title="关键帧" bodyClassName="grid grid-cols-2 gap-2 p-3">
+                  {frames.map((frame, index) => (
+                    <div key={`${frame.time}-${index}`} className="relative">
+                      <CameraScene
+                        scene={event.scene}
+                        code={event.cameraId ?? 'CAM'}
+                        compact
+                        className="h-[86px] w-full"
+                      />
+                      <span className="absolute bottom-1 left-1.5 rounded-sm bg-black/55 px-1 text-[11px] text-white/75 tnum">
+                        {frame.time}
+                      </span>
+                      <span className="absolute bottom-1 right-1.5 max-w-[70%] truncate text-[11px] text-white/60">
+                        {frame.label}
+                      </span>
+                    </div>
+                  ))}
+                </Panel>
+              </div>
+            </details>
           </div>
 
           <SheetFooter className="flex flex-row flex-wrap items-center gap-2 border-t border-border bg-card px-4 py-3">
-            {statusNote ? (
-              <p className="w-full text-[11px] leading-relaxed text-muted-foreground">
-                {statusNote}
-              </p>
-            ) : null}
-
             {canOperate ? (
               <>
-            {actions.confirm ? (
-              <Button size="sm" onClick={handleConfirm}>
-                <Check />
-                确认
-              </Button>
-            ) : null}
-            {actions.broadcast ? (
-              <Button size="sm" onClick={handleBroadcast}>
-                <Volume2 />
-                一键广播
-              </Button>
-            ) : null}
-            {actions.dispatch ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleDispatch}
-                disabled={!activePatrolId}
-              >
-                <Send />
-                派单
-              </Button>
-            ) : null}
-            {actions.transfer ? (
-              <Button variant="outline" size="sm" onClick={handleTransfer}>
-                <MapPin />
-                转现场
-              </Button>
-            ) : null}
-            {actions.falseAlarm ? (
-              <Button variant="outline" size="sm" onClick={() => setFalseAlarmOpen(true)}>
-                <Ban />
-                误报
-              </Button>
-            ) : null}
-            {actions.clear ? (
-              <Button variant="destructive" size="sm" onClick={() => setClearOpen(true)}>
-                <ShieldCheck />
-                消警
-              </Button>
-            ) : null}
-            {actions.report ? (
-              <Button size="sm" onClick={() => setReportOpen(true)}>
-                <ClipboardList />
-                生成事件报告
-              </Button>
-            ) : null}
-            {event.status === 'closed' ? (
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/prevention?tab=reports">
-                  <ClipboardList />
-                  查看报告
-                </Link>
-              </Button>
-            ) : null}
+                {actions.confirm ? (
+                  <Button className="h-11 flex-1 text-[15px]" onClick={handleConfirm}>
+                    <Check />
+                    确认并处理
+                  </Button>
+                ) : null}
+                {actions.broadcast ? (
+                  <Button className="h-11 flex-1 text-[15px]" onClick={handleBroadcast}>
+                    <Volume2 />
+                    一键广播
+                  </Button>
+                ) : null}
+                {actions.dispatch ? (
+                  <Button
+                    variant="outline"
+                    className="h-11 px-4 text-[14px]"
+                    onClick={handleDispatch}
+                    disabled={!activePatrolId}
+                  >
+                    <Send />
+                    派单
+                  </Button>
+                ) : null}
+                {actions.clear ? (
+                  <Button
+                    variant="destructive"
+                    className="h-11 px-4 text-[14px]"
+                    onClick={() => setClearOpen(true)}
+                  >
+                    <ShieldCheck />
+                    消警
+                  </Button>
+                ) : null}
+                {actions.report ? (
+                  <Button
+                    className="h-11 flex-1 text-[15px]"
+                    onClick={() => setReportOpen(true)}
+                  >
+                    <ClipboardList />
+                    生成事件报告
+                  </Button>
+                ) : null}
+                {actions.transfer ? (
+                  <Button
+                    variant="ghost"
+                    className="h-9 px-3 text-[13px]"
+                    onClick={handleTransfer}
+                  >
+                    <MapPin />
+                    转现场
+                  </Button>
+                ) : null}
+                {actions.falseAlarm ? (
+                  <Button
+                    variant="ghost"
+                    className="h-9 px-3 text-[13px]"
+                    onClick={() => setFalseAlarmOpen(true)}
+                  >
+                    <Ban />
+                    误报
+                  </Button>
+                ) : null}
+                {event.status === 'closed' ? (
+                  <Button variant="outline" className="h-11 px-4 text-[14px]" asChild>
+                    <Link to="/prevention?tab=reports">
+                      <ClipboardList />
+                      查看报告
+                    </Link>
+                  </Button>
+                ) : null}
               </>
             ) : (
-              <p className="w-full rounded-md border border-border bg-muted/40 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                <span className="block">当前为只读视图：事件确认、派单、广播、误报、消警由监控中心值班员操作。</span>
+              <p className="w-full rounded-md border border-border bg-muted/40 px-2.5 py-2 text-[13px] leading-relaxed text-muted-foreground">
+                <span className="block">
+                  当前为只读视图：事件确认、派单、广播、误报、消警由监控中心值班员操作。
+                </span>
                 {event.status === 'closed' ? (
-                  <Link to="/prevention?tab=reports" className="mt-1 inline-flex items-center gap-1 text-primary hover:underline">
+                  <Link
+                    to="/prevention?tab=reports"
+                    className="mt-1 inline-flex items-center gap-1 text-primary hover:underline"
+                  >
                     <ClipboardList className="size-3.5" />
                     查看事件报告
                   </Link>
                 ) : null}
               </p>
             )}
-            <Button variant="outline" size="sm" asChild>
+            <Button variant="ghost" size="sm" asChild className="ml-auto text-[13px]">
               <Link to={`/assistant?event=${event.id}`}>
                 <Sparkles />
                 问助手
               </Link>
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              className="ml-auto"
-              onClick={onClose}
-            >
-              关闭
             </Button>
           </SheetFooter>
         </SheetContent>

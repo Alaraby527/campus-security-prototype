@@ -9,6 +9,7 @@ import type { DeviceStatus, DeviceType, SecurityDevice } from '@/store/types';
 const GROUPS: { type: DeviceType; label: string }[] = [
   { type: 'smoke', label: '烟感' },
   { type: 'temp', label: '温感' },
+  { type: 'ir', label: '红外测温' },
   { type: 'manual', label: '手动报警' },
 ];
 
@@ -36,7 +37,7 @@ export const DeviceStatusColumn: React.FC<DeviceStatusColumnProps> = ({
   return (
     <Panel
       title="设备状态"
-      subtitle="烟感 / 温感 / 手动报警"
+      subtitle="烟感 / 温感 / 红外测温 / 手动报警"
       extra={
         <span className="text-[11px] text-muted-foreground tnum">
           共 {devices.length} 台

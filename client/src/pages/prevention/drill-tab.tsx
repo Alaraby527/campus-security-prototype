@@ -29,11 +29,13 @@ import { formatDateTime, formatDuration, percent } from './risk';
 const DRILL_TYPE_LABELS: Record<DrillRecord['type'], string> = {
   fire: '消防演练',
   evacuation: '防踩踏疏散',
+  defense: '防暴演练',
 };
 
 const DRILL_TYPE_STYLES: Record<DrillRecord['type'], string> = {
   fire: 'border-status-l3/40 bg-status-l3/12 text-status-l3',
   evacuation: 'border-info/40 bg-info/10 text-info',
+  defense: 'border-status-l2/40 bg-status-l2/10 text-status-l2',
 };
 
 const DRILL_STATUS_STYLES: Record<DrillRecord['status'], string> = {
@@ -140,7 +142,13 @@ const DrillTab: React.FC = () => {
                     <Select
                       value={drillType}
                       onValueChange={(value: string) =>
-                        setDrillType(value === 'evacuation' ? 'evacuation' : 'fire')
+                        setDrillType(
+                          value === 'evacuation'
+                            ? 'evacuation'
+                            : value === 'defense'
+                              ? 'defense'
+                              : 'fire',
+                        )
                       }
                     >
                       <SelectTrigger className="w-full">
@@ -149,6 +157,7 @@ const DrillTab: React.FC = () => {
                       <SelectContent>
                         <SelectItem value="fire">消防演练</SelectItem>
                         <SelectItem value="evacuation">防踩踏疏散</SelectItem>
+                        <SelectItem value="defense">防暴演练</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

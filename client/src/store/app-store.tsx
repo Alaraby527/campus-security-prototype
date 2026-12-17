@@ -124,7 +124,16 @@ const loadState = (): AppState => {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AppState;
-      if (parsed && Array.isArray(parsed.events) && parsed.thresholds) {
+      // 旧版本演示数据缺少四类新增场景（在岗/车辆/冲突），自动重置一次
+      const hasV1Coverage =
+        Array.isArray(parsed?.events) &&
+        parsed.events.some(
+          (event) =>
+            event.type === 'guard_sleep' ||
+            event.type === 'vehicle_intrusion' ||
+            event.type === 'conflict',
+        );
+      if (parsed && hasV1Coverage && parsed.thresholds) {
         return reanchorDemo(parsed);
       }
     }
@@ -247,6 +256,86 @@ const SIMULATIONS: SimulationSpec[] = [
     broadcast: '',
     density: 4.1,
   },
+  {
+    type: 'guard_sleep',
+    campusId: 'c_east',
+    buildingId: 'b_gate',
+    buildingName: '校门',
+    areaName: '门卫室值班岗',
+    floor: '1F',
+    level: 'L2',
+    confidence: 0.82,
+    triggerReason: '值守姿态识别持续 12 分钟低头伏案、无动作，疑似睡岗',
+    source: '摄像头 CAM-GT-02-01',
+    cameraId: 'CAM-GT-02-01',
+    scene: 'gate',
+    vlm: {
+      conclusion: '疑似睡岗，建议立即广播点名或通知附近保安到场核实',
+      confidence: 0.84,
+      basis: ['姿态连续 12 分钟无明显变化', '头肩前倾、面部朝下', '夜间值守时段无访客记录'],
+    },
+    broadcast: '门卫室值班岗请立即应答，监控中心进行在岗抽查。',
+  },
+  {
+    type: 'vehicle_intrusion',
+    campusId: 'c_east',
+    buildingId: 'b_gate',
+    buildingName: '校门',
+    areaName: '人车混行通道',
+    floor: '1F',
+    level: 'L3',
+    confidence: 0.93,
+    triggerReason: '未登记车辆强行跟车闯入校门，车牌被遮挡',
+    source: '卡口相机 CAM-KK-01 / 道闸联动',
+    cameraId: 'CAM-KK-01',
+    scene: 'gate',
+    vlm: {
+      conclusion: '黑色轿车跟车尾随闯入，建议立即拦截并上报',
+      confidence: 0.93,
+      basis: ['车牌区域被遮挡', '跟车距离不足 2 米通过道闸', '车辆未录入白名单'],
+    },
+    broadcast: '校门发现未授权车辆闯入，门岗请立即关闭道闸拦截，巡逻保安前往支援，注意避让。',
+  },
+  {
+    type: 'conflict',
+    campusId: 'c_east',
+    buildingId: 'b_canteen',
+    buildingName: '食堂',
+    areaName: '一层打餐区',
+    floor: '1F',
+    level: 'L2',
+    confidence: 0.79,
+    triggerReason: '两人发生推搡与肢体冲突，持续 8 秒，周边人员围观',
+    source: '摄像头 CAM-CT-01-01',
+    cameraId: 'CAM-CT-01-01',
+    scene: 'canteen',
+    vlm: {
+      conclusion: '两人发生推搡冲突，建议立即广播劝离并派保安到场',
+      confidence: 0.81,
+      basis: ['双臂推搡动作连续 8 秒', '周边 5 人驻足围观', '未见持械'],
+    },
+    broadcast: '食堂一层打餐区有人发生争执，请附近老师和保安立即上前劝离，不要围观。',
+  },
+  {
+    type: 'smoke',
+    campusId: 'c_east',
+    buildingId: 'b_periph',
+    buildingName: '校园外围',
+    areaName: '东北角垃圾站',
+    floor: '室外',
+    level: 'L2',
+    confidence: 0.86,
+    triggerReason: '红外测温 68℃ 超阈值 + 烟雾识别命中，垃圾站出现阴燃',
+    source: '摄像头 CAM-PH-01 / 红外测温 IR-PH-01',
+    cameraId: 'CAM-PH-01',
+    scene: 'playground',
+    vlm: {
+      conclusion: '垃圾站杂物阴燃，火势较小，需现场扑灭并清理',
+      confidence: 0.87,
+      basis: ['烟雾自垃圾堆底部升起', '红外测温 68℃ 高于环境温度', '围墙外无其他热源'],
+    },
+    broadcast: '校园东北角围墙外垃圾站检测到冒烟，请后勤与保安到场查看，不要靠近堆放杂物。',
+  },
 ];
 
 export interface AppStore {
@@ -275,7 +364,7 @@ export interface AppStore {
   addTaskPhoto: (taskId: string) => void;
   setVoiceNote: (taskId: string, text: string) => void;
   triggerSimulation: (type?: EventType, buildingId?: string) => SecurityEvent;
-  startDrill: (campusId: string, type: 'fire' | 'evacuation') => string;
+  startDrill: (campusId: string, type: 'fire' | 'evacuation' | 'defense') => string;
   finishDrill: (drillId: string) => void;
   createReport: (type: 'weekly' | 'monthly' | 'drill') => string;
   updateThresholds: (patch: Partial<ThresholdConfig>) => void;
@@ -963,7 +1052,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const startDrill = useCallback(
-    (campusId: string, type: 'fire' | 'evacuation') => {
+    (campusId: string, type: 'fire' | 'evacuation' | 'defense') => {
       const id = `DR-${Date.now().toString().slice(-6)}`;
       const startedAt = new Date().toISOString();
       setState((prev) => ({
@@ -1174,6 +1263,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     setState((prev) => {
       const event = prev.events.find((item) => item.id === eventId);
       if (!event || event.status !== 'pending' || event.escalatedAt) return prev;
+      if (event.isDemo && !event.simulation) return prev;
       const target = ROLE_LABELS[prev.thresholds.escalateTo] ?? '上级';
       return {
         ...prev,

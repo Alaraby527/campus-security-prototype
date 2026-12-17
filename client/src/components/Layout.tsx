@@ -94,6 +94,16 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
             { to: '/assistant', label: '智能助手', icon: Sparkles },
           ],
         },
+        {
+          label: '配置',
+          items: [
+            {
+              to: '/settings?tab=thresholds',
+              label: '阈值与通知',
+              icon: Settings2,
+            },
+          ],
+        },
       ];
     }
     if (role === 'ops') {
@@ -292,6 +302,8 @@ export const Layout: React.FC = () => {
         (event) =>
           event.status === 'pending' &&
           !event.escalatedAt &&
+          // 演示种子事件不计时，避免一打开就全部“已超时”；模拟演示事件照常升级
+          (!event.isDemo || Boolean(event.simulation)) &&
           now - new Date(event.createdAt).getTime() > limitMs,
       )
       .forEach((event) => escalateEvent(event.id));
@@ -310,7 +322,9 @@ export const Layout: React.FC = () => {
       ? currentUser.role === 'safety'
         ? '安全管理总览'
         : '安全值守工作台'
-      : NAV_TITLES.find((item) => item.match(location.pathname))?.title ?? '校园安防';
+      : location.pathname === '/settings' && currentUser.role === 'safety'
+        ? '阈值与通知'
+        : NAV_TITLES.find((item) => item.match(location.pathname))?.title ?? '校园安防';
 
   if (currentUser.role === 'patrol') {
     return (

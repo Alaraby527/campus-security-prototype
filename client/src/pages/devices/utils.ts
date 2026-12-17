@@ -11,6 +11,7 @@ export const DEVICE_TYPE_LABELS: Record<DeviceType, string> = {
   camera: '摄像头',
   smoke: '烟感',
   temp: '温感',
+  ir: '红外测温',
   broadcast: '广播声光',
   manual: '手动报警按钮',
 };
@@ -25,7 +26,7 @@ export interface DeviceGroup {
 
 export const DEVICE_GROUPS: DeviceGroup[] = [
   { key: 'camera', label: '摄像头', types: ['camera'] },
-  { key: 'sensor', label: '烟感温感', types: ['smoke', 'temp'] },
+  { key: 'sensor', label: '烟感温感红外', types: ['smoke', 'temp', 'ir'] },
   { key: 'alarm', label: '广播声光', types: ['broadcast', 'manual'] },
 ];
 

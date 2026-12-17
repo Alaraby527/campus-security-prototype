@@ -24,7 +24,7 @@ export const ROLE_HOME_DESC: Record<Role, string> = {
 const ROLE_ROUTES: Record<Role, string[]> = {
   duty: ['/', '/monitor', '/alerts', '/prevention', '/assistant'],
   patrol: ['/mobile'],
-  safety: ['/', '/alerts', '/prevention', '/mobile', '/assistant'],
+safety: ['/', '/alerts', '/prevention', '/mobile', '/assistant', '/settings'],
   ops: ['/operations', '/devices', '/alerts', '/prevention', '/assistant', '/settings'],
 };
 

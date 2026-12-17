@@ -148,7 +148,7 @@ const AlertsPage: React.FC = () => {
     <div className="space-y-5">
       <PageHeader
         title="告警中心"
-        description="按等级、类型、状态与校区筛选事件，打开一屏处置卡完成确认、广播、派单与消警。"
+        description="先看「待处理」，点开即可确认、广播、派单、消警。"
       >
         <Button
           variant="outline"
@@ -164,7 +164,7 @@ const AlertsPage: React.FC = () => {
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatBlock
-            label="待确认"
+            label="待处理"
             hint={`超 ${state.thresholds.escalateSeconds} 秒自动升级`}
             value={stats.pending}
             tone="text-status-pending"
@@ -172,15 +172,15 @@ const AlertsPage: React.FC = () => {
             onClick={() => toggleStatus('pending')}
           />
           <StatBlock
-            label="观察中"
-            hint="低置信仅记录"
+            label="仅记录观察"
+            hint="风险低，暂不出警"
             value={stats.observing}
             tone="text-info"
             active={filters.status === 'observing'}
             onClick={() => toggleStatus('observing')}
           />
           <StatBlock
-            label="处置中"
+            label="处理中"
             hint="现场核查与派单"
             value={stats.dispatched}
             tone="text-destructive"
@@ -188,7 +188,7 @@ const AlertsPage: React.FC = () => {
             onClick={() => toggleStatus('dispatched')}
           />
           <StatBlock
-            label="今日闭环"
+            label="今日已结束"
             hint="已消警 / 已闭环 · 点击查看"
             value={stats.closedToday}
             tone="text-status-closed"

@@ -125,3 +125,37 @@ body {
   }
 }
 
+
+/* ===== 适老化可读性：基础字号整体上调一档，避免 9–11px 小字 ===== */
+.text-\[9px\] {
+  font-size: 11px;
+  line-height: 1.45;
+}
+.text-\[10px\] {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.text-\[11px\] {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.text-\[12px\] {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.text-\[13px\] {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* 折叠详情（适老化：把非关键信息收起来） */
+details.fold-panel > summary {
+  cursor: pointer;
+  list-style: none;
+}
+details.fold-panel > summary::-webkit-details-marker {
+  display: none;
+}
+details.fold-panel[open] > summary .fold-chevron {
+  transform: rotate(90deg);
+}

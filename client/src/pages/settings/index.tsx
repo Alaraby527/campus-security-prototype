@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/security/page-header';
+import { useAppStore } from '@/store/app-store';
 
 import { CampusesTab } from './campuses-tab';
 import { DangerZone } from './danger-zone';
@@ -26,10 +27,22 @@ const TAB_ITEMS: { value: SettingsTab; label: string }[] = [
   { value: 'notify', label: '通知与升级' },
 ];
 
+const SAFETY_TABS: SettingsTab[] = ['thresholds', 'notify'];
+
 const SettingsPage: React.FC = () => {
+  const { currentUser } = useAppStore();
+  const isSafety = currentUser?.role === 'safety';
+  const visibleTabs = TAB_ITEMS.filter((item) =>
+    isSafety ? SAFETY_TABS.includes(item.value) : true,
+  );
+  const fallbackTab: SettingsTab = isSafety ? 'thresholds' : 'users';
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const tab: SettingsTab = isSettingsTab(tabParam ?? '') ? (tabParam as SettingsTab) : 'users';
+  const tab: SettingsTab = isSettingsTab(tabParam ?? '')
+    ? (tabParam as SettingsTab)
+    : fallbackTab;
+  const effectiveTab: SettingsTab =
+    isSafety && !SAFETY_TABS.includes(tab) ? 'thresholds' : tab;
   const setTab = useCallback(
     (next: SettingsTab): void => {
       const params = new URLSearchParams(searchParams);
@@ -56,8 +69,12 @@ const SettingsPage: React.FC = () => {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="系统管理"
-        description="用户与角色、校区与区域、告警规则阈值与通知升级配置。"
+        title={isSafety ? '阈值与通知' : '系统管理'}
+        description={
+          isSafety
+            ? '学校侧配置告警判定阈值与通知升级对象；账号、校区与演示数据由项目经理维护。'
+            : '用户与角色、校区与区域、告警规则阈值与通知升级配置。'
+        }
       >
         <span className="text-[11px] text-muted-foreground">
           配置保存在当前浏览器本地
@@ -65,14 +82,14 @@ const SettingsPage: React.FC = () => {
       </PageHeader>
 
       <Tabs
-        value={tab}
+        value={effectiveTab}
         onValueChange={(value: string) => {
           if (isSettingsTab(value)) setTab(value);
         }}
         className="gap-4"
       >
         <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
-          {TAB_ITEMS.map((item) => (
+          {visibleTabs.map((item) => (
             <TabsTrigger
               key={item.value}
               value={item.value}
@@ -83,12 +100,16 @@ const SettingsPage: React.FC = () => {
           ))}
         </TabsList>
 
-        <TabsContent value="users">
-          <UsersTab />
-        </TabsContent>
-        <TabsContent value="campuses">
-          <CampusesTab />
-        </TabsContent>
+        {!isSafety ? (
+          <>
+            <TabsContent value="users">
+              <UsersTab />
+            </TabsContent>
+            <TabsContent value="campuses">
+              <CampusesTab />
+            </TabsContent>
+          </>
+        ) : null}
         <TabsContent value="thresholds">
           <ThresholdsTab
             draft={thresholdDraft.draft}
@@ -113,7 +134,7 @@ const SettingsPage: React.FC = () => {
         </TabsContent>
       </Tabs>
 
-      <DangerZone />
+      {!isSafety ? <DangerZone /> : null}
     </div>
   );
 };
