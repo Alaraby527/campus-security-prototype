@@ -19,47 +19,54 @@ import type { GuardReminderStatus } from '@/store/types';
 
 const STATUS_META: Record<
   GuardReminderStatus,
-  { label: string; style: string; flow: string; step: string }
+  { label: string; style: string; accent: string; flow: string; step: string }
 > = {
   reminded: {
     label: '已提醒本人',
     style: 'border-status-l2/40 bg-status-l2/10 text-status-l2',
+    accent: 'border-l-status-l2',
     flow: '当前流转：当班保安本人（手机端）',
     step: '系统先现场提醒本人，10 分钟内可点「我在岗」或「申请异议」，暂不上报。',
   },
   appealed: {
     label: '已申请异议 · 待学校安全负责人复核',
-    style: 'border-info/40 bg-info/10 text-info',
+    style: 'border-primary/40 bg-primary/10 text-primary',
+    accent: 'border-l-primary',
     flow: '当前流转：学校安全负责人复核',
     step: '学校安全负责人看片段和排班：采信 → 提醒误报、不计考核；不采信 → 一级上报并安排顶岗。',
   },
   escalated_l1: {
     label: '一级上报 · 学校安全负责人',
-    style: 'border-status-pending/40 bg-status-pending/10 text-status-pending',
+    style: 'border-status-l3/40 bg-status-l3/10 text-status-l3',
+    accent: 'border-l-status-l3',
     flow: '已流转：学校安全负责人（主送，安排顶岗）',
     step: '学校安全负责人安排顶岗并督促整改；仍未整改则二级上报区域安全负责人。',
   },
   escalated_l2: {
     label: '二级上报 · 区域安全负责人',
-    style: 'border-destructive/40 bg-destructive/10 text-destructive',
+    style: 'border-status-l3/40 bg-status-l3/15 text-status-l3',
+    accent: 'border-l-status-l3',
     flow: '已流转：区域安全负责人（计入考核）',
     step: '计入月报考核，由学校安全负责人跟进整改闭环，区域安全负责人复核。',
   },
   answered: {
     label: '本人在岗应答 · 已关闭',
     style: 'border-status-closed/35 bg-status-closed/10 text-status-closed',
+    accent: 'border-l-status-closed',
     flow: '本人已应答，流程结束',
     step: '确认在岗，不计考核。',
   },
   appeal_accepted: {
     label: '异议成立 · 提醒误报',
     style: 'border-status-closed/35 bg-status-closed/10 text-status-closed',
+    accent: 'border-l-status-closed',
     flow: '学校安全负责人已采信，流程结束',
     step: '标记提醒误报，不计考核。',
   },
   closed: {
     label: '已关闭',
     style: 'border-border bg-muted text-muted-foreground',
+    accent: 'border-l-muted-foreground/40',
     flow: '流程结束',
     step: '已闭环。',
   },
@@ -201,7 +208,8 @@ const AttendancePage: React.FC = () => {
                 key={item.id}
                 id={`reminder-${item.id}`}
                 className={cn(
-                  'space-y-3 px-4 py-4',
+                  'space-y-3 border-l-4 px-4 py-4',
+                  meta.accent,
                   focused && 'bg-primary/[0.04] ring-2 ring-inset ring-primary/40',
                 )}
               >

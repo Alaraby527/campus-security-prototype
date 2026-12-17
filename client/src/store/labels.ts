@@ -1,4 +1,6 @@
-import type { AlarmLevel, EventStatus, EventType, Role } from './types';
+import type { AlarmLevel, EventStatus, EventType, PatrolTask, Role } from './types';
+
+type TaskStatus = PatrolTask['status'];
 
 export const LEVEL_LABELS: Record<AlarmLevel, string> = {
   L1: 'L1 蓝色 · 仅记录',
@@ -27,13 +29,48 @@ export const STATUS_LABELS: Record<EventStatus, string> = {
   false_alarm: '误报',
 };
 
+/**
+ * 状态颜色按「处理进度」统一分四档，全站一致：
+ * 未处理 = 红，先记下 / 待办 = 黄，处理中 = 蓝，已通过 / 已完成 = 绿，误报 / 已关闭 = 灰。
+ */
 export const STATUS_STYLES: Record<EventStatus, string> = {
-  pending: 'border-status-pending/40 bg-status-pending/10 text-status-pending',
-  observing: 'border-info/40 bg-info/10 text-info',
-  dispatched: 'border-destructive/40 bg-destructive/12 text-destructive',
-  cleared: 'border-border bg-muted text-muted-foreground',
+  pending: 'border-status-l3/40 bg-status-l3/10 text-status-l3',
+  observing: 'border-status-l2/40 bg-status-l2/10 text-status-l2',
+  dispatched: 'border-primary/40 bg-primary/10 text-primary',
+  cleared: 'border-status-closed/35 bg-status-closed/10 text-status-closed',
   closed: 'border-status-closed/35 bg-status-closed/10 text-status-closed',
-  false_alarm: 'border-border bg-muted/60 text-muted-foreground',
+  false_alarm: 'border-border bg-muted text-muted-foreground',
+};
+
+/** 列表行 / 卡片左侧色条，与 STATUS_STYLES 同一档颜色 */
+export const STATUS_ACCENT: Record<EventStatus, string> = {
+  pending: 'border-l-status-l3',
+  observing: 'border-l-status-l2',
+  dispatched: 'border-l-primary',
+  cleared: 'border-l-status-closed',
+  closed: 'border-l-status-closed',
+  false_alarm: 'border-l-muted-foreground/40',
+};
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  pending: '待处理',
+  accepted: '处理中',
+  arrived: '已到场',
+  done: '已完成',
+};
+
+export const TASK_STATUS_STYLES: Record<TaskStatus, string> = {
+  pending: 'border-status-l3/40 bg-status-l3/10 text-status-l3',
+  accepted: 'border-primary/40 bg-primary/10 text-primary',
+  arrived: 'border-info/40 bg-info/10 text-info',
+  done: 'border-status-closed/35 bg-status-closed/10 text-status-closed',
+};
+
+export const TASK_STATUS_ACCENT: Record<TaskStatus, string> = {
+  pending: 'border-l-status-l3',
+  accepted: 'border-l-primary',
+  arrived: 'border-l-info',
+  done: 'border-l-status-closed',
 };
 
 export const TYPE_LABELS: Record<EventType, string> = {

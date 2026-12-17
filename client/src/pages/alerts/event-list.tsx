@@ -5,7 +5,7 @@ import { LevelBadge, StatusBadge, TypeTag } from '@/components/security/badges';
 import { EmptyState, Panel } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { TYPE_PLAIN } from '@/store/labels';
+import { STATUS_ACCENT, TYPE_PLAIN } from '@/store/labels';
 import type { SecurityEvent } from '@/store/types';
 import { formatDateTime } from './utils';
 
@@ -30,7 +30,8 @@ const EventRow: React.FC<{
     onClick={() => onSelect(event.id)}
     aria-label={`打开 ${event.buildingName}${event.areaName} 告警`}
     className={cn(
-      'flex w-full flex-col gap-2 border-b border-border/70 px-4 py-3 text-left transition-colors last:border-b-0 sm:flex-row sm:items-start sm:gap-3',
+      'flex w-full flex-col gap-2 border-b border-l-4 border-border/70 px-4 py-3 text-left transition-colors last:border-b-0 sm:flex-row sm:items-start sm:gap-3',
+      STATUS_ACCENT[event.status],
       active ? 'bg-primary/[0.07]' : 'hover:bg-muted/40',
     )}
   >

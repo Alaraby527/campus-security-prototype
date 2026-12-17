@@ -100,7 +100,7 @@ const DutyHomePage: React.FC = () => {
           value={metrics.pendingCount}
           unit="条"
           hint="还没处理完的，点开看列表"
-          accent
+          tone={metrics.pendingCount > 0 ? 'danger' : 'success'}
           icon={<TriangleAlert className="size-3.5" />}
         />
         <MetricCard
@@ -109,6 +109,7 @@ const DutyHomePage: React.FC = () => {
           value={metrics.closedCount}
           unit="条"
           hint="今天已经处理好的，点开看"
+          tone="success"
           icon={<CircleCheck className="size-3.5" />}
         />
         <MetricCard

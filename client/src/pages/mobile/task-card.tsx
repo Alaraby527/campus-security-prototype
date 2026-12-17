@@ -21,7 +21,12 @@ import { cn } from '@/lib/utils';
 import { detectionTone, formatClock } from '@/pages/alerts/utils';
 import { useAppStore } from '@/store/app-store';
 import { DUTY_PHONE } from '@/store/demo-data';
-import { TYPE_LABELS } from '@/store/labels';
+import {
+  TASK_STATUS_ACCENT,
+  TASK_STATUS_LABELS,
+  TASK_STATUS_STYLES,
+  TYPE_LABELS,
+} from '@/store/labels';
 import type { EventType, PatrolTask, SecurityEvent } from '@/store/types';
 
 /** 到现场后一句话怎么做——面向老年保安的大白话指引。 */
@@ -39,20 +44,6 @@ const FIELD_GUIDE: Record<EventType, string> = {
   vehicle_intrusion: '不要站在车前拦！记住车牌和车型，立刻回报学校安全负责人，并通知门岗落下道闸。',
   vehicle_speed: '记下车牌、车型和时间，通知门岗提醒司机减速，自己站到路边安全处。',
   conflict: '先大声喝止并叫支援，不要空手拉架；有人受伤或拿器械，立刻打 110 并回报。',
-};
-
-const TASK_STATUS_LABELS: Record<PatrolTask['status'], string> = {
-  pending: '待处理',
-  accepted: '处理中',
-  arrived: '已到场',
-  done: '已完成',
-};
-
-const TASK_STATUS_STYLES: Record<PatrolTask['status'], string> = {
-  pending: 'border-status-pending/40 bg-status-pending/10 text-status-pending',
-  accepted: 'border-info/40 bg-info/10 text-info',
-  arrived: 'border-primary/40 bg-primary/10 text-primary',
-  done: 'border-status-closed/35 bg-status-closed/10 text-status-closed',
 };
 
 const clockOf = (value?: string): string => {
@@ -130,7 +121,12 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   };
 
   return (
-    <article className="rounded-lg border border-border bg-card p-3 transition-colors hover:border-primary/30">
+    <article
+      className={cn(
+        'rounded-lg border border-l-4 border-border bg-card p-3 transition-colors hover:border-primary/30 hover:bg-muted/20',
+        TASK_STATUS_ACCENT[task.status],
+      )}
+    >
       <div className="flex items-center gap-2">
         <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground tnum">
           {task.kind === 'alarm' ? (

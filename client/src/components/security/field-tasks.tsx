@@ -1,14 +1,13 @@
 import React from 'react';
 
 import { Panel } from '@/components/security/page-header';
+import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/app-store';
-
-const TASK_STATUS_TEXT = {
-  pending: '待处理',
-  accepted: '处理中',
-  arrived: '已到场',
-  done: '已完成',
-} as const;
+import {
+  TASK_STATUS_ACCENT,
+  TASK_STATUS_LABELS,
+  TASK_STATUS_STYLES,
+} from '@/store/labels';
 
 const clockOf = (value?: string): string => {
   if (!value) return '--:--';
@@ -42,12 +41,20 @@ export const FieldTasks: React.FC<{ eventId: string }> = ({ eventId }) => {
             return (
               <li
                 key={task.id}
-                className="rounded-md border border-border bg-muted/25 px-3 py-2 text-[12px]"
+                className={cn(
+                  'rounded-md border border-l-4 border-border bg-muted/25 px-3 py-2 text-[12px]',
+                  TASK_STATUS_ACCENT[task.status],
+                )}
               >
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{member?.name ?? task.patrolId}</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {TASK_STATUS_TEXT[task.status]}
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] font-medium',
+                      TASK_STATUS_STYLES[task.status],
+                    )}
+                  >
+                    {TASK_STATUS_LABELS[task.status]}
                   </span>
                   <span className="ml-auto text-[11px] text-muted-foreground tnum">
                     {task.id}

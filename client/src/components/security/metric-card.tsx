@@ -14,6 +14,8 @@ interface MetricCardProps {
   trendGood?: boolean;
   icon: React.ReactNode;
   accent?: boolean;
+  /** 状态色：danger 未处理 / warning 待办 / success 已通过；只染左侧色条、图标和数字 */
+  tone?: 'danger' | 'warning' | 'success';
   to?: string;
   className?: string;
 }
@@ -28,9 +30,17 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   trendGood = true,
   icon,
   accent = false,
+  tone,
   to,
   className,
 }) => {
+  const toneStyle = tone
+    ? {
+        danger: { bar: 'border-l-status-l3', icon: 'border-status-l3/25 bg-status-l3/10 text-status-l3', value: 'text-status-l3' },
+        warning: { bar: 'border-l-status-l2', icon: 'border-status-l2/25 bg-status-l2/10 text-status-l2', value: 'text-status-l2' },
+        success: { bar: 'border-l-status-closed', icon: 'border-status-closed/25 bg-status-closed/10 text-status-closed', value: 'text-status-closed' },
+      }[tone]
+    : null;
   const TrendIcon =
     trend === 'up' ? ArrowUpRight : trend === 'down' ? ArrowDownRight : Minus;
   const card = (
@@ -40,6 +50,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         accent
           ? 'border-primary/30 bg-gradient-to-br from-primary/[0.09] via-card to-info/[0.07] hover:border-primary/50'
           : 'border-border bg-card hover:border-primary/30',
+        toneStyle && cn('border-l-4', toneStyle.bar),
       )}
       data-ai-section-type="card-stat"
     >
@@ -48,16 +59,18 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         <span
           className={cn(
             'flex size-7 items-center justify-center rounded-sm border',
-            accent
-              ? 'border-primary/30 bg-gradient-to-br from-primary to-info text-white shadow-sm'
-              : 'border-primary/15 bg-primary/[0.07] text-primary',
+            toneStyle
+              ? toneStyle.icon
+              : accent
+                ? 'border-primary/30 bg-gradient-to-br from-primary to-info text-white shadow-sm'
+                : 'border-primary/15 bg-primary/[0.07] text-primary',
           )}
         >
           {icon}
         </span>
       </div>
       <div className="mt-2.5 flex items-baseline gap-1.5 sm:mt-3">
-        <span className="font-display text-[26px] font-semibold leading-none tracking-tight text-foreground tnum sm:text-[32px]">
+        <span className={cn('font-display text-[26px] font-semibold leading-none tracking-tight tnum sm:text-[32px]', toneStyle ? toneStyle.value : 'text-foreground')}>
           {value}
         </span>
         {unit ? (

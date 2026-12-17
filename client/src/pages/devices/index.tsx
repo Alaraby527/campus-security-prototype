@@ -177,11 +177,13 @@ const DevicesPage: React.FC = () => {
           value={anomalyCount}
           unit="台"
           hint={`${offlineCount} 台离线 · ${occludedCount} 台遮挡`}
+          tone={anomalyCount > 0 ? 'danger' : 'success'}
           icon={<TriangleAlert className="size-3.5" />}
         />
         <MetricCard
           label="待处理工单"
           value={pendingWorkOrders}
+          tone={pendingWorkOrders > 0 ? 'warning' : 'success'}
           unit="单"
           hint={
             noWorkOrderCount > 0
