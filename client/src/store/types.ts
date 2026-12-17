@@ -1,0 +1,230 @@
+export type Role = 'duty' | 'patrol' | 'safety' | 'ops';
+
+export type AlarmLevel = 'L1' | 'L2' | 'L3';
+
+export type EventType = 'fire' | 'smoke' | 'crowd' | 'fall' | 'intrusion' | 'device';
+
+export type EventStatus =
+  | 'pending'
+  | 'observing'
+  | 'dispatched'
+  | 'closed'
+  | 'cleared'
+  | 'false_alarm';
+
+export type DeviceType = 'camera' | 'smoke' | 'temp' | 'broadcast' | 'manual';
+
+export type DeviceStatus = 'online' | 'offline' | 'occluded';
+
+export type SceneKind =
+  | 'corridor'
+  | 'stairs'
+  | 'canteen'
+  | 'lab'
+  | 'gate'
+  | 'playground'
+  | 'power'
+  | 'dorm';
+
+export interface TimelineNode {
+  id: string;
+  time: string;
+  date: string;
+  title: string;
+  actor: string;
+  note?: string;
+  done: boolean;
+}
+
+export interface VlmReview {
+  conclusion: string;
+  confidence: number;
+  basis: string[];
+}
+
+export interface SensorState {
+  smoke: 'normal' | 'triggered' | 'offline';
+  temp: 'normal' | 'high' | 'offline';
+  tempValue: number;
+  manual: 'idle' | 'pressed' | 'offline';
+}
+
+export interface SecurityEvent {
+  id: string;
+  campusId: string;
+  buildingId: string;
+  buildingName: string;
+  areaName: string;
+  floor: string;
+  type: EventType;
+  level: AlarmLevel;
+  status: EventStatus;
+  confidence: number;
+  triggerReason: string;
+  source: string;
+  cameraId?: string;
+  scene: SceneKind;
+  createdAt: string;
+  updatedAt: string;
+  vlm?: VlmReview;
+  sensors: SensorState;
+  timeline: TimelineNode[];
+  assigneeId?: string;
+  assignedPatrolIds: string[];
+  broadcastText: string;
+  broadcastSent: boolean;
+  falseAlarmReason?: string;
+  reportGenerated?: boolean;
+  isDemo?: boolean;
+  density?: number;
+  escalationNotified?: boolean;
+  simulation?: boolean;
+}
+
+export interface PatrolTask {
+  id: string;
+  kind: 'alarm' | 'inspection';
+  eventId?: string;
+  campusId: string;
+  patrolId: string;
+  title: string;
+  location: string;
+  status: 'pending' | 'accepted' | 'arrived' | 'done';
+  priority: 'high' | 'normal';
+  createdAt: string;
+  acceptAt?: string;
+  arriveAt?: string;
+  doneAt?: string;
+  photos: number;
+  voiceNote?: string;
+  note?: string;
+}
+
+export interface SecurityDevice {
+  id: string;
+  code: string;
+  campusId: string;
+  buildingId: string;
+  areaName: string;
+  type: DeviceType;
+  name: string;
+  status: DeviceStatus;
+  lastSeen: string;
+  scene?: SceneKind;
+  channel?: string;
+  workOrder?: {
+    id: string;
+    status: 'open' | 'processing' | 'done';
+    owner: string;
+    createdAt: string;
+  };
+}
+
+export interface PatrolMember {
+  id: string;
+  name: string;
+  campusId: string;
+  phone: string;
+  online: boolean;
+  zone: string;
+}
+
+export interface Campus {
+  id: string;
+  name: string;
+  shortName: string;
+  address: string;
+  buildings: { id: string; name: string; floors: number }[];
+}
+
+export interface PlanContact {
+  name: string;
+  role: string;
+  phone: string;
+}
+
+export interface EmergencyPlan {
+  id: string;
+  campusId: string;
+  buildingId: string;
+  buildingName: string;
+  type: EventType;
+  title: string;
+  route: string[];
+  assemblyPoints: string[];
+  contacts: PlanContact[];
+  broadcast: string;
+  steps: string[];
+  updatedAt: string;
+}
+
+export interface DrillRecord {
+  id: string;
+  campusId: string;
+  type: 'fire' | 'evacuation';
+  name: string;
+  startedAt: string;
+  durationSec: number;
+  evacuated: number;
+  total: number;
+  status: 'ongoing' | 'done';
+  nodes: { label: string; time: string; done: boolean }[];
+}
+
+export interface SafetyReport {
+  id: string;
+  title: string;
+  type: 'weekly' | 'monthly' | 'drill' | 'event';
+  campusId?: string;
+  period: string;
+  createdAt: string;
+  summary: string;
+  highlights: string[];
+}
+
+export interface AppUser {
+  id: string;
+  username: string;
+  password: string;
+  name: string;
+  role: Role;
+  roleLabel: string;
+  title: string;
+  campusId: string;
+  patrolMemberId?: string;
+}
+
+export interface ThresholdConfig {
+  l1Max: number;
+  l2Max: number;
+  densityWarn: number;
+  densityCritical: number;
+  escalateSeconds: number;
+  notifyRoles: Role[];
+  escalateTo: Role;
+}
+
+export interface AppState {
+  currentUserId: string | null;
+  activeCampusId: string;
+  events: SecurityEvent[];
+  tasks: PatrolTask[];
+  devices: SecurityDevice[];
+  plans: EmergencyPlan[];
+  drills: DrillRecord[];
+  reports: SafetyReport[];
+  thresholds: ThresholdConfig;
+  sequence: number;
+  seedDate: string;
+  falseAlarmTags: string[];
+}
+
+export interface DashboardMetrics {
+  todayCount: number;
+  pendingCount: number;
+  closedCount: number;
+  onlineDeviceCount: number;
+  totalDeviceCount: number;
+  avgFirstActionMinutes: number;
+  l3Today: number;
+}

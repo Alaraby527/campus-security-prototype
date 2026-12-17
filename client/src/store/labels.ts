@@ -1,0 +1,62 @@
+import type { AlarmLevel, EventStatus, EventType, Role } from './types';
+
+export const LEVEL_LABELS: Record<AlarmLevel, string> = {
+  L1: 'L1 记录',
+  L2: 'L2 待确认',
+  L3: 'L3 自动处置',
+};
+
+export const LEVEL_RULES: Record<AlarmLevel, string> = {
+  L1: '低置信：仅记录，不打扰值班员',
+  L2: '中置信：VLM 复核 + 人工确认后处置',
+  L3: '高置信：自动触发声光与预置广播，可一键消警',
+};
+
+export const LEVEL_STYLES: Record<AlarmLevel, string> = {
+  L1: 'border-status-l1/35 bg-status-l1/10 text-status-l1',
+  L2: 'border-status-l2/35 bg-status-l2/10 text-status-l2',
+  L3: 'border-status-l3/40 bg-status-l3/15 text-status-l3',
+};
+
+export const STATUS_LABELS: Record<EventStatus, string> = {
+  pending: '待确认',
+  observing: '观察中',
+  dispatched: '处置中',
+  cleared: '已消警',
+  closed: '已闭环',
+  false_alarm: '已标记误报',
+};
+
+export const STATUS_STYLES: Record<EventStatus, string> = {
+  pending: 'border-status-pending/40 bg-status-pending/10 text-status-pending',
+  observing: 'border-info/40 bg-info/10 text-info',
+  dispatched: 'border-destructive/40 bg-destructive/12 text-destructive',
+  cleared: 'border-border bg-muted text-muted-foreground',
+  closed: 'border-status-closed/35 bg-status-closed/10 text-status-closed',
+  false_alarm: 'border-border bg-muted/60 text-muted-foreground',
+};
+
+export const TYPE_LABELS: Record<EventType, string> = {
+  fire: '明火',
+  smoke: '烟雾',
+  crowd: '人群密度',
+  fall: '跌倒',
+  intrusion: '违规闯入',
+  device: '设备异常',
+};
+
+export const ROLE_LABELS: Record<Role, string> = {
+  duty: '监控中心值班员',
+  patrol: '巡检保安',
+  safety: '学校安全负责人',
+  ops: '项目经理 / 运营',
+};
+
+export const ROLE_HOME_HINT: Record<Role, string> = {
+  duty: '接警、确认、广播、派单、消警',
+  patrol: '接单、到场打卡、回传、处置完成',
+  safety: '风险、演练、报告、隐患跟进',
+  ops: '多校区看板、响应时效、闭环率',
+};
+
+export const STORAGE_KEY = 'campus-safety-state-v1';

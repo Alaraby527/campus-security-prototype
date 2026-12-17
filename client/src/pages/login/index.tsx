@@ -1,0 +1,277 @@
+import React, { useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  CircleAlert,
+  LockKeyhole,
+  ShieldCheck,
+  UserRound,
+  Waves,
+} from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { CameraScene } from '@/components/security/camera-scene';
+import { useAppStore } from '@/store/app-store';
+import { COMPANY_NAME } from '@/store/demo-data';
+
+const DEMO_ACCOUNTS = [
+  {
+    username: 'safe-admin',
+    role: '值班员',
+    name: '陈守明',
+    note: '接警、确认、广播、派单、消警',
+  },
+  {
+    username: 'patrol',
+    role: '巡检保安',
+    name: '李卫东',
+    note: '移动端接单、到场打卡、回传',
+  },
+  {
+    username: 'manager',
+    role: '安全负责人',
+    name: '周敏',
+    note: '风险看板、演练、安全报告',
+  },
+  {
+    username: 'ops',
+    role: '项目经理',
+    name: '罗立成',
+    note: '多校区运营、时效与闭环率',
+  },
+];
+
+const LoginPage: React.FC = () => {
+  const { login, currentUser, metrics } = useAppStore();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [username, setUsername] = useState('safe-admin');
+  const [password, setPassword] = useState('123456');
+  const [error, setError] = useState<string | null>(null);
+
+  if (currentUser) {
+    return <Navigate to="/" replace />;
+  }
+
+  const from = (location.state as { from?: string } | null)?.from ?? '/';
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const ok = login(username, password);
+    if (!ok) {
+      setError('账号或密码不正确，请使用下方演示账号');
+      return;
+    }
+    setError(null);
+    navigate(from, { replace: true });
+  };
+
+  const handleQuickLogin = (account: string) => {
+    const ok = login(account, '123456');
+    if (!ok) {
+      setError('演示账号登录失败');
+      return;
+    }
+    navigate(from, { replace: true });
+  };
+
+  return (
+    <div className="grid min-h-screen bg-background lg:grid-cols-[1.1fr_0.9fr]">
+      <section className="relative hidden overflow-hidden border-r border-border lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div className="tech-grid pointer-events-none absolute inset-0 opacity-40" />
+        <div className="pointer-events-none absolute -left-24 top-1/3 h-[420px] w-[420px] rounded-full bg-primary/[0.07] blur-3xl" />
+
+        <div className="relative">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-9 items-center justify-center rounded-md border border-primary/40 bg-primary/10 text-primary">
+              <ShieldCheck className="size-5" />
+            </span>
+            <div>
+              <p className="text-[13px] font-semibold leading-tight">
+                校园安防智能预警平台
+              </p>
+              <p className="text-[10px] text-muted-foreground">
+                {COMPANY_NAME} · 明德实验学校
+              </p>
+            </div>
+          </div>
+
+          <h1 className="font-display mt-14 max-w-[440px] text-[38px] font-semibold leading-[1.15] tracking-tight">
+            让每一次异常
+            <br />
+            在 30 秒内被看见
+          </h1>
+          <p className="mt-4 max-w-[400px] text-[13px] leading-relaxed text-muted-foreground">
+            烟雾、明火、人群密度持续识别，L2 事件自动 VLM 复核，L3 事件直接触发本地声光与预置广播。值守员、巡检保安、校区负责人共用一条处置链路。
+          </p>
+        </div>
+
+        <div className="relative mt-10 grid grid-cols-2 gap-2.5">
+          <CameraScene
+            scene="corridor"
+            code="DORM-A-3F-02"
+            detection={{ label: '烟雾', tone: 'smoke', confidence: 0.86 }}
+            live
+            timestamp="23:41:07"
+          />
+          <CameraScene
+            scene="stairs"
+            code="TEACH-B-2F-ST"
+            detection={{ label: '人群 6.8 人/㎡', tone: 'crowd' }}
+            live
+            timestamp="23:41:07"
+          />
+          <CameraScene
+            scene="canteen"
+            code="CANTEEN-1F-04"
+            live
+            timestamp="23:41:06"
+          />
+          <CameraScene
+            scene="gate"
+            code="GATE-E-01"
+            live
+            timestamp="23:41:05"
+          />
+        </div>
+
+        <div className="relative mt-8 grid grid-cols-3 gap-4 border-t border-border pt-5">
+          <div>
+            <p className="font-display text-2xl font-semibold tnum">
+              {metrics.totalDeviceCount}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">接入设备</p>
+          </div>
+          <div>
+            <p className="font-display text-2xl font-semibold tnum">
+              {metrics.avgFirstActionMinutes}
+              <span className="ml-1 text-xs text-muted-foreground">min</span>
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">平均首次干预</p>
+          </div>
+          <div>
+            <p className="font-display text-2xl font-semibold tnum">
+              {metrics.pendingCount}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">待处置事件</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="flex items-center justify-center px-5 py-10 sm:px-8">
+        <div className="w-full max-w-[380px]">
+          <div className="lg:hidden">
+            <div className="mb-8 flex items-center gap-2.5">
+              <span className="flex size-9 items-center justify-center rounded-md border border-primary/40 bg-primary/10 text-primary">
+                <ShieldCheck className="size-5" />
+              </span>
+              <p className="text-sm font-semibold">校园安防智能预警平台</p>
+            </div>
+          </div>
+
+          <h2 className="font-display text-[26px] font-semibold tracking-tight">
+            登录值守终端
+          </h2>
+          <p className="mt-1.5 text-[13px] text-muted-foreground">
+            使用演示账号进入，可在系统内随时切换角色。
+          </p>
+
+          <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="username" className="text-xs">
+                账号
+              </Label>
+              <div className="relative">
+                <UserRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="username"
+                  value={username}
+                  autoComplete="username"
+                  onChange={(event) => setUsername(event.target.value)}
+                  className="pl-9"
+                  placeholder="safe-admin"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password" className="text-xs">
+                密码
+              </Label>
+              <div className="relative">
+                <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  autoComplete="current-password"
+                  onChange={(event) => setPassword(event.target.value)}
+                  className="pl-9"
+                  placeholder="••••••"
+                />
+              </div>
+            </div>
+
+            {error ? (
+              <p
+                role="alert"
+                className="flex items-center gap-1.5 rounded-sm border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-[11px] text-destructive"
+              >
+                <CircleAlert className="size-3.5" />
+                {error}
+              </p>
+            ) : null}
+
+            <Button type="submit" className="w-full gap-1.5">
+              登录
+              <ArrowRight className="size-4" />
+            </Button>
+          </form>
+
+          <div className="my-6 flex items-center gap-3">
+            <span className="h-px flex-1 bg-border" />
+            <span className="text-[10px] tracking-widest text-muted-foreground">
+              演示账号一键登录
+            </span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+
+          <div className="grid gap-2">
+            {DEMO_ACCOUNTS.map((account) => (
+              <button
+                key={account.username}
+                type="button"
+                onClick={() => handleQuickLogin(account.username)}
+                className="group flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.05]"
+              >
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] text-muted-foreground transition-colors group-hover:bg-primary/15 group-hover:text-primary">
+                  {account.name.slice(0, 1)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline gap-1.5">
+                    <span className="text-xs font-medium">{account.role}</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {account.name}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
+                    {account.note}
+                  </span>
+                </span>
+                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+              </button>
+            ))}
+          </div>
+
+          <p className="mt-6 flex items-start gap-1.5 text-[10px] leading-relaxed text-muted-foreground/70">
+            <Waves className="mt-0.5 size-3 shrink-0" />
+            账号密码统一为 123456。演示数据保存在当前浏览器，仅用于产品原型预览。
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+};
+
+export default LoginPage;

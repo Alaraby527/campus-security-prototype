@@ -1,0 +1,1020 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+
+import {
+  campuses,
+  patrolMembers,
+  seedEventId,
+  seedState,
+  users,
+} from './demo-data';
+import { STORAGE_KEY } from './labels';
+import type {
+  AppState,
+  AppUser,
+  Campus,
+  DashboardMetrics,
+  EventStatus,
+  EventType,
+  PatrolTask,
+  SecurityEvent,
+  ThresholdConfig,
+  TimelineNode,
+} from './types';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+const nowClock = () => {
+  const d = new Date();
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
+const todayLabel = () => {
+  const d = new Date();
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+const makeNode = (title: string, actor: string, note?: string): TimelineNode => ({
+  id: `tl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+  time: nowClock(),
+  date: todayLabel(),
+  title,
+  actor,
+  note,
+  done: true,
+});
+
+const parseSeedDate = (value: string): number => {
+  if (!/^\d{8}$/.test(value)) return Date.now();
+  return new Date(
+    Number(value.slice(0, 4)),
+    Number(value.slice(4, 6)) - 1,
+    Number(value.slice(6, 8)),
+  ).getTime();
+};
+
+const shiftIso = (value: string, days: number): string => {
+  const time = new Date(value).getTime();
+  return new Date(time + days * 86400000).toISOString();
+};
+
+const reanchorDemo = (state: AppState): AppState => {
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}${pad(today.getMonth() + 1)}${pad(today.getDate())}`;
+  if (state.seedDate === todayKey) return state;
+
+  const start = parseSeedDate(state.seedDate);
+  const current = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  ).getTime();
+  const days = Math.round((current - start) / 86400000);
+  if (!Number.isFinite(days) || days === 0) {
+    return { ...state, seedDate: todayKey };
+  }
+
+  return {
+    ...state,
+    seedDate: todayKey,
+    events: state.events.map((event) => ({
+      ...event,
+      createdAt: shiftIso(event.createdAt, days),
+      updatedAt: shiftIso(event.updatedAt, days),
+    })),
+    tasks: state.tasks.map((task) => ({
+      ...task,
+      createdAt: shiftIso(task.createdAt, days),
+      acceptAt: task.acceptAt ? shiftIso(task.acceptAt, days) : undefined,
+      arriveAt: task.arriveAt ? shiftIso(task.arriveAt, days) : undefined,
+      doneAt: task.doneAt ? shiftIso(task.doneAt, days) : undefined,
+    })),
+    drills: state.drills.map((drill) => ({
+      ...drill,
+      startedAt: shiftIso(drill.startedAt, days),
+    })),
+    reports: state.reports.map((report) => ({
+      ...report,
+      createdAt: shiftIso(report.createdAt, days),
+    })),
+  };
+};
+
+const loadState = (): AppState => {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as AppState;
+      if (parsed && Array.isArray(parsed.events) && parsed.thresholds) {
+        return reanchorDemo(parsed);
+      }
+    }
+  } catch {
+    // ignore broken storage
+  }
+  return seedState();
+};
+
+const isToday = (value: string): boolean => {
+  const date = new Date(value);
+  const now = new Date();
+  return (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  );
+};
+
+const ACTIVE_STATUSES: EventStatus[] = ['pending', 'observing', 'dispatched'];
+
+interface SimulationSpec {
+  type: EventType;
+  campusId: string;
+  buildingId: string;
+  buildingName: string;
+  areaName: string;
+  floor: string;
+  level: 'L1' | 'L2' | 'L3';
+  confidence: number;
+  triggerReason: string;
+  source: string;
+  cameraId: string;
+  scene: SecurityEvent['scene'];
+  vlm: { conclusion: string; confidence: number; basis: string[] };
+  broadcast: string;
+  density?: number;
+}
+
+const SIMULATIONS: SimulationSpec[] = [
+  {
+    type: 'smoke',
+    campusId: 'c_east',
+    buildingId: 'b_dorm_a',
+    buildingName: '宿舍楼 A 栋',
+    areaName: '四层走廊',
+    floor: '4F',
+    level: 'L2',
+    confidence: 0.79,
+    triggerReason: '烟雾识别连续 4 帧命中，浓度上升',
+    source: '摄像头 CAM-DA-04-01',
+    cameraId: 'CAM-DA-04-01',
+    scene: 'corridor',
+    vlm: {
+      conclusion: '疑似真实烟雾，置信度 0.84，建议现场核查',
+      confidence: 0.84,
+      basis: ['烟雾边缘扩散自然', '同层烟感尚未触发', '无用水与施工记录'],
+    },
+    broadcast: '宿舍楼 A 栋四层走廊检测到烟雾，请就近人员核查，保持通道畅通，暂勿使用电梯。',
+  },
+  {
+    type: 'fire',
+    campusId: 'c_east',
+    buildingId: 'b_canteen',
+    buildingName: '食堂',
+    areaName: '二层燃气间',
+    floor: '2F',
+    level: 'L3',
+    confidence: 0.92,
+    triggerReason: '明火识别 + 温感 68℃，触发 L3 自动处置',
+    source: '摄像头 CAM-CT-02-02 / 温感 T-CT-0201',
+    cameraId: 'CAM-CT-02-02',
+    scene: 'canteen',
+    vlm: {
+      conclusion: '确认为真实明火，需立即疏散并关闭燃气',
+      confidence: 0.92,
+      basis: ['明火面积持续扩大', '温感 68℃ 超阈值', '燃气浓度传感器小幅上升'],
+    },
+    broadcast: '食堂二层燃气间发生火情，请就餐人员立即从东侧出口撤离至食堂前广场，不要奔跑推挤。',
+  },
+  {
+    type: 'crowd',
+    campusId: 'c_east',
+    buildingId: 'b_teach_b',
+    buildingName: '教学楼 B 栋',
+    areaName: '一层主楼梯口',
+    floor: '1F',
+    level: 'L2',
+    confidence: 0.82,
+    triggerReason: '人群密度 6.4 人/㎡，持续 90 秒',
+    source: '摄像头 CAM-TB-01-01',
+    cameraId: 'CAM-TB-01-01',
+    scene: 'stairs',
+    vlm: {
+      conclusion: '楼梯口出现聚集，存在踩踏风险，建议立即分流',
+      confidence: 0.82,
+      basis: ['密度 6.4 人/㎡', '下行速度低于 0.3m/s', '与放学时段重合'],
+    },
+    broadcast: '教学楼 B 栋一层楼梯口人流密集，请各班停止下楼，改走西侧楼梯，保持队形。',
+    density: 6.4,
+  },
+  {
+    type: 'crowd',
+    campusId: 'c_west',
+    buildingId: 'b_gate_w',
+    buildingName: '校门',
+    areaName: '访客通道',
+    floor: '1F',
+    level: 'L1',
+    confidence: 0.46,
+    triggerReason: '放学前访客通道密度 4.1 人/㎡',
+    source: '摄像头 CAM-GW-01-01',
+    cameraId: 'CAM-GW-01-01',
+    scene: 'gate',
+    vlm: {
+      conclusion: '轻度聚集，建议持续观察',
+      confidence: 0.52,
+      basis: ['密度低于预警阈值', '流动正常'],
+    },
+    broadcast: '',
+    density: 4.1,
+  },
+];
+
+export interface AppStore {
+  state: AppState;
+  campuses: Campus[];
+  users: AppUser[];
+  currentUser: AppUser | null;
+  activeCampus: Campus | null;
+  visibleEvents: SecurityEvent[];
+  metrics: DashboardMetrics;
+  patrolMembers: typeof patrolMembers;
+  login: (username: string, password: string) => boolean;
+  logout: () => void;
+  switchUser: (userId: string) => void;
+  setActiveCampus: (campusId: string) => void;
+  confirmEvent: (eventId: string) => void;
+  broadcastEvent: (eventId: string) => void;
+  dispatchEvent: (eventId: string, patrolId: string) => void;
+  transferToField: (eventId: string) => void;
+  markFalseAlarm: (eventId: string, reason: string) => void;
+  clearEvent: (eventId: string) => void;
+  generateEventReport: (eventId: string) => void;
+  acceptTask: (taskId: string) => void;
+  arriveTask: (taskId: string) => void;
+  completeTask: (taskId: string, note?: string) => void;
+  addTaskPhoto: (taskId: string) => void;
+  setVoiceNote: (taskId: string, text: string) => void;
+  triggerSimulation: (type?: EventType) => SecurityEvent;
+  startDrill: (campusId: string, type: 'fire' | 'evacuation') => string;
+  finishDrill: (drillId: string) => void;
+  createReport: (type: 'weekly' | 'monthly' | 'drill') => string;
+  updateThresholds: (patch: Partial<ThresholdConfig>) => void;
+  createWorkOrder: (deviceId: string) => void;
+  resolveWorkOrder: (deviceId: string) => void;
+  resetDemo: () => void;
+  eventById: (eventId: string) => SecurityEvent | undefined;
+}
+
+const StoreContext = createContext<AppStore | null>(null);
+
+export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const [state, setState] = useState<AppState>(loadState);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // storage may be unavailable
+    }
+  }, [state]);
+
+  const currentUser = useMemo(
+    () => users.find((user) => user.id === state.currentUserId) ?? null,
+    [state.currentUserId],
+  );
+
+  const activeCampus = useMemo(
+    () => campuses.find((campus) => campus.id === state.activeCampusId) ?? null,
+    [state.activeCampusId],
+  );
+
+  const visibleEvents = useMemo(() => {
+    const list =
+      state.activeCampusId === 'all'
+        ? state.events
+        : state.events.filter((event) => event.campusId === state.activeCampusId);
+    return [...list].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }, [state.events, state.activeCampusId]);
+
+  const metrics = useMemo<DashboardMetrics>(() => {
+    const scoped =
+      state.activeCampusId === 'all'
+        ? state.events
+        : state.events.filter((event) => event.campusId === state.activeCampusId);
+    const devices =
+      state.activeCampusId === 'all'
+        ? state.devices
+        : state.devices.filter((device) => device.campusId === state.activeCampusId);
+    const today = scoped.filter((event) => isToday(event.createdAt));
+    const resolved = scoped.filter(
+      (event) => event.status === 'closed' || event.status === 'cleared',
+    );
+    const responseMinutes = resolved
+      .map((event) => {
+        const firstAction = event.timeline.find(
+          (node) =>
+            node.title.includes('确认') ||
+            node.title.includes('派单') ||
+            node.title.includes('到场') ||
+            node.title.includes('自动'),
+        );
+        if (!firstAction) return null;
+        const start = new Date(event.createdAt).getTime();
+        const [h, m, s] = firstAction.time.split(':').map(Number);
+        const base = new Date(event.createdAt);
+        const actionTime = new Date(
+          base.getFullYear(),
+          base.getMonth(),
+          base.getDate(),
+          h,
+          m,
+          s,
+        ).getTime();
+        const diff = (actionTime - start) / 60000;
+        return diff > 0 && diff < 30 ? diff : null;
+      })
+      .filter((value): value is number => value !== null);
+    const avg =
+      responseMinutes.length > 0
+        ? responseMinutes.reduce((sum, value) => sum + value, 0) / responseMinutes.length
+        : 0.9;
+
+    return {
+      todayCount: today.length,
+      pendingCount: scoped.filter((event) =>
+        ACTIVE_STATUSES.includes(event.status),
+      ).length,
+      closedCount: today.filter(
+        (event) => event.status === 'closed' || event.status === 'cleared',
+      ).length,
+      onlineDeviceCount: devices.filter((device) => device.status === 'online').length,
+      totalDeviceCount: devices.length,
+      avgFirstActionMinutes: Number(avg.toFixed(1)),
+      l3Today: today.filter((event) => event.level === 'L3').length,
+    };
+  }, [state.events, state.devices, state.activeCampusId]);
+
+  const patchEvent = useCallback(
+    (eventId: string, updater: (event: SecurityEvent) => SecurityEvent) => {
+      setState((prev) => ({
+        ...prev,
+        events: prev.events.map((event) =>
+          event.id === eventId ? updater(event) : event,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const login = useCallback((username: string, password: string) => {
+    const user = users.find(
+      (item) => item.username === username.trim() && item.password === password,
+    );
+    if (!user) return false;
+    setState((prev) => ({
+      ...prev,
+      currentUserId: user.id,
+      activeCampusId: user.campusId,
+    }));
+    return true;
+  }, []);
+
+  const logout = useCallback(() => {
+    setState((prev) => ({ ...prev, currentUserId: null }));
+  }, []);
+
+  const switchUser = useCallback((userId: string) => {
+    const user = users.find((item) => item.id === userId);
+    if (!user) return;
+    setState((prev) => ({
+      ...prev,
+      currentUserId: user.id,
+      activeCampusId: user.campusId,
+    }));
+  }, []);
+
+  const setActiveCampus = useCallback((campusId: string) => {
+    setState((prev) => ({ ...prev, activeCampusId: campusId }));
+  }, []);
+
+  const confirmEvent = useCallback(
+    (eventId: string) => {
+      const operator = currentUser?.name ?? '值班员';
+      patchEvent(eventId, (event) => ({
+        ...event,
+        status: 'dispatched',
+        updatedAt: new Date().toISOString(),
+        timeline: [
+          ...event.timeline,
+          makeNode('人工确认', operator, '确认为真实事件，进入处置流程'),
+        ],
+      }));
+    },
+    [currentUser, patchEvent],
+  );
+
+  const broadcastEvent = useCallback(
+    (eventId: string) => {
+      const operator = currentUser?.name ?? '值班员';
+      patchEvent(eventId, (event) => ({
+        ...event,
+        broadcastSent: true,
+        updatedAt: new Date().toISOString(),
+        timeline: [
+          ...event.timeline,
+          makeNode('广播播报', operator, `已播报：${event.broadcastText || '预置广播词'}`),
+        ],
+      }));
+    },
+    [currentUser, patchEvent],
+  );
+
+  const dispatchEvent = useCallback(
+    (eventId: string, patrolId: string) => {
+      const operator = currentUser?.name ?? '值班员';
+      setState((prev) => {
+        const event = prev.events.find((item) => item.id === eventId);
+        if (!event) return prev;
+        const member = patrolMembers.find((item) => item.id === patrolId);
+        const exists = prev.tasks.some(
+          (task) => task.eventId === eventId && task.patrolId === patrolId,
+        );
+        const task: PatrolTask = {
+          id: `TK-${1050 + prev.tasks.length}`,
+          kind: 'alarm',
+          eventId,
+          campusId: event.campusId,
+          patrolId,
+          title: `${event.buildingName}${event.areaName}现场处置`,
+          location: `${event.buildingName} ${event.floor} ${event.areaName}`,
+          status: 'pending',
+          priority: event.level === 'L3' ? 'high' : 'normal',
+          createdAt: new Date().toISOString(),
+          photos: 0,
+        };
+        return {
+          ...prev,
+          tasks: exists ? prev.tasks : [task, ...prev.tasks],
+          events: prev.events.map((item) =>
+            item.id === eventId
+              ? {
+                  ...item,
+                  status: 'dispatched',
+                  assigneeId: patrolId,
+                  assignedPatrolIds: Array.from(
+                    new Set([...item.assignedPatrolIds, patrolId]),
+                  ),
+                  updatedAt: new Date().toISOString(),
+                  timeline: [
+                    ...item.timeline,
+                    makeNode(
+                      '派单',
+                      operator,
+                      `已派发至 ${member?.name ?? patrolId}，等待接单`,
+                    ),
+                  ],
+                }
+              : item,
+          ),
+        };
+      });
+    },
+    [currentUser],
+  );
+
+  const transferToField = useCallback(
+    (eventId: string) => {
+      const operator = currentUser?.name ?? '值班员';
+      setState((prev) => {
+        const event = prev.events.find((item) => item.id === eventId);
+        if (!event) return prev;
+        const candidates = event.assignedPatrolIds.length
+          ? event.assignedPatrolIds
+          : patrolMembers
+              .filter((member) => member.campusId === event.campusId && member.online)
+              .map((member) => member.id);
+        const patrolId = candidates[0] ?? patrolMembers[0].id;
+        const member = patrolMembers.find((item) => item.id === patrolId);
+        const exists = prev.tasks.some(
+          (task) => task.eventId === eventId && task.patrolId === patrolId,
+        );
+        const task: PatrolTask = {
+          id: `TK-${1050 + prev.tasks.length}`,
+          kind: 'alarm',
+          eventId,
+          campusId: event.campusId,
+          patrolId,
+          title: `${event.buildingName}${event.areaName}转现场核查`,
+          location: `${event.buildingName} ${event.floor} ${event.areaName}`,
+          status: 'pending',
+          priority: 'high',
+          createdAt: new Date().toISOString(),
+          photos: 0,
+        };
+        return {
+          ...prev,
+          tasks: exists ? prev.tasks : [task, ...prev.tasks],
+          events: prev.events.map((item) =>
+            item.id === eventId
+              ? {
+                  ...item,
+                  status: 'dispatched',
+                  assigneeId: patrolId,
+                  updatedAt: new Date().toISOString(),
+                  timeline: [
+                    ...item.timeline,
+                    makeNode(
+                      '转现场',
+                      operator,
+                      `已转现场核查，指派 ${member?.name ?? patrolId}`,
+                    ),
+                  ],
+                }
+              : item,
+          ),
+        };
+      });
+    },
+    [currentUser],
+  );
+
+  const markFalseAlarm = useCallback(
+    (eventId: string, reason: string) => {
+      const operator = currentUser?.name ?? '值班员';
+      patchEvent(eventId, (event) => ({
+        ...event,
+        status: 'false_alarm',
+        falseAlarmReason: reason,
+        updatedAt: new Date().toISOString(),
+        timeline: [
+          ...event.timeline,
+          makeNode('标记误报', operator, `误报原因：${reason}`),
+        ],
+      }));
+    },
+    [currentUser, patchEvent],
+  );
+
+  const clearEvent = useCallback(
+    (eventId: string) => {
+      const operator = currentUser?.name ?? '值班员';
+      setState((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((task) =>
+          task.eventId === eventId && task.status !== 'done'
+            ? { ...task, status: 'done', doneAt: new Date().toISOString() }
+            : task,
+        ),
+        events: prev.events.map((event) =>
+          event.id === eventId
+            ? {
+                ...event,
+                status: 'cleared',
+                updatedAt: new Date().toISOString(),
+                timeline: [
+                  ...event.timeline,
+                  makeNode('消警', operator, '现场处置完成，告警解除'),
+                ],
+              }
+            : event,
+        ),
+      }));
+    },
+    [currentUser],
+  );
+
+  const generateEventReport = useCallback(
+    (eventId: string) => {
+      const operator = currentUser?.name ?? '值班员';
+      setState((prev) => {
+        const event = prev.events.find((item) => item.id === eventId);
+        if (!event) return prev;
+        const report = {
+          id: `RP-${prev.reports.length + 10}`,
+          title: `${event.buildingName}${event.areaName}事件报告`,
+          type: 'event' as const,
+          campusId: event.campusId,
+          period: `${event.timeline[0]?.date ?? todayLabel()} ${event.timeline[0]?.time ?? ''}`,
+          createdAt: new Date().toISOString(),
+          summary: `${event.id}：${event.type}告警，判定 ${event.level}，当前状态 ${
+            event.status === 'closed' ? '已闭环' : '处置完成'
+          }。触发原因：${event.triggerReason}。`,
+          highlights: [
+            `VLM 复核：${event.vlm?.conclusion ?? '未触发复核'}`,
+            `处置节点 ${event.timeline.length} 个，广播${
+              event.broadcastSent ? '已发送' : '未发送'
+            }`,
+            `现场处置人：${
+              patrolMembers.find((member) => member.id === event.assigneeId)?.name ??
+              '待指派'
+            }`,
+          ],
+        };
+        return {
+          ...prev,
+          reports: [report, ...prev.reports],
+          events: prev.events.map((item) =>
+            item.id === eventId
+              ? {
+                  ...item,
+                  status: 'closed',
+                  reportGenerated: true,
+                  updatedAt: new Date().toISOString(),
+                  timeline: [
+                    ...item.timeline,
+                    makeNode('生成报告 · 闭环', operator, '事件报告已生成，事件闭环'),
+                  ],
+                }
+              : item,
+          ),
+        };
+      });
+    },
+    [currentUser],
+  );
+
+  const acceptTask = useCallback((taskId: string) => {
+    setState((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((task) =>
+        task.id === taskId
+          ? { ...task, status: 'accepted', acceptAt: new Date().toISOString() }
+          : task,
+      ),
+    }));
+  }, []);
+
+  const arriveTask = useCallback((taskId: string) => {
+    setState((prev) => {
+      const task = prev.tasks.find((item) => item.id === taskId);
+      if (!task) return prev;
+      const member = patrolMembers.find((item) => item.id === task.patrolId);
+      return {
+        ...prev,
+        tasks: prev.tasks.map((item) =>
+          item.id === taskId
+            ? { ...item, status: 'arrived', arriveAt: new Date().toISOString() }
+            : item,
+        ),
+        events: task.eventId
+          ? prev.events.map((event) =>
+              event.id === task.eventId
+                ? {
+                    ...event,
+                    updatedAt: new Date().toISOString(),
+                    timeline: [
+                      ...event.timeline,
+                      makeNode('到场', member?.name ?? '巡检保安', '已到场打卡'),
+                    ],
+                  }
+                : event,
+            )
+          : prev.events,
+      };
+    });
+  }, []);
+
+  const completeTask = useCallback((taskId: string, note?: string) => {
+    setState((prev) => {
+      const task = prev.tasks.find((item) => item.id === taskId);
+      if (!task) return prev;
+      const member = patrolMembers.find((item) => item.id === task.patrolId);
+      return {
+        ...prev,
+        tasks: prev.tasks.map((item) =>
+          item.id === taskId
+            ? {
+                ...item,
+                status: 'done',
+                doneAt: new Date().toISOString(),
+                note: note ?? item.note,
+              }
+            : item,
+        ),
+        events: task.eventId
+          ? prev.events.map((event) =>
+              event.id === task.eventId && event.status === 'dispatched'
+                ? {
+                    ...event,
+                    status: 'cleared',
+                    updatedAt: new Date().toISOString(),
+                    timeline: [
+                      ...event.timeline,
+                      makeNode(
+                        '现场处置完成',
+                        member?.name ?? '巡检保安',
+                        note ?? '处置完成，风险已排除',
+                      ),
+                    ],
+                  }
+                : event,
+            )
+          : prev.events,
+      };
+    });
+  }, []);
+
+  const addTaskPhoto = useCallback((taskId: string) => {
+    setState((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((task) =>
+        task.id === taskId ? { ...task, photos: task.photos + 1 } : task,
+      ),
+    }));
+  }, []);
+
+  const setVoiceNote = useCallback((taskId: string, text: string) => {
+    setState((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((task) =>
+        task.id === taskId ? { ...task, voiceNote: text } : task,
+      ),
+    }));
+  }, []);
+
+  const triggerSimulation = useCallback(
+    (type?: EventType) => {
+      const pool = type
+        ? SIMULATIONS.filter((item) => item.type === type)
+        : SIMULATIONS;
+      const spec = pool[state.sequence % pool.length] ?? SIMULATIONS[0];
+      const sequence = state.sequence + 1;
+      const createdAt = new Date().toISOString();
+      const event: SecurityEvent = {
+        id: seedEventId(sequence),
+        campusId: spec.campusId,
+        buildingId: spec.buildingId,
+        buildingName: spec.buildingName,
+        areaName: spec.areaName,
+        floor: spec.floor,
+        type: spec.type,
+        level: spec.level,
+        status: spec.level === 'L1' ? 'observing' : 'pending',
+        confidence: spec.confidence,
+        triggerReason: spec.triggerReason,
+        source: spec.source,
+        cameraId: spec.cameraId,
+        scene: spec.scene,
+        createdAt,
+        updatedAt: createdAt,
+        vlm: spec.vlm,
+        sensors: {
+          smoke: spec.type === 'fire' ? 'triggered' : 'normal',
+          temp: spec.type === 'fire' ? 'high' : 'normal',
+          tempValue: spec.type === 'fire' ? 68 : 26.4,
+          manual: 'idle',
+        },
+        timeline: [
+          makeNode('触发识别', 'AI 视觉引擎', spec.triggerReason),
+          makeNode('VLM 复核', '多模态复核服务', spec.vlm.conclusion),
+        ],
+        assignedPatrolIds: patrolMembers
+          .filter((member) => member.campusId === spec.campusId && member.online)
+          .slice(0, 2)
+          .map((member) => member.id),
+        broadcastText: spec.broadcast,
+        broadcastSent: spec.level === 'L3',
+        isDemo: true,
+        simulation: true,
+        density: spec.density,
+      };
+      if (spec.level === 'L3') {
+        event.timeline.push(
+          makeNode('自动声光 / 广播', '应急联动', '已触发本地声光与预置广播'),
+        );
+      }
+      event.timeline.push(
+        makeNode('待人工确认', '系统', '等待值班员确认'),
+      );
+      setState((prev) => ({
+        ...prev,
+        sequence,
+        activeCampusId: event.campusId,
+        events: [event, ...prev.events],
+      }));
+      return event;
+    },
+    [state.sequence],
+  );
+
+  const startDrill = useCallback(
+    (campusId: string, type: 'fire' | 'evacuation') => {
+      const id = `DR-${Date.now().toString().slice(-6)}`;
+      const startedAt = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        drills: [
+          {
+            id,
+            campusId,
+            type,
+            name:
+              type === 'fire'
+                ? '消防疏散演练（实时）'
+                : '防踩踏疏散演练（实时）',
+            startedAt,
+            durationSec: 0,
+            evacuated: 0,
+            total: 460,
+            status: 'ongoing',
+            nodes: [
+              { label: '发布演练指令', time: nowClock(), done: true },
+              { label: '声光报警启动', time: '待触发', done: false },
+              { label: '楼层疏散', time: '待记录', done: false },
+              { label: '到达集合点', time: '待记录', done: false },
+              { label: '清点人数', time: '待记录', done: false },
+            ],
+          },
+          ...prev.drills,
+        ],
+      }));
+      return id;
+    },
+    [],
+  );
+
+  const finishDrill = useCallback((drillId: string) => {
+    setState((prev) => ({
+      ...prev,
+      drills: prev.drills.map((drill) => {
+        if (drill.id !== drillId) return drill;
+        const durationSec = Math.max(
+          60,
+          Math.round((Date.now() - new Date(drill.startedAt).getTime()) / 1000),
+        );
+        return {
+          ...drill,
+          status: 'done',
+          durationSec,
+          evacuated: drill.total - 8,
+          nodes: drill.nodes.map((node) => ({
+            ...node,
+            done: true,
+            time: node.time.includes('待') ? nowClock() : node.time,
+          })),
+        };
+      }),
+    }));
+  }, []);
+
+  const createReport = useCallback(
+    (type: 'weekly' | 'monthly' | 'drill') => {
+      const id = `RP-${Date.now().toString().slice(-5)}`;
+      setState((prev) => {
+        const scoped =
+          prev.activeCampusId === 'all'
+            ? prev.events
+            : prev.events.filter((event) => event.campusId === prev.activeCampusId);
+        const closed = scoped.filter(
+          (event) => event.status === 'closed' || event.status === 'cleared',
+        ).length;
+        const falseAlarm = scoped.filter(
+          (event) => event.status === 'false_alarm',
+        ).length;
+        const rate = scoped.length
+          ? ((closed / scoped.length) * 100).toFixed(1)
+          : '0.0';
+        const report = {
+          id,
+          title:
+            type === 'weekly'
+              ? '校园安全周报（自动生成）'
+              : type === 'monthly'
+                ? '安保服务月报（自动生成）'
+                : '演练复盘报告（自动生成）',
+          type,
+          campusId: prev.activeCampusId,
+          period:
+            type === 'weekly' ? '最近 7 天' : type === 'monthly' ? '最近 30 天' : '最近一次演练',
+          createdAt: new Date().toISOString(),
+          summary: `统计范围共 ${scoped.length} 条告警，闭环 ${closed} 条，闭环率 ${rate}%，误报 ${falseAlarm} 条。`,
+          highlights: [
+            `L3 事件 ${scoped.filter((event) => event.level === 'L3').length} 条，均已自动联动`,
+            `待处置 ${scoped.filter((event) => ACTIVE_STATUSES.includes(event.status)).length} 条`,
+            `设备在线率 ${
+              prev.devices.length
+                ? Math.round(
+                    (prev.devices.filter((device) => device.status === 'online').length /
+                      prev.devices.length) *
+                      100,
+                  )
+                : 0
+            }%`,
+          ],
+        };
+        return { ...prev, reports: [report, ...prev.reports] };
+      });
+      return id;
+    },
+    [],
+  );
+
+  const createWorkOrder = useCallback((deviceId: string) => {
+    setState((prev) => ({
+      ...prev,
+      devices: prev.devices.map((device) =>
+        device.id === deviceId
+          ? {
+              ...device,
+              workOrder: {
+                id: `WO-${2600 + prev.devices.filter((item) => item.workOrder).length}`,
+                status: 'open',
+                owner: '运维组 · 王工',
+                createdAt: new Date().toISOString(),
+              },
+            }
+          : device,
+      ),
+    }));
+  }, []);
+
+  const resolveWorkOrder = useCallback((deviceId: string) => {
+    setState((prev) => ({
+      ...prev,
+      devices: prev.devices.map((device) =>
+        device.id === deviceId && device.workOrder
+          ? {
+              ...device,
+              workOrder: { ...device.workOrder, status: 'done' },
+            }
+          : device,
+      ),
+    }));
+  }, []);
+
+  const updateThresholds = useCallback((patch: Partial<ThresholdConfig>) => {
+    setState((prev) => ({
+      ...prev,
+      thresholds: { ...prev.thresholds, ...patch },
+    }));
+  }, []);
+
+  const resetDemo = useCallback(() => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setState(seedState());
+  }, []);
+
+  const eventById = useCallback(
+    (eventId: string) => state.events.find((event) => event.id === eventId),
+    [state.events],
+  );
+
+  const value: AppStore = {
+    state,
+    campuses,
+    users,
+    currentUser,
+    activeCampus,
+    visibleEvents,
+    metrics,
+    patrolMembers,
+    login,
+    logout,
+    switchUser,
+    setActiveCampus,
+    confirmEvent,
+    broadcastEvent,
+    dispatchEvent,
+    transferToField,
+    markFalseAlarm,
+    clearEvent,
+    generateEventReport,
+    acceptTask,
+    arriveTask,
+    completeTask,
+    addTaskPhoto,
+    setVoiceNote,
+    triggerSimulation,
+    startDrill,
+    finishDrill,
+    createReport,
+    updateThresholds,
+    createWorkOrder,
+    resolveWorkOrder,
+    resetDemo,
+    eventById,
+  };
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+};
+
+export const useAppStore = (): AppStore => {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error('AppStoreProvider missing');
+  return store;
+};

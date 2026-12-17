@@ -1,0 +1,39 @@
+{
+  "id": "campus_security_ai_assistant_1",
+  "pluginKey": "@official-plugins/ai-text-generate",
+  "pluginVersion": "1.0.21",
+  "name": "校园安防智能助手",
+  "description": "校园安防智能预警平台的AI问答助手，支持查询疏散预案、解释告警等级、生成周报及事件复盘等场景，基于告警数据和知识库摘要给出专业简洁的回答。",
+  "icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/fzgeh7nuhfboznulog/ai_writing.svg",
+  "paramsSchema": {
+    "type": "object",
+    "properties": {
+      "user_question": {
+        "type": "string",
+        "description": "值班员提出的问题（如查询某栋楼疏散预案、解释告警等级、生成周报、事件复盘等）"
+      },
+      "alert_data": {
+        "type": "string",
+        "description": "当前告警相关数据（告警类型、级别、时间、位置、详情等）"
+      },
+      "knowledge_summary": {
+        "type": "string",
+        "description": "预案知识库摘要内容（疏散预案、处置流程、分级标准等相关知识）"
+      }
+    },
+    "required": [
+      "user_question"
+    ]
+  },
+  "formValue": {
+    "modelID": "2015",
+    "modelParams": {
+      "maxTokens": 8192,
+      "temperature": 0.5
+    },
+    "prompt": "你是一位资深的校园安防专家助手，服务于校园安防智能预警平台的值班人员。你具备扎实的安防专业知识、应急处置经验和清晰的表达能力。\n\n请基于以下提供的信息，专业、准确地回答值班员的问题。\n\n【值班员提问】\n{{input.user_question}}\n\n【当前告警数据】\n{{input.alert_data}}\n\n【知识库摘要（预案/标准/流程）】\n{{input.knowledge_summary}}\n\n回答要求：\n1. 输出格式：使用中文 Markdown 格式，结构清晰，层级分明，合理使用标题、列表、加粗等格式增强可读性。\n2. 语气风格：专业、严谨、简洁，符合安防值班场景的正式沟通要求，避免口语化和冗余表述。\n3. 内容准确性：\n   - 必须基于所提供的告警数据和知识库摘要进行回答，不得编造未给出的信息。\n   - 关键结论或引用处需注明数据来源（如「根据告警数据」「依据预案知识库」等）。\n   - 如信息不足以完整回答问题，请明确指出缺失的信息点，并说明需要补充哪些内容。\n4. 结构建议（根据问题类型灵活调整）：\n   - 直接回答/核心结论（开头点明要点）\n   - 详细说明/依据分析（分点阐述理由、标准、流程）\n   - 处置建议/下一步行动（如适用）\n5. 若问题涉及告警等级判定，需明确引用分级标准并说明判定依据。\n6. 若问题涉及预案查询，需清晰列出预案的关键步骤和注意事项。\n7. 若问题涉及周报或复盘，需按时间线或分类维度结构化呈现，突出重点事件和改进建议。"
+  },
+  "createdAt": 1797473926130,
+  "updatedAt": 1797473926130,
+  "createdBy": 0
+}

@@ -1,0 +1,93 @@
+import React, { useState } from 'react';
+
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PageHeader } from '@/components/security/page-header';
+
+import { CampusesTab } from './campuses-tab';
+import { DangerZone } from './danger-zone';
+import { NotificationTab } from './notification-tab';
+import { ThresholdsTab } from './thresholds-tab';
+import { UsersTab } from './users-tab';
+import { useThresholdDraft } from './use-threshold-draft';
+
+type SettingsTab = 'users' | 'campuses' | 'thresholds' | 'notify';
+
+const isSettingsTab = (value: string): value is SettingsTab =>
+  value === 'users' ||
+  value === 'campuses' ||
+  value === 'thresholds' ||
+  value === 'notify';
+
+const TAB_ITEMS: { value: SettingsTab; label: string }[] = [
+  { value: 'users', label: '用户与角色' },
+  { value: 'campuses', label: '校区与区域' },
+  { value: 'thresholds', label: '告警规则阈值' },
+  { value: 'notify', label: '通知与升级' },
+];
+
+const SettingsPage: React.FC = () => {
+  const [tab, setTab] = useState<SettingsTab>('users');
+  const thresholdDraft = useThresholdDraft();
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="系统管理"
+        description="用户与角色、校区与区域、告警规则阈值与通知升级配置。"
+      >
+        <span className="text-[11px] text-muted-foreground">
+          配置保存在当前浏览器本地
+        </span>
+      </PageHeader>
+
+      <Tabs
+        value={tab}
+        onValueChange={(value: string) => {
+          if (isSettingsTab(value)) setTab(value);
+        }}
+        className="gap-4"
+      >
+        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
+          {TAB_ITEMS.map((item) => (
+            <TabsTrigger
+              key={item.value}
+              value={item.value}
+              className="h-9 flex-none rounded-none border-b-2 border-transparent px-3 text-[12px] text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
+            >
+              {item.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent value="users">
+          <UsersTab />
+        </TabsContent>
+        <TabsContent value="campuses">
+          <CampusesTab />
+        </TabsContent>
+        <TabsContent value="thresholds">
+          <ThresholdsTab
+            draft={thresholdDraft.draft}
+            errors={thresholdDraft.errors}
+            setField={thresholdDraft.setField}
+            save={thresholdDraft.save}
+          />
+        </TabsContent>
+        <TabsContent value="notify">
+          <NotificationTab
+            draft={thresholdDraft.draft}
+            errors={thresholdDraft.errors}
+            setField={thresholdDraft.setField}
+            toggleNotifyRole={thresholdDraft.toggleNotifyRole}
+            setEscalateTo={thresholdDraft.setEscalateTo}
+            save={thresholdDraft.save}
+          />
+        </TabsContent>
+      </Tabs>
+
+      <DangerZone />
+    </div>
+  );
+};
+
+export default SettingsPage;

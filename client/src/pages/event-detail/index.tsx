@@ -1,0 +1,147 @@
+import React from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, FileQuestion } from 'lucide-react';
+
+import { CameraScene } from '@/components/security/camera-scene';
+import { LevelBadge, StatusBadge, TypeTag } from '@/components/security/badges';
+import { EmptyState, PageHeader, Panel } from '@/components/security/page-header';
+import { Button } from '@/components/ui/button';
+import { useAppStore } from '@/store/app-store';
+import { TYPE_LABELS } from '@/store/labels';
+
+import { ActionsPanel } from './actions';
+import { DisposalRecordPanel } from './disposal-record';
+import { EvidencePanel } from './evidence';
+import { dateTimeOf, detectionToneOf } from './helpers';
+import { PlanPanel, SensorPanel, VlmPanel } from './side-panels';
+import { StatusFlowPanel } from './status-flow';
+import { TimelinePanel } from './timeline';
+
+const EventDetailPage: React.FC = () => {
+  const { eventId } = useParams<{ eventId: string }>();
+  const { eventById, state } = useAppStore();
+  const event = eventId ? eventById(eventId) : undefined;
+
+  if (!event) {
+    return (
+      <div className="space-y-5 rise">
+        <PageHeader
+          title="事件详情"
+          description={eventId ? `未找到编号 ${eventId} 的事件` : '缺少事件编号'}
+        />
+        <Panel>
+          <EmptyState
+            title="事件不存在或已归档"
+            description="该事件可能已被重置演示数据删除，请返回告警中心重新选择。"
+            icon={<FileQuestion className="size-4" />}
+            action={
+              <Button asChild size="sm">
+                <Link to="/alerts">返回告警中心</Link>
+              </Button>
+            }
+          />
+        </Panel>
+      </div>
+    );
+  }
+
+  const detection = {
+    label: TYPE_LABELS[event.type],
+    tone: detectionToneOf(event.type),
+    confidence: event.confidence,
+  };
+
+  return (
+    <div className="space-y-5 rise">
+      <PageHeader
+        title="事件详情"
+        description={`${event.id} · ${event.buildingName} ${event.floor} ${event.areaName} · 触发于 ${dateTimeOf(
+          event.createdAt,
+        )}`}
+      >
+        <TypeTag type={event.type} />
+        <LevelBadge level={event.level} compact />
+        <StatusBadge status={event.status} />
+        <Button asChild variant="outline" size="sm">
+          <Link to="/alerts">
+            <ArrowLeft />
+            返回告警中心
+          </Link>
+        </Button>
+      </PageHeader>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-4">
+          <Panel
+            title="现场画面"
+            subtitle={event.source}
+            extra={
+              <span className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                <span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-status-l3" />
+                实时回传
+              </span>
+            }
+          >
+            <div className="p-4">
+              <CameraScene
+                scene={event.scene}
+                code={event.cameraId ?? 'CAM'}
+                detection={detection}
+                timestamp={dateTimeOf(event.updatedAt)}
+                live
+                className="h-[280px] w-full"
+              />
+
+              <dl className="mt-3 grid grid-cols-2 gap-3 text-[11px]">
+                <div>
+                  <dt className="text-muted-foreground">位置 / 楼层</dt>
+                  <dd className="mt-0.5 text-[12px]">
+                    {event.buildingName} · {event.floor} · {event.areaName}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">AI 置信度</dt>
+                  <dd className="mt-0.5 text-[12px] tnum">
+                    {event.confidence.toFixed(2)}
+                  </dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-muted-foreground">触发原因</dt>
+                  <dd className="mt-0.5 text-[12px] leading-relaxed">
+                    {event.triggerReason}
+                  </dd>
+                </div>
+                {typeof event.density === 'number' ? (
+                  <div>
+                    <dt className="text-muted-foreground">人群密度</dt>
+                    <dd className="mt-0.5 text-[12px] tnum">
+                      {event.density} 人/㎡
+                    </dd>
+                  </div>
+                ) : null}
+                <div>
+                  <dt className="text-muted-foreground">识别来源</dt>
+                  <dd className="mt-0.5 truncate text-[12px]">{event.source}</dd>
+                </div>
+              </dl>
+            </div>
+          </Panel>
+
+          <TimelinePanel event={event} />
+          <EvidencePanel event={event} />
+          <DisposalRecordPanel event={event} />
+        </div>
+
+        <aside className="space-y-4">
+          <StatusFlowPanel status={event.status} />
+          <ActionsPanel event={event} />
+          <SensorPanel sensors={event.sensors} />
+          <VlmPanel event={event} />
+          <PlanPanel event={event} plans={state.plans} />
+        </aside>
+      </div>
+    </div>
+  );
+};
+
+export default EventDetailPage;
