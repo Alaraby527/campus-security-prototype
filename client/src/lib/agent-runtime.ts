@@ -395,6 +395,38 @@ export const runAgentTurn = (
     });
   }
 
+  // 主动式 Personal Agent：日报 / 简报查询（与 Today 页自动生成的日报口径一致）
+  if (/日报|早报|晚报|今日简报|今天.*(简报|摘要|复盘|汇总)/.test(q)) {
+    if (role === 'patrol') {
+      const done = myTasks.filter((item) => item.status === 'done').length;
+      const next = activeReminder
+        ? `在岗提醒：${activeReminder.buildingName} · ${activeReminder.areaName}（待确认）`
+        : openTasks[0]
+          ? `优先事项：${openTasks[0].title}（${openTasks[0].location}）`
+          : '当前无遗留任务';
+      return respond({
+        content: `今日值守日报草稿（已自动汇总）：\n· 巡检任务 ${myTasks.length} 项：已完成 ${done} 项，未完成 ${openTasks.length} 项。\n· 设备在线 ${metrics.onlineDeviceCount}/${metrics.totalDeviceCount} 台。\n· ${next}。\n完整版在「今天 → 今日日报」，可以直接复制。`,
+        sources: ['任务与设备数据', '今日日报草稿'],
+        tool: 'get_metrics',
+        summary: '生成保安值守日报',
+      });
+    }
+    if (role === 'ops') {
+      return respond({
+        content: `多校区安全运营日报草稿（已自动汇总）：\n· 覆盖 ${campuses.length} 个校区，当前活跃告警 ${activeEvents.length} 条，其中待确认 ${pendingConfirmCount} 条。\n· 设备在线 ${metrics.onlineDeviceCount}/${metrics.totalDeviceCount} 台。\n· ${topEvent ? `重点关注：${topEvent.buildingName} ${TYPE_LABELS[topEvent.type]}（${topEvent.level}·${STATUS_LABELS[topEvent.status]}）。` : '当前无重点关注事件。'}\n完整版在「今天 → 今日日报」，可以直接复制。`,
+        sources: ['全域事件数据', '今日日报草稿'],
+        tool: 'get_metrics',
+        summary: '生成多校区运营日报',
+      });
+    }
+    return respond({
+      content: `校园安全日报草稿（已自动汇总）：\n· 今日有效告警 ${metrics.todayCount} 条，其中 L3 ${metrics.l3Today} 条；已闭环 ${metrics.closedCount} 条。\n· 当前活跃告警 ${activeEvents.length} 条，待确认 ${pendingConfirmCount} 条。\n· 设备在线 ${metrics.onlineDeviceCount}/${metrics.totalDeviceCount} 台。\n· ${topEvent ? `优先关注：${topEvent.buildingName} ${TYPE_LABELS[topEvent.type]}（${topEvent.level}·${STATUS_LABELS[topEvent.status]}）。` : '当前无活跃告警。'}\n完整版在「今天 → 今日日报」，可以直接复制。`,
+      sources: ['今日指标', '今日日报草稿'],
+      tool: 'get_metrics',
+      summary: '生成校园安全日报',
+    });
+  }
+
   if (role === 'patrol') {
     if (/我在岗|确认在岗/.test(q)) {
       if (!activeReminder) {
@@ -516,6 +548,17 @@ export const runAgentTurn = (
         sources: ['任务数据'],
         tool: 'list_my_tasks',
         summary: `查询我的任务：${myTasks.length} 条`,
+      });
+    }
+
+    if (/异议|申诉/.test(q)) {
+      return respond({
+        content: activeReminder
+          ? `你当前有一条在岗提醒：${activeReminder.buildingName} · ${activeReminder.areaName}。如果当时确实在岗，点任务页或提醒卡里的「申请异议」，填写原因后提交；超时未申诉才会往上报。`
+          : '当前没有待确认的在岗提醒，不需要申请异议。',
+        sources: ['在岗提醒数据', '在岗规则'],
+        tool: 'get_guard_status',
+        summary: '查询在岗异议流程',
       });
     }
 
