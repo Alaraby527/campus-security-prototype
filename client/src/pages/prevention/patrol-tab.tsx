@@ -17,11 +17,11 @@ const TASK_STATUS: Record<
   { label: string; className: string }
 > = {
   pending: {
-    label: '待接单',
+    label: '待处理',
     className: 'border-status-l2/40 bg-status-l2/10 text-status-l2',
   },
   accepted: {
-    label: '已接单',
+    label: '处理中',
     className: 'border-info/40 bg-info/10 text-info',
   },
   arrived: {
@@ -40,7 +40,7 @@ const KIND_LABELS: Record<PatrolTask['kind'], string> = {
 };
 
 const ACTION_LABELS: Record<PatrolTask['status'], string> = {
-  pending: '接单',
+  pending: '开始处理',
   accepted: '到场打卡',
   arrived: '完成处置',
   done: '已完成',
@@ -81,7 +81,7 @@ const PatrolTab: React.FC = () => {
   const advanceTask = (task: PatrolTask): void => {
     if (task.status === 'pending') {
       acceptTask(task.id);
-      toast.success(`${task.id} 已接单`, {
+      toast.success(`${task.id} 已开始处理`, {
         description: `${memberName(task.patrolId)} 开始前往 ${task.location}`,
       });
       return;
@@ -258,7 +258,7 @@ const PatrolTab: React.FC = () => {
           </div>
         </div>
         <p className="mt-3 text-center text-[11px] leading-relaxed text-muted-foreground">
-          接单、到场打卡、完成处置会同步写入任务状态与事件时间线。
+          响应处理、到场打卡、完成处置会同步写入任务状态与事件时间线。
         </p>
       </Panel>
     </div>

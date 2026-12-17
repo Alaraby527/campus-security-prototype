@@ -4,8 +4,8 @@ import { Panel } from '@/components/security/page-header';
 import { useAppStore } from '@/store/app-store';
 
 const TASK_STATUS_TEXT = {
-  pending: '待接单',
-  accepted: '已接单',
+  pending: '待处理',
+  accepted: '处理中',
   arrived: '已到场',
   done: '已完成',
 } as const;
@@ -54,7 +54,7 @@ export const FieldTasks: React.FC<{ eventId: string }> = ({ eventId }) => {
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] text-muted-foreground tnum">
-                  派单 {clockOf(task.createdAt)} · 接单 {clockOf(task.acceptAt)} · 到场{' '}
+                  派单 {clockOf(task.createdAt)} · 开始处理 {clockOf(task.acceptAt)} · 到场{' '}
                   {clockOf(task.arriveAt)} · 完成 {clockOf(task.doneAt)} · 照片 {task.photos}{' '}
                   张
                 </p>

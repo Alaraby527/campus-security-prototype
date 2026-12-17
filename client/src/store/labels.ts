@@ -54,7 +54,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export const ROLE_HOME_HINT: Record<Role, string> = {
   duty: '接警、确认、广播、派单、消警',
-  patrol: '接单、到场打卡、回传、处置完成',
+  patrol: '响应处理、到场打卡、回传、处置完成',
   safety: '风险、演练、报告、隐患跟进',
   ops: '多校区看板、响应时效、闭环率',
 };

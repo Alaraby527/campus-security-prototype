@@ -29,7 +29,7 @@ const DEMO_ACCOUNTS = [
     username: 'patrol',
     role: '巡检保安',
     name: '李卫东',
-    note: '移动端接单、到场打卡、回传',
+    note: '移动端响应处理、到场打卡、回传',
   },
   {
     username: 'manager',

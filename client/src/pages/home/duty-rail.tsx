@@ -51,11 +51,11 @@ const TASK_STATUS_STYLES: Record<
   { label: string; className: string }
 > = {
   pending: {
-    label: '待接单',
+    label: '待处理',
     className: 'border-status-pending/40 bg-status-pending/10 text-status-pending',
   },
   accepted: {
-    label: '已接单',
+    label: '处理中',
     className: 'border-info/40 bg-info/10 text-info',
   },
   arrived: {

@@ -46,7 +46,7 @@ const isMobileTab = (value: string): value is MobileTab =>
   (MOBILE_TABS as readonly string[]).includes(value);
 
 const FLOW_STEPS: { label: string; text: string }[] = [
-  { label: '接单', text: 'PC 端派单后即时推送至手机' },
+  { label: '开始处理', text: 'PC 端派单后即时推送至手机' },
   { label: '到场打卡', text: '写入事件时间线「到场」节点' },
   { label: '拍照 / 语音', text: '现场证据与口述转写回传' },
   { label: '处置完成', text: '事件同步消警，PC 端可见' },
@@ -163,12 +163,12 @@ const MobilePage: React.FC = () => {
       {isPatrol ? (
         <PageHeader
           title="我的巡检任务"
-          description={`${currentUser?.name ?? '巡检保安'} · ${currentUser?.roleLabel ?? '巡检保安'}｜${campusName} · 待接单 ${counts.pending} 条，进行中 ${counts.active} 条`}
+          description={`${currentUser?.name ?? '巡检保安'} · ${currentUser?.roleLabel ?? '巡检保安'}｜${campusName} · 待处理 ${counts.pending} 条，进行中 ${counts.active} 条`}
         />
       ) : (
         <PageHeader
           title="巡检移动端 · 保安视角"
-          description="手机框内为巡检保安 App 界面；接单、到场、拍照、语音与处置完成均写入同一份演示数据。"
+          description="手机框内为巡检保安 App 界面；响应处理、到场、拍照、语音与处置完成均写入同一份演示数据。"
         >
           <Button asChild variant="outline" size="sm">
             <Link to="/alerts">
@@ -240,7 +240,7 @@ const MobilePage: React.FC = () => {
 
             {readOnly ? (
               <div className="space-y-2 rounded-md border border-status-l2/40 bg-status-l2/10 p-2.5 text-[11px] leading-relaxed">
-                <p>当前为只读预览：接单、到场与处置只能由巡检保安本人操作。</p>
+                <p>当前为只读预览：开始处理、到场与处置只能由巡检保安本人操作。</p>
                 {patrolUser ? (
                   <Button
                     size="sm"
@@ -275,7 +275,7 @@ const MobilePage: React.FC = () => {
             >
               <TabsList className="w-full bg-muted/60">
                 <TabsTrigger value="pending" className="text-[12px]">
-                  待接单
+                  待处理
                   <span className="text-[10px] tnum">{counts.pending}</span>
                 </TabsTrigger>
                 <TabsTrigger value="active" className="text-[12px]">
@@ -321,7 +321,7 @@ const MobilePage: React.FC = () => {
                 ))}
               </ol>
               <p className="rounded-md border border-border/70 bg-muted/40 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                任务状态来自同一 store：接单、到场、处置完成都会在 PC 端告警中心的事件时间线中出现对应节点。
+                任务状态来自同一 store：开始处理、到场、处置完成都会在 PC 端告警中心的事件时间线中出现对应节点。
               </p>
             </div>
           </Panel>

@@ -489,7 +489,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
                     makeNode(
                       '派单',
                       operator,
-                      `已派发至 ${member?.name ?? patrolId}，等待接单`,
+                      `已派发至 ${member?.name ?? patrolId}，等待处理`,
                     ),
                   ],
                 }
@@ -674,7 +674,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
                     updatedAt: new Date().toISOString(),
                     timeline: [
                       ...event.timeline,
-                      makeNode('接单', member?.name ?? '巡检保安', '已接单，正在前往现场'),
+                      makeNode('开始处理', member?.name ?? '巡检保安', '已开始处理，正在前往现场'),
                     ],
                   }
                 : event,

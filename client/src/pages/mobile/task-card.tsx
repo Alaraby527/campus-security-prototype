@@ -19,8 +19,8 @@ import { useAppStore } from '@/store/app-store';
 import type { PatrolTask, SecurityEvent } from '@/store/types';
 
 const TASK_STATUS_LABELS: Record<PatrolTask['status'], string> = {
-  pending: '待接单',
-  accepted: '已接单',
+  pending: '待处理',
+  accepted: '处理中',
   arrived: '已到场',
   done: '已完成',
 };
@@ -80,7 +80,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 
   const handleAccept = (): void => {
     acceptTask(task.id);
-    toast.success(`已接单：${task.title}`);
+    toast.success(`已开始处理：${task.title}`);
     onAccepted?.();
   };
 
@@ -171,7 +171,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       {task.status === 'pending' && !readOnly ? (
         <div className="mt-2.5 space-y-1.5">
           <Button size="sm" className="w-full" onClick={handleAccept}>
-            接单
+            开始处理
           </Button>
         </div>
       ) : null}
@@ -179,7 +179,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       {task.status === 'accepted' && !readOnly ? (
         <div className="mt-2.5 space-y-2">
           <div className="flex items-center justify-between text-[10px] text-muted-foreground tnum">
-            <span>接单 {clockOf(task.acceptAt)}</span>
+            <span>开始处理 {clockOf(task.acceptAt)}</span>
             <span>待到场</span>
           </div>
           <Button size="sm" className="w-full" onClick={handleArrive}>
