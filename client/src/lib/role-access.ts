@@ -22,10 +22,10 @@ export const ROLE_HOME_DESC: Record<Role, string> = {
  * 未列出的路由会被 Layout 重定向到角色首页。
  */
 const ROLE_ROUTES: Record<Role, string[]> = {
-  duty: ['/', '/monitor', '/alerts', '/prevention', '/assistant'],
+  duty: ['/', '/monitor', '/alerts', '/prevention', '/attendance', '/assistant'],
   patrol: ['/mobile'],
-safety: ['/', '/alerts', '/prevention', '/mobile', '/assistant', '/settings'],
-  ops: ['/operations', '/devices', '/alerts', '/prevention', '/assistant', '/settings'],
+  safety: ['/', '/alerts', '/prevention', '/attendance', '/mobile', '/assistant', '/settings'],
+  ops: ['/operations', '/devices', '/alerts', '/prevention', '/attendance', '/assistant', '/settings'],
 };
 
 export const canAccess = (role: Role, pathname: string): boolean => {

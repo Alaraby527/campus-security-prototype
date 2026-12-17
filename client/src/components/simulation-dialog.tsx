@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/store/app-store';
-import type { EventType } from '@/store/types';
+import type { EventType, GuardReminderType } from '@/store/types';
 
 interface SimulationDialogProps {
   open: boolean;
@@ -59,7 +59,7 @@ const SCENARIOS: {
     title: '门卫室睡岗',
     location: '东校区 校门 门卫室值班岗',
     level: 'L2',
-    description: '门卫好像睡着了，广播问一下',
+    description: '门卫好像睡着了，先提醒本人，可申请异议',
     icon: <Moon className="size-4" />,
   },
   {
@@ -69,7 +69,7 @@ const SCENARIOS: {
     title: '值班玩手机',
     location: '东校区 校门 门卫室值班岗',
     level: 'L2',
-    description: '门卫一直低头看手机，广播提醒一下',
+    description: '门卫一直低头看手机，先提醒本人，可申请异议',
     icon: <Smartphone className="size-4" />,
   },
   {
@@ -79,7 +79,7 @@ const SCENARIOS: {
     title: '值班岗脱岗',
     location: '东校区 校门 门卫室值班岗',
     level: 'L2',
-    description: '值班室看不到人，派人去找一下',
+    description: '值班室看不到人，先提醒本人，超时再上报',
     icon: <UserX className="size-4" />,
   },
   {
@@ -178,11 +178,25 @@ export const SimulationDialog: React.FC<SimulationDialogProps> = ({
   open,
   onOpenChange,
 }) => {
-  const { triggerSimulation } = useAppStore();
+  const { triggerSimulation, triggerGuardReminder } = useAppStore();
   const navigate = useNavigate();
   const [lastId, setLastId] = useState<string | null>(null);
 
   const handleTrigger = (type: EventType, buildingId: string) => {
+    if (
+      type === 'guard_sleep' ||
+      type === 'guard_phone' ||
+      type === 'guard_absent'
+    ) {
+      const reminder = triggerGuardReminder(type as GuardReminderType, buildingId);
+      setLastId(reminder.id);
+      onOpenChange(false);
+      toast.success('已模拟在岗异常：先提醒本人，不直接上报', {
+        description: `${reminder.buildingName} ${reminder.areaName} · 当班 ${reminder.guardName}`,
+      });
+      navigate(`/attendance?focus=${reminder.id}`);
+      return;
+    }
     const event = triggerSimulation(type, buildingId);
     setLastId(event.id);
     onOpenChange(false);

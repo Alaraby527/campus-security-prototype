@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  BellRing,
   CheckCircle2,
   ClipboardList,
   Phone,
@@ -12,11 +13,21 @@ import { toast } from 'sonner';
 
 import { PageHeader, Panel, EmptyState } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/app-store';
 import { DUTY_PHONE } from '@/store/demo-data';
-import type { PatrolMember, PatrolTask } from '@/store/types';
+import { TYPE_PLAIN } from '@/store/labels';
+import type { GuardReminder, PatrolMember, PatrolTask } from '@/store/types';
 
 import { CompleteSheet } from './complete-sheet';
 import { TaskCard } from './task-card';
@@ -38,6 +49,15 @@ const isToday = (value: string): boolean => {
   );
 };
 
+const timeOf = (value?: string) => {
+  if (!value) return '--:--';
+  const d = new Date(value);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const APPEAL_REASONS = ['系统误判', '临时走开已回岗', '替班未同步', '帮学生 / 家长处理事情'];
+
 const MOBILE_TABS = ['pending', 'active', 'done'] as const;
 type MobileTab = (typeof MOBILE_TABS)[number];
 
@@ -54,6 +74,8 @@ const MobilePage: React.FC = () => {
     completeTask,
     switchUser,
     users,
+    guardRespond,
+    guardAppeal,
   } = useAppStore();
   const readOnly = currentUser?.role !== 'patrol';
   const patrolUser = users.find((user) => user.role === 'patrol');
@@ -70,6 +92,9 @@ const MobilePage: React.FC = () => {
     [searchParams, setSearchParams],
   );
   const [pendingComplete, setPendingComplete] = useState<PatrolTask | null>(null);
+  const [appealTarget, setAppealTarget] = useState<GuardReminder | null>(null);
+  const [appealReason, setAppealReason] = useState(APPEAL_REASONS[0]);
+  const [appealNote, setAppealNote] = useState('');
 
   const member: PatrolMember = useMemo(() => {
     const matched = currentUser?.patrolMemberId
@@ -79,6 +104,16 @@ const MobilePage: React.FC = () => {
   }, [currentUser?.patrolMemberId, patrolMembers]);
 
   const isPatrol = currentUser?.role === 'patrol';
+
+  const myReminders = useMemo(
+    () =>
+      (state.guardReminders ?? []).filter(
+        (item) =>
+          item.guardName === member.name &&
+          (item.status === 'reminded' || item.status === 'appealed'),
+      ),
+    [state.guardReminders, member.name],
+  );
 
   const campusName = useMemo(
     () => campuses.find((campus) => campus.id === member.campusId)?.shortName ?? member.campusId,
@@ -291,6 +326,74 @@ const MobilePage: React.FC = () => {
         </div>
 
         <div className="space-y-3">
+          {isPatrol
+            ? myReminders.map((item) => (
+                <div
+                  key={item.id}
+                  className={cn(
+                    'rounded-xl border-2 p-4',
+                    item.status === 'reminded'
+                      ? 'border-status-l2 bg-status-l2/10'
+                      : 'border-info/40 bg-info/10',
+                  )}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <BellRing className="mt-0.5 size-5 shrink-0 text-status-l2" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[17px] font-semibold leading-snug">
+                        {item.status === 'reminded'
+                          ? `系统提醒：${TYPE_PLAIN[item.type]}`
+                          : '已申请异议，等队长复核'}
+                      </p>
+                      <p className="mt-1 text-[14px] text-muted-foreground">
+                        {item.buildingName} · {item.areaName} · {timeOf(item.createdAt)}
+                      </p>
+                      {item.status === 'reminded' ? (
+                        <>
+                          <p className="mt-1.5 text-[14px] leading-relaxed">
+                            请点下面按钮说明情况；
+                            {item.appealDeadline
+                              ? `${timeOf(item.appealDeadline)} 前可申请异议，`
+                              : ''}
+                            超时才会往上报告。
+                          </p>
+                          <div className="mt-3 grid grid-cols-2 gap-2">
+                            <Button
+                              className="h-12 text-[16px]"
+                              onClick={() => {
+                                guardRespond(item.id);
+                                toast.success('已确认在岗，提醒关闭，不计考核');
+                              }}
+                            >
+                              我在岗
+                            </Button>
+                            <Button
+                              variant="outline"
+                              className="h-12 text-[16px]"
+                              onClick={() => {
+                                setAppealReason(APPEAL_REASONS[0]);
+                                setAppealNote('');
+                                setAppealTarget(item);
+                              }}
+                            >
+                              申请异议
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="mt-1.5 text-[14px] leading-relaxed">
+                          原因：{item.appealReason}
+                          {item.appealNote ? `（${item.appealNote}）` : ''}
+                          <br />
+                          队长复核前暂不上报，也不计考核。
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))
+            : null}
+
           <Tabs
             value={tab}
             onValueChange={(value: string) => {
@@ -315,6 +418,67 @@ const MobilePage: React.FC = () => {
           </Tabs>
         </div>
       </div>
+
+      <Dialog
+        open={appealTarget !== null}
+        onOpenChange={(next: boolean) => {
+          if (!next) setAppealTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-[19px]">申请异议</DialogTitle>
+            <DialogDescription className="text-[14px]">
+              选一个原因，补充说明可不填。提交后由保安队长复核，复核前不上报。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              {APPEAL_REASONS.map((reason) => (
+                <Button
+                  key={reason}
+                  type="button"
+                  variant={appealReason === reason ? 'default' : 'outline'}
+                  className="h-11 whitespace-normal text-[14px]"
+                  onClick={() => setAppealReason(reason)}
+                >
+                  {reason}
+                </Button>
+              ))}
+            </div>
+            <Textarea
+              value={appealNote}
+              onChange={(event) => setAppealNote(event.target.value)}
+              placeholder="补充说明（选填）"
+              className="min-h-[84px] text-[15px]"
+            />
+          </div>
+          <DialogFooter className="grid grid-cols-2 gap-2">
+            <Button
+              variant="outline"
+              className="h-12 text-[15px]"
+              onClick={() => setAppealTarget(null)}
+            >
+              再想想
+            </Button>
+            <Button
+              className="h-12 text-[15px]"
+              onClick={() => {
+                if (!appealTarget) return;
+                guardAppeal(
+                  appealTarget.id,
+                  appealReason,
+                  appealNote.trim() || undefined,
+                );
+                setAppealTarget(null);
+                toast.success('已提交异议，等保安队长复核');
+              }}
+            >
+              提交异议
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <CompleteSheet
         task={pendingComplete}
