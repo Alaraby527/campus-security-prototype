@@ -301,6 +301,7 @@ export const Layout: React.FC = () => {
   const isMobileMode = mode === 'mobile';
   const isEmbedded =
     typeof window !== 'undefined' && window.self !== window.top;
+  const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
   const frameRef = useRef<HTMLIFrameElement>(null);
   const frameSrcRef = useRef(location.pathname + location.search);
   const prevMobileShellRef = useRef(false);
@@ -324,12 +325,12 @@ export const Layout: React.FC = () => {
         setMode('pc');
         // iframe 内可能切换过角色/业务状态，整页进入 PC 看板，
         // 让外层从同一份 localStorage 重新初始化，避免父窗口旧状态把路由拦回旧角色首页。
-        window.location.assign(target);
+        window.location.assign(`${basePath}${target}`);
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [isEmbedded, isMobileMode, navigate, setMode]);
+  }, [basePath, isEmbedded, isMobileMode, navigate, setMode]);
 
   // 被嵌套在移动端画框里：路由同步给外层，并响应外层“切换到 PC 看板”
   useEffect(() => {
@@ -426,7 +427,7 @@ export const Layout: React.FC = () => {
           <iframe
             ref={frameRef}
             title="移动端演示"
-            src={frameSrcRef.current}
+            src={`${basePath}${frameSrcRef.current}`}
             className="h-full w-full border-0 bg-background"
           />
         </div>

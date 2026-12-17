@@ -63,7 +63,7 @@ const LoginPage: React.FC = () => {
     icon: typeof Monitor;
   }> = [
     { id: 'pc', label: 'PC 端', desc: '全局看板 · 派单处置', icon: Monitor },
-    { id: 'mobile', label: '移动端', desc: 'Personal Agent · 对话助手', icon: Smartphone },
+    { id: 'mobile', label: '移动端', desc: 'Personal Agent · 主动提醒', icon: Smartphone },
   ];
 
   if (currentUser) {
