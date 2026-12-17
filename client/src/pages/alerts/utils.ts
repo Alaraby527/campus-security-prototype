@@ -37,9 +37,16 @@ const TONE_BY_TYPE: Record<EventType, DetectionTone> = {
   fall: 'fall',
   intrusion: 'crowd',
   device: 'smoke',
+  guard_phone: 'fall',
+  guard_sleep: 'fall',
+  guard_absent: 'fall',
+  health_risk: 'fall',
+  vehicle_intrusion: 'crowd',
+  vehicle_speed: 'crowd',
+  conflict: 'crowd',
 };
 
-export const detectionTone = (type: EventType): DetectionTone => TONE_BY_TYPE[type];
+export const detectionTone = (type: EventType): DetectionTone => TONE_BY_TYPE[type] ?? 'crowd';
 
 export interface KeyFrame {
   time: string;

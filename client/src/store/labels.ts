@@ -43,6 +43,13 @@ export const TYPE_LABELS: Record<EventType, string> = {
   fall: '跌倒',
   intrusion: '违规闯入',
   device: '设备异常',
+  guard_phone: '保安玩手机',
+  guard_sleep: '保安睡岗',
+  guard_absent: '保安脱岗',
+  health_risk: '健康风险',
+  vehicle_intrusion: '车辆闯入',
+  vehicle_speed: '车辆超速',
+  conflict: '疑似冲突',
 };
 
 export const ROLE_LABELS: Record<Role, string> = {

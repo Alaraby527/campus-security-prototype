@@ -2,7 +2,25 @@ export type Role = 'duty' | 'patrol' | 'safety' | 'ops';
 
 export type AlarmLevel = 'L1' | 'L2' | 'L3';
 
-export type EventType = 'fire' | 'smoke' | 'crowd' | 'fall' | 'intrusion' | 'device';
+export type EventType =
+  | 'fire'
+  | 'smoke'
+  | 'crowd'
+  | 'fall'
+  | 'intrusion'
+  | 'device'
+  | 'guard_phone'
+  | 'guard_sleep'
+  | 'guard_absent'
+  | 'health_risk'
+  | 'vehicle_intrusion'
+  | 'vehicle_speed'
+  | 'conflict';
+
+export interface EventEvidence {
+  snapshotUrl?: string;
+  clipUrl?: string;
+}
 
 export type EventStatus =
   | 'pending'
@@ -79,6 +97,9 @@ export interface SecurityEvent {
   density?: number;
   escalationNotified?: boolean;
   escalatedAt?: string;
+  /** 来自识别服务（api-bridge），处置动作需回传 */
+  external?: boolean;
+  evidence?: EventEvidence;
   simulation?: boolean;
 }
 
