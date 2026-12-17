@@ -10,6 +10,16 @@ import { Toaster } from '@client/src/components/ui/sonner';
 
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
+// 重新部署后旧页面请求旧资源会失败：自动刷新一次拿到新版本，避免停在“页面出错了”
+const RELOAD_KEY = 'cs-preload-reload-at';
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? '0');
+  if (Date.now() - last < 10000) return;
+  sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  window.location.reload();
+});
+
 const ErrorFallback = ({
   error,
   resetErrorBoundary,
@@ -23,9 +33,13 @@ const ErrorFallback = ({
     <button
       type="button"
       className="rounded-md border border-border px-3 py-1.5 text-sm"
-      onClick={resetErrorBoundary}
+      onClick={() => {
+        sessionStorage.removeItem(RELOAD_KEY);
+        window.location.reload();
+        resetErrorBoundary();
+      }}
     >
-      重试
+      刷新页面
     </button>
   </div>
 );
