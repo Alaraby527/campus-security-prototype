@@ -35,6 +35,8 @@ import type {
   DashboardMetrics,
   EventStatus,
   EventType,
+  GuardReminder,
+  GuardReminderType,
   PatrolTask,
   RolePerms,
   SecurityEvent,
@@ -130,14 +132,16 @@ const loadState = (): AppState => {
         Array.isArray(parsed?.events) &&
         parsed.events.some(
           (event) =>
-            event.type === 'guard_sleep' ||
-            event.type === 'vehicle_intrusion' ||
-            event.type === 'conflict',
+            event.type === 'vehicle_intrusion' || event.type === 'conflict',
         ) &&
         Array.isArray(parsed?.devices) &&
         parsed.devices.some(
           (device) => device.id === 'd38' && device.scene === 'perimeter',
-        );
+        ) &&
+        Array.isArray(parsed?.guardReminders) &&
+        parsed.guardReminders.length > 0 &&
+        Array.isArray(parsed?.dutyShifts) &&
+        Array.isArray(parsed?.patrolTracks);
       if (parsed && hasV1Coverage && parsed.thresholds) {
         // 旧存档补上角色权限默认值
         const withPerms: AppState = {
@@ -458,6 +462,14 @@ export interface AppStore {
   addTaskPhoto: (taskId: string) => void;
   setVoiceNote: (taskId: string, text: string) => void;
   triggerSimulation: (type?: EventType, buildingId?: string) => SecurityEvent;
+  triggerGuardReminder: (
+    type: GuardReminderType,
+    buildingId?: string,
+  ) => GuardReminder;
+  guardRespond: (reminderId: string) => void;
+  guardAppeal: (reminderId: string, reason: string, note?: string) => void;
+  reviewGuardAppeal: (reminderId: string, accept: boolean) => void;
+  escalateGuardReminder: (reminderId: string) => void;
   startDrill: (campusId: string, type: 'fire' | 'evacuation' | 'defense') => string;
   finishDrill: (drillId: string) => void;
   createReport: (type: 'weekly' | 'monthly' | 'drill') => string;
@@ -1096,6 +1108,203 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     }));
   }, []);
 
+  const triggerGuardReminder = useCallback(
+    (type: GuardReminderType, buildingId = 'b_gate') => {
+      const prev = stateRef.current;
+      const campus =
+        campuses.find((item) =>
+          item.buildings.some((building) => building.id === buildingId),
+        ) ??
+        campuses.find((item) => item.id === prev.activeCampusId) ??
+        campuses[0];
+      const building =
+        campus.buildings.find((item) => item.id === buildingId) ??
+        campus.buildings.find((item) => item.id === 'b_gate') ??
+        campus.buildings[0];
+      const postMap: Record<string, { guardName: string; areaName: string }> = {
+        b_gate: { guardName: '李卫东', areaName: '门卫室值班岗' },
+        b_dorm_a: { guardName: '王建平', areaName: '一层门厅值班岗' },
+        b_playground: { guardName: '孙立', areaName: '东侧跑道巡逻岗' },
+        b_lab: { guardName: '周强', areaName: '一层门厅值班岗' },
+        b_canteen: { guardName: '陈志强', areaName: '后厨值班岗' },
+        b_gate_w: { guardName: '郑凯', areaName: '门卫室值班岗' },
+        b_gym: { guardName: '赵海峰', areaName: '体育馆值班岗' },
+      };
+      const post = postMap[building.id] ?? {
+        guardName: '李卫东',
+        areaName: '值班岗',
+      };
+      const textMap: Record<GuardReminderType, string> = {
+        guard_sleep: '疑似睡岗',
+        guard_phone: '疑似玩手机',
+        guard_absent: '疑似脱岗',
+      };
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const reminder: GuardReminder = {
+        id: `GR-${String(now.getTime()).slice(-6)}`,
+        campusId: campus.id,
+        buildingId: building.id,
+        buildingName: building.name,
+        areaName: post.areaName,
+        guardName: post.guardName,
+        type,
+        status: 'reminded',
+        createdAt: nowIso,
+        remindSentAt: nowIso,
+        appealDeadline: new Date(now.getTime() + 10 * 60000).toISOString(),
+        timeline: [
+          makeNode(
+            '系统现场提醒',
+            '系统',
+            `检测到${textMap[type]}，先向值班保安本人发出提醒，10 分钟内可申请异议`,
+          ),
+        ],
+      };
+      setState((current) => ({
+        ...current,
+        activeCampusId: campus.id,
+        guardReminders: [reminder, ...(current.guardReminders ?? [])],
+      }));
+      return reminder;
+    },
+    [],
+  );
+
+  const updateGuardReminder = useCallback(
+    (reminderId: string, patch: (item: GuardReminder) => GuardReminder) => {
+      setState((prev) => ({
+        ...prev,
+        guardReminders: (prev.guardReminders ?? []).map((item) =>
+          item.id === reminderId ? patch(item) : item,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const guardRespond = useCallback(
+    (reminderId: string) => {
+      updateGuardReminder(reminderId, (item) =>
+        item.status !== 'reminded'
+          ? item
+          : {
+              ...item,
+              status: 'answered',
+              closedAt: new Date().toISOString(),
+              timeline: [
+                ...item.timeline,
+                makeNode('本人在岗应答', '值班保安', '已点「我在岗」，提醒关闭，不计考核'),
+              ],
+            },
+      );
+    },
+    [updateGuardReminder],
+  );
+
+  const guardAppeal = useCallback(
+    (reminderId: string, reason: string, note?: string) => {
+      updateGuardReminder(reminderId, (item) =>
+        item.status !== 'reminded'
+          ? item
+          : {
+              ...item,
+              status: 'appealed',
+              appealReason: reason,
+              appealNote: note,
+              timeline: [
+                ...item.timeline,
+                makeNode(
+                  '申请异议',
+                  item.guardName,
+                  `异议原因：${reason}${note ? `；补充说明：${note}` : ''}`,
+                ),
+                makeNode('转队长复核', '系统', '已转保安队长复核，复核期间暂不上报'),
+              ],
+            },
+      );
+    },
+    [updateGuardReminder],
+  );
+
+  const reviewGuardAppeal = useCallback(
+    (reminderId: string, accept: boolean) => {
+      updateGuardReminder(reminderId, (item) => {
+        if (item.status !== 'appealed') return item;
+        const nowIso = new Date().toISOString();
+        return accept
+          ? {
+              ...item,
+              status: 'appeal_accepted',
+              closedAt: nowIso,
+              timeline: [
+                ...item.timeline,
+                makeNode(
+                  '队长采信异议',
+                  '保安队长',
+                  '复核片段与排班后采信，标记提醒误报，不计考核',
+                ),
+              ],
+            }
+          : {
+              ...item,
+              status: 'escalated_l1',
+              escalatedAt: nowIso,
+              timeline: [
+                ...item.timeline,
+                makeNode('队长不采信异议', '保安队长', '复核后不采信，提醒成立'),
+                makeNode(
+                  '一级上报',
+                  '系统',
+                  '主送保安队长跟进整改，同步值班员做岗位空缺提示',
+                ),
+              ],
+            };
+      });
+    },
+    [updateGuardReminder],
+  );
+
+  const escalateGuardReminder = useCallback(
+    (reminderId: string) => {
+      updateGuardReminder(reminderId, (item) => {
+        const nowIso = new Date().toISOString();
+        if (item.status === 'reminded' || item.status === 'appealed') {
+          return {
+            ...item,
+            status: 'escalated_l1',
+            escalatedAt: nowIso,
+            timeline: [
+              ...item.timeline,
+              makeNode(
+                '超时未恢复，一级上报',
+                '系统',
+                '主送保安队长核实，同步值班员做岗位空缺提示',
+              ),
+            ],
+          };
+        }
+        if (item.status === 'escalated_l1') {
+          return {
+            ...item,
+            status: 'escalated_l2',
+            level2At: nowIso,
+            timeline: [
+              ...item.timeline,
+              makeNode(
+                '仍未整改，二级上报',
+                '系统',
+                '上报学校安全负责人 + 项目经理，计入月报考核',
+              ),
+            ],
+          };
+        }
+        return item;
+      });
+    },
+    [updateGuardReminder],
+  );
+
   const triggerSimulation = useCallback(
     (type?: EventType, buildingId?: string) => {
       const pool = SIMULATIONS.filter(
@@ -1473,6 +1682,11 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     addTaskPhoto,
     setVoiceNote,
     triggerSimulation,
+    triggerGuardReminder,
+    guardRespond,
+    guardAppeal,
+    reviewGuardAppeal,
+    escalateGuardReminder,
     startDrill,
     finishDrill,
     createReport,

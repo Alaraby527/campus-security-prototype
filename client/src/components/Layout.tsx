@@ -76,6 +76,9 @@ const formatClock = (ms: number) => {
 const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const { metrics, currentUser, state } = useAppStore();
   const role = currentUser?.role ?? 'duty';
+  const attendanceBadge = (state.guardReminders ?? []).filter((item) =>
+    ['reminded', 'appealed', 'escalated_l1', 'escalated_l2'].includes(item.status),
+  ).length;
   const groups: NavGroup[] = useMemo(() => {
     if (role === 'safety') {
       return [
@@ -90,6 +93,12 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
               badge: metrics.pendingCount,
             },
             { to: '/prevention', label: '预防中心', icon: ShieldCheck },
+            {
+              to: '/attendance',
+              label: '在岗与巡逻',
+              icon: ShieldCheck,
+              badge: attendanceBadge || undefined,
+            },
             { to: '/assistant', label: '智能助手', icon: Sparkles },
           ],
         },
@@ -123,6 +132,12 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
             { to: '/operations', label: '多校区运营', icon: Building2 },
             { to: '/devices', label: '设备管理', icon: Cctv },
             {
+              to: '/attendance',
+              label: '在岗与巡逻',
+              icon: ShieldCheck,
+              badge: attendanceBadge || undefined,
+            },
+            {
               to: '/prevention?tab=reports',
               label: '安全报告',
               icon: FileText,
@@ -154,6 +169,12 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
             icon: Siren,
             badge: metrics.pendingCount,
           },
+          {
+            to: '/attendance',
+            label: '在岗与巡逻',
+            icon: ShieldCheck,
+            badge: attendanceBadge || undefined,
+          },
         ],
       },
       {
@@ -161,7 +182,7 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
         items: [{ to: '/assistant', label: '智能助手', icon: Sparkles }],
       },
     ];
-  }, [metrics.pendingCount, role]);
+  }, [attendanceBadge, metrics.pendingCount, role]);
 
   const pendingText = `${metrics.pendingConfirmCount}`;
   const dutyStatus =
@@ -265,6 +286,7 @@ const NAV_TITLES: { match: (path: string) => boolean; title: string }[] = [
   { match: (path) => path.startsWith('/alerts/'), title: '事件详情' },
   { match: (path) => path.startsWith('/alerts'), title: '告警中心' },
   { match: (path) => path.startsWith('/prevention'), title: '预防中心' },
+  { match: (path) => path.startsWith('/attendance'), title: '在岗与巡逻' },
   { match: (path) => path.startsWith('/devices'), title: '设备管理' },
   { match: (path) => path.startsWith('/assistant'), title: '智能助手' },
   { match: (path) => path.startsWith('/operations'), title: '多校区运营' },

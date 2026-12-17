@@ -237,6 +237,66 @@ export interface RolePerms {
   opsCrossCampus: boolean;
 }
 
+export type GuardReminderType = 'guard_sleep' | 'guard_phone' | 'guard_absent';
+
+export type GuardReminderStatus =
+  | 'reminded'
+  | 'appealed'
+  | 'appeal_accepted'
+  | 'answered'
+  | 'escalated_l1'
+  | 'escalated_l2'
+  | 'closed';
+
+export interface GuardReminder {
+  id: string;
+  campusId: string;
+  buildingId: string;
+  buildingName: string;
+  areaName: string;
+  guardName: string;
+  type: GuardReminderType;
+  status: GuardReminderStatus;
+  createdAt: string;
+  remindSentAt: string;
+  appealDeadline?: string;
+  appealReason?: string;
+  appealNote?: string;
+  escalatedAt?: string;
+  level2At?: string;
+  closedAt?: string;
+  timeline: TimelineNode[];
+}
+
+export interface DutyShift {
+  id: string;
+  campusId: string;
+  post: string;
+  buildingName: string;
+  areaName: string;
+  guardName: string;
+  shift: string;
+  phone: string;
+  status: 'online' | 'offline';
+}
+
+export interface PatrolPoint {
+  id: string;
+  time: string;
+  label: string;
+  status: 'done' | 'pending' | 'missed';
+}
+
+export interface PatrolTrack {
+  id: string;
+  campusId: string;
+  patrolName: string;
+  zone: string;
+  status: 'on_patrol' | 'done';
+  lastSeen: string;
+  points: PatrolPoint[];
+}
+
 export interface AppState {
   currentUserId: string | null;
   activeCampusId: string;
@@ -247,6 +307,9 @@ export interface AppState {
   plans: EmergencyPlan[];
   drills: DrillRecord[];
   reports: SafetyReport[];
+  guardReminders: GuardReminder[];
+  dutyShifts: DutyShift[];
+  patrolTracks: PatrolTrack[];
   thresholds: ThresholdConfig;
   sequence: number;
   seedDate: string;
