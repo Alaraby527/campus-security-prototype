@@ -191,7 +191,7 @@ const AssistantPage: React.FC = () => {
       >
         <Panel
           title="对话"
-          subtitle="值班长助手 · 流式回答"
+          subtitle="值班长助手 · 演示模式（本地知识库） · 流式回答"
           className="h-[68vh] min-h-[440px] lg:h-[calc(100vh-15rem)]"
           bodyClassName="flex min-h-0 flex-col"
           extra={

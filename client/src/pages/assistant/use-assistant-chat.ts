@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import type { AssistantRequestContext, Citation } from './assistant-context';
@@ -30,8 +30,8 @@ const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * 独立预览版不调用外部大模型：基于传入的事件数据与预案知识库，
- * 按「结论 → 依据 → 处置步骤 → 引用」拼出一段本地演示回答。
+ * 演示模式不调用外部大模型：基于传入的事件数据与预案知识库，
+ * 按「结论 → 依据 → 处置步骤 → 引用」拼出一段本地回答。
  */
 const buildLocalAnswer = (
   question: string,
@@ -56,7 +56,7 @@ const buildLocalAnswer = (
     `【结论】针对「${question}」，${context.eventId ? `建议先围绕关联事件 ${context.eventId} 完成确认、广播与派单` : '建议先核对近期事件，再按预案完成确认、广播与派单'}。`,
   );
   lines.push(
-    '（说明：当前为独立源码预览版，以下内容为基于事件数据与预案知识库生成的本地演示回答，不调用外部大模型。）',
+    '（演示模式：回答基于本地事件数据与预案知识库生成，未连接外部大模型。）',
   );
   if (eventLines.length > 0) {
     lines.push('', context.eventId ? '【关联事件】' : '【近期事件】', ...eventLines);
@@ -76,12 +76,37 @@ const buildLocalAnswer = (
   return lines.join('\n');
 };
 
+const STORAGE_KEY = 'campus-assistant-messages-v1';
+
+const loadMessages = (): ChatMessage[] => {
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as ChatMessage[]).map((message) => ({
+      ...message,
+      status: message.status === 'streaming' ? 'done' : message.status,
+    }));
+  } catch {
+    return [];
+  }
+};
+
 export const useAssistantChat = (): AssistantChat => {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(loadMessages);
   const [isStreaming, setIsStreaming] = useState(false);
   const runningRef = useRef(false);
   const cancelRef = useRef(false);
-  const seqRef = useRef(0);
+  const seqRef = useRef(messages.length);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+    } catch {
+      // 存储不可用时忽略，对话仍在内存中保留
+    }
+  }, [messages]);
 
   const nextId = (prefix: string): string => {
     seqRef.current += 1;

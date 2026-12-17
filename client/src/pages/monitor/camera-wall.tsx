@@ -72,7 +72,7 @@ const CameraTileCard: React.FC<{ tile: CameraTile; timestamp: string }> = ({
   const online = tile.status === 'online';
 
   return (
-    <article className="rise group overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-primary/45">
+    <article className="rise group overflow-hidden rounded-lg border border-border bg-card">
       <div className="relative">
         <CameraScene
           scene={tile.scene}

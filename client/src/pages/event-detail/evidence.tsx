@@ -24,7 +24,7 @@ export const EvidencePanel: React.FC<EvidencePanelProps> = ({ event }) => {
   return (
     <Panel
       title="证据片段"
-      subtitle={`${event.cameraId ?? event.source} · 连续帧采样`}
+      subtitle={`${event.cameraId ?? event.source} · 连续帧采样（示意帧）`}
       extra={
         <span className="text-[11px] text-muted-foreground tnum">
           {dateOf(event.createdAt)}

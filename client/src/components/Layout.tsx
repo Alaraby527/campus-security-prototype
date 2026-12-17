@@ -73,7 +73,7 @@ const formatClock = (ms: number) => {
 };
 
 const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
-  const { metrics, currentUser, state } = useAppStore();
+  const { metrics, currentUser } = useAppStore();
   const groups: NavGroup[] = useMemo(
     () => [
       {
@@ -112,7 +112,15 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
     [metrics.pendingCount],
   );
 
-  const pendingText = `${state.events.filter((event) => event.status === 'pending').length}`;
+  const pendingText = `${metrics.pendingConfirmCount}`;
+  const dutyStatus =
+    currentUser?.role === 'duty'
+      ? '值守中 · 夜班'
+      : currentUser?.role === 'patrol'
+        ? '巡检在岗'
+        : currentUser?.role === 'safety'
+          ? '负责人在线'
+          : '经理在线';
 
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -184,7 +192,7 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-status-online opacity-60" />
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-status-online" />
             </span>
-            <span className="text-muted-foreground">值守中 · 夜班</span>
+            <span className="text-muted-foreground">{dutyStatus}</span>
             <span className="ml-auto text-muted-foreground tnum">{pendingText} 待确认</span>
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted-foreground/70">
@@ -215,6 +223,8 @@ export const Layout: React.FC = () => {
     currentUser,
     activeCampus,
     state,
+    visibleEvents,
+    metrics,
     campuses,
     logout,
     switchUser,
@@ -231,13 +241,13 @@ export const Layout: React.FC = () => {
 
   const pendingEvents = useMemo(
     () =>
-      state.events
+      visibleEvents
         .filter((event) => event.status === 'pending' || event.status === 'observing')
         .sort(
           (a, b) =>
             new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
         ),
-    [state.events],
+    [visibleEvents],
   );
 
   useEffect(() => {
@@ -289,7 +299,7 @@ export const Layout: React.FC = () => {
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium">{title}</p>
             <p className="hidden text-[10px] text-muted-foreground sm:block">
-              {activeCampus ? activeCampus.name : '全部校区'} · 实时值守
+              {activeCampus ? activeCampus.name : '全部校区'} · {title}
             </p>
           </div>
 
@@ -498,8 +508,7 @@ export const Layout: React.FC = () => {
               东校区 / 西校区统一值守
             </span>
             <span className="ml-auto tnum">
-              {state.devices.filter((device) => device.status === 'online').length}/
-              {state.devices.length} 台设备在线
+              {metrics.onlineDeviceCount}/{metrics.totalDeviceCount} 台设备在线
             </span>
           </div>
         </footer>

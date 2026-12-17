@@ -153,8 +153,10 @@ const LoginPage: React.FC = () => {
           </div>
           <div>
             <p className="font-display text-2xl font-semibold tnum">
-              {metrics.avgFirstActionMinutes}
-              <span className="ml-1 text-xs text-muted-foreground">min</span>
+              {metrics.avgFirstActionMinutes ?? '—'}
+              {metrics.avgFirstActionMinutes !== null ? (
+                <span className="ml-1 text-xs text-muted-foreground">min</span>
+              ) : null}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">平均首次干预</p>
           </div>
@@ -179,10 +181,10 @@ const LoginPage: React.FC = () => {
           </div>
 
           <h2 className="font-display text-[26px] font-semibold tracking-tight">
-            登录值守终端
+            登入安防平台
           </h2>
           <p className="mt-1.5 text-[13px] text-muted-foreground">
-            使用演示账号进入，可在系统内随时切换角色。
+            使用演示账号进入（已预填演示默认），可在系统内随时切换角色。
           </p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
@@ -196,7 +198,10 @@ const LoginPage: React.FC = () => {
                   id="username"
                   value={username}
                   autoComplete="username"
-                  onChange={(event) => setUsername(event.target.value)}
+                  onChange={(event) => {
+                    setUsername(event.target.value);
+                    setError(null);
+                  }}
                   className="pl-9"
                   placeholder="safe-admin"
                 />
@@ -213,7 +218,10 @@ const LoginPage: React.FC = () => {
                   type="password"
                   value={password}
                   autoComplete="current-password"
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setError(null);
+                  }}
                   className="pl-9"
                   placeholder="••••••"
                 />
@@ -231,7 +239,7 @@ const LoginPage: React.FC = () => {
             ) : null}
 
             <Button type="submit" className="w-full gap-1.5">
-              登录
+              登入
               <ArrowRight className="size-4" />
             </Button>
           </form>

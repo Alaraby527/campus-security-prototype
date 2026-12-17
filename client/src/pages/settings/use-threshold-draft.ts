@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { useAppStore } from '@/store/app-store';
@@ -29,10 +29,12 @@ export type ThresholdErrors = Partial<Record<ThresholdField, string>>;
 export interface ThresholdDraftResult {
   draft: ThresholdDraft;
   errors: ThresholdErrors;
+  isDirty: boolean;
   setField: (key: keyof ThresholdDraft, value: string) => void;
   toggleNotifyRole: (role: Role) => void;
   setEscalateTo: (role: Role) => void;
   save: () => boolean;
+  reset: () => void;
 }
 
 const toDraft = (thresholds: ThresholdConfig): ThresholdDraft => ({
@@ -170,6 +172,17 @@ export const useThresholdDraft = (): ThresholdDraftResult => {
     setDraft((prev) => ({ ...prev, escalateTo: role }));
   }, []);
 
+  const isDirty = useMemo(
+    () => JSON.stringify(draft) !== JSON.stringify(toDraft(thresholds)),
+    [draft, thresholds],
+  );
+
+  const reset = useCallback((): void => {
+    setDraft(toDraft(thresholds));
+    setErrors({});
+    toast.success('已撤销未保存的修改');
+  }, [thresholds]);
+
   const save = useCallback((): boolean => {
     const result = validateDraft(draft);
     setErrors(result.errors);
@@ -187,9 +200,11 @@ export const useThresholdDraft = (): ThresholdDraftResult => {
   return {
     draft,
     errors,
+    isDirty,
     setField,
     toggleNotifyRole,
     setEscalateTo,
     save,
+    reset,
   };
 };

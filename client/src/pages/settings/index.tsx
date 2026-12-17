@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/security/page-header';
@@ -26,7 +27,17 @@ const TAB_ITEMS: { value: SettingsTab; label: string }[] = [
 ];
 
 const SettingsPage: React.FC = () => {
-  const [tab, setTab] = useState<SettingsTab>('users');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const tab: SettingsTab = isSettingsTab(tabParam ?? '') ? (tabParam as SettingsTab) : 'users';
+  const setTab = useCallback(
+    (next: SettingsTab): void => {
+      const params = new URLSearchParams(searchParams);
+      params.set('tab', next);
+      setSearchParams(params, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
   const thresholdDraft = useThresholdDraft();
   const { errors } = thresholdDraft;
 
@@ -82,18 +93,22 @@ const SettingsPage: React.FC = () => {
           <ThresholdsTab
             draft={thresholdDraft.draft}
             errors={thresholdDraft.errors}
+            dirty={thresholdDraft.isDirty}
             setField={thresholdDraft.setField}
             save={thresholdDraft.save}
+            reset={thresholdDraft.reset}
           />
         </TabsContent>
         <TabsContent value="notify">
           <NotificationTab
             draft={thresholdDraft.draft}
             errors={thresholdDraft.errors}
+            dirty={thresholdDraft.isDirty}
             setField={thresholdDraft.setField}
             toggleNotifyRole={thresholdDraft.toggleNotifyRole}
             setEscalateTo={thresholdDraft.setEscalateTo}
             save={thresholdDraft.save}
+            reset={thresholdDraft.reset}
           />
         </TabsContent>
       </Tabs>

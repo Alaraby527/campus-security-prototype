@@ -244,7 +244,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
               aria-expanded={voiceOpen}
             >
               <Mic />
-              按住说话
+              语音转写
             </Button>
           </div>
 

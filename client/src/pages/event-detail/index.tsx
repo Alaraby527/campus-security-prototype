@@ -54,6 +54,10 @@ const EventDetailPage: React.FC = () => {
     tone: detectionToneOf(event.type),
     confidence: event.confidence,
   };
+  const isLive =
+    event.status === 'pending' ||
+    event.status === 'observing' ||
+    event.status === 'dispatched';
 
   return (
     <div className="space-y-5 rise">
@@ -88,8 +92,10 @@ const EventDetailPage: React.FC = () => {
             subtitle={event.source}
             extra={
               <span className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                <span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-status-l3" />
-                实时回传
+                {isLive ? (
+                  <span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-status-l3" />
+                ) : null}
+                {isLive ? '实时回传' : '证据定格'}
               </span>
             }
           >
@@ -98,7 +104,7 @@ const EventDetailPage: React.FC = () => {
                 event={event}
                 detection={detection}
                 timestamp={dateTimeOf(event.updatedAt)}
-                live
+                live={isLive}
                 className="h-[280px] w-full"
               />
 

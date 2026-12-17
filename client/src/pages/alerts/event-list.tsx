@@ -37,7 +37,10 @@ const EventRow: React.FC<{
 
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="truncate text-[13px] font-medium">
+        <span
+          className="truncate text-[13px] font-medium"
+          title={`${campusName} · ${event.buildingName} · ${event.areaName}`}
+        >
           {campusName} · {event.buildingName} · {event.areaName}
         </span>
         <span className="rounded-sm border border-border px-1.5 text-[10px] text-muted-foreground tnum">
@@ -50,11 +53,14 @@ const EventRow: React.FC<{
           </span>
         ) : null}
       </div>
-      <p className="mt-1 truncate text-[11px] text-muted-foreground">
+      <p className="mt-1 truncate text-[11px] text-muted-foreground" title={event.triggerReason}>
         {event.triggerReason}
       </p>
       {event.falseAlarmReason ? (
-        <p className="mt-1 truncate text-[11px] text-muted-foreground">
+        <p
+          className="mt-1 truncate text-[11px] text-muted-foreground"
+          title={`误报原因：${event.falseAlarmReason}`}
+        >
           误报原因：
           <span className="text-foreground/80">{event.falseAlarmReason}</span>
         </p>

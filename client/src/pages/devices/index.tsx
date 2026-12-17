@@ -107,6 +107,9 @@ const DevicesPage: React.FC = () => {
   const processingWorkOrders: number = campusDevices.filter(
     (device) => device.workOrder?.status === 'processing',
   ).length;
+  const noWorkOrderCount: number = campusDevices.filter(
+    (device) => isAbnormal(device.status) && !device.workOrder,
+  ).length;
   const onlineRate: string = campusDevices.length
     ? ((onlineCount / campusDevices.length) * 100).toFixed(1)
     : '0.0';
@@ -180,7 +183,11 @@ const DevicesPage: React.FC = () => {
           label="待处理工单"
           value={pendingWorkOrders}
           unit="单"
-          hint={`其中 ${processingWorkOrders} 单处理中`}
+          hint={
+            noWorkOrderCount > 0
+              ? `其中 ${processingWorkOrders} 单处理中 · 另有 ${noWorkOrderCount} 台异常待建单`
+              : `其中 ${processingWorkOrders} 单处理中`
+          }
           icon={<ClipboardList className="size-3.5" />}
         />
       </div>

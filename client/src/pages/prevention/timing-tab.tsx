@@ -103,7 +103,7 @@ const TimingTab: React.FC = () => {
     <div className="space-y-4">
       <Panel
         title="重点时段提醒"
-        subtitle="按上方聚合数据推导的历史告警数与风险等级，用于排班与定点值守"
+        subtitle="按当前校区历史告警与演练加权推导，用于排班与定点值守，不含误报"
         extra={
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-muted-foreground">集会时段</span>

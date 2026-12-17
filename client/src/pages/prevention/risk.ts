@@ -115,6 +115,8 @@ export const buildRiskModel = ({
       ? null
       : campuses.find((campus) => campus.id === campusId) ?? null;
 
+  const scoredEvents = events.filter((event) => event.status !== 'false_alarm');
+
   const buildings: string[] = [];
   const pushBuilding = (name: string): void => {
     if (name && !buildings.includes(name)) buildings.push(name);
@@ -123,7 +125,7 @@ export const buildRiskModel = ({
   if (scopedCampus) {
     scopedCampus.buildings.forEach((building) => pushBuilding(building.name));
   }
-  events.forEach((event) => pushBuilding(event.buildingName));
+  scoredEvents.forEach((event) => pushBuilding(event.buildingName));
   if (!scopedCampus) {
     campuses.forEach((campus) =>
       campus.buildings.forEach((building) => pushBuilding(building.name)),
@@ -148,7 +150,7 @@ export const buildRiskModel = ({
 
   const latestByBuilding = new Map<string, SecurityEvent>();
 
-  events.forEach((event) => {
+  scoredEvents.forEach((event) => {
     const bucket = bucketIndexOfDate(event.createdAt);
     const cell = cellMap.get(cellKey(event.buildingName, bucket));
     if (cell) {
@@ -232,7 +234,7 @@ export const buildRiskModel = ({
     maxScore: maxScore > 0 ? maxScore : 1,
     buckets,
     buildingSummaries,
-    totalEvents: events.length,
+    totalEvents: scoredEvents.length,
   };
 };
 
