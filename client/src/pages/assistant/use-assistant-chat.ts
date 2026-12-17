@@ -1,16 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
-import { capabilityClient } from '@lark-apaas/client-toolkit';
 import { toast } from 'sonner';
 
-import type { CampusSecurityAiAssistantOneInput } from '@shared/plugin-types';
-
-import {
-  PLUGIN_ACTION_KEY,
-  PLUGIN_INSTANCE_ID,
-  buildPrompt,
-  type AssistantRequestContext,
-  type Citation,
-} from './assistant-context';
+import type { AssistantRequestContext, Citation } from './assistant-context';
 
 export type ChatRole = 'user' | 'assistant';
 export type ChatStatus = 'streaming' | 'done' | 'error';
@@ -35,45 +26,54 @@ export interface AssistantChat {
   retry: (messageId: string) => void;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
-const hasAsyncIterator = (value: unknown): value is AsyncIterable<unknown> =>
-  isRecord(value) && Symbol.asyncIterator in value;
+/**
+ * 独立预览版不调用外部大模型：基于传入的事件数据与预案知识库，
+ * 按「结论 → 依据 → 处置步骤 → 引用」拼出一段本地演示回答。
+ */
+const buildLocalAnswer = (
+  question: string,
+  context: AssistantRequestContext,
+): string => {
+  const eventLines = context.alertData
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+  const planBlocks = context.knowledgeSummary
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .slice(0, 2);
+  const citeLine =
+    context.citations.map((c) => `${c.label}（${c.id}）`).join('、') ||
+    '暂无匹配的预案条目';
 
-const readChunkText = (chunk: unknown): string => {
-  if (typeof chunk === 'string') return chunk;
-  if (!isRecord(chunk)) return '';
-  const content = chunk.content;
-  if (typeof content === 'string') return content;
-  const response = chunk.response;
-  return typeof response === 'string' ? response : '';
-};
-
-/** 插件可能直接返回流，也可能返回 { output: 流 }，取流前统一归一化。 */
-const toChunkStream = async (
-  raw: unknown,
-): Promise<AsyncIterable<unknown> | null> => {
-  let value: unknown = raw;
-  if (isRecord(value) && typeof value.then === 'function') {
-    value = await value;
+  const lines: string[] = [];
+  lines.push(
+    `【结论】针对「${question}」，${context.eventId ? `建议先围绕关联事件 ${context.eventId} 完成确认、广播与派单` : '建议先核对近期事件，再按预案完成确认、广播与派单'}。`,
+  );
+  lines.push(
+    '（说明：当前为独立源码预览版，以下内容为基于事件数据与预案知识库生成的本地演示回答，不调用外部大模型。）',
+  );
+  if (eventLines.length > 0) {
+    lines.push('', context.eventId ? '【关联事件】' : '【近期事件】', ...eventLines);
   }
-  if (hasAsyncIterator(value)) return value;
-  if (isRecord(value) && 'output' in value) {
-    const inner = value.output;
-    if (isRecord(inner) && typeof inner.then === 'function') {
-      const resolved: unknown = await inner;
-      if (hasAsyncIterator(resolved)) return resolved;
-      return null;
-    }
-    if (hasAsyncIterator(inner)) return inner;
+  if (planBlocks.length > 0) {
+    lines.push('', '【预案依据】', ...planBlocks);
   }
-  return null;
-};
-
-const readErrorMessage = (error: unknown): string => {
-  if (error instanceof Error && error.message.trim()) return error.message;
-  return '助手服务暂时不可用';
+  lines.push(
+    '',
+    '【建议处置步骤】',
+    '1. 在告警中心核对事件等级、位置与 VLM 复核结论，必要时选择误报并记录原因。',
+    '2. 确认后一键播报对应楼栋广播词，并派单给同校区最近的在线巡检保安。',
+    '3. 在事件详情跟踪到场打卡、拍照/语音回传与处置节点，确认安全后消警归档。',
+    '',
+    `【引用】${citeLine}`,
+  );
+  return lines.join('\n');
 };
 
 export const useAssistantChat = (): AssistantChat => {
@@ -110,32 +110,12 @@ export const useAssistantChat = (): AssistantChat => {
       };
       setMessages((prev) => [...prev, placeholder]);
 
-      const input: CampusSecurityAiAssistantOneInput = {
-        user_question: buildPrompt(
-          question,
-          context.alertData,
-          context.knowledgeSummary,
-        ),
-        alert_data: context.alertData,
-        knowledge_summary: context.knowledgeSummary,
-      };
-
       let collected = '';
-
       try {
-        const raw: unknown = capabilityClient
-          .load(PLUGIN_INSTANCE_ID)
-          .callStream(PLUGIN_ACTION_KEY, input);
-        const stream = await toChunkStream(raw);
-        if (!stream) {
-          throw new Error('助手服务返回了无法识别的数据流');
-        }
-
-        for await (const chunk of stream) {
+        const answer = buildLocalAnswer(question, context);
+        for (const char of answer) {
           if (cancelRef.current) break;
-          const text = readChunkText(chunk);
-          if (!text) continue;
-          collected += text;
+          collected += char;
           setMessages((prev) =>
             prev.map((message) =>
               message.id === assistantId
@@ -143,12 +123,10 @@ export const useAssistantChat = (): AssistantChat => {
                 : message,
             ),
           );
+          await sleep(8);
         }
 
         const stopped = cancelRef.current;
-        if (!stopped && collected.trim().length === 0) {
-          throw new Error('助手未返回内容，请重试');
-        }
         setMessages((prev) =>
           prev.map((message) =>
             message.id === assistantId
@@ -157,7 +135,10 @@ export const useAssistantChat = (): AssistantChat => {
           ),
         );
       } catch (error) {
-        const message = readErrorMessage(error);
+        const message =
+          error instanceof Error && error.message.trim()
+            ? error.message
+            : '助手服务暂时不可用';
         setMessages((prev) =>
           prev.map((item) =>
             item.id === assistantId

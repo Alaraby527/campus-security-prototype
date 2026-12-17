@@ -7,9 +7,8 @@
 ## 文档与链接
 
 - **在线预览**：https://alaraby527.github.io/campus-security-prototype/
-- 产品 PRD：[docs/PRD.md](docs/PRD.md)（同步自飞书文档《校园与园区智能安防系统 PRD（V1.0）》，飞书修订版本 59）
+- 产品 PRD：[docs/PRD.md](docs/PRD.md)（同步自飞书文档《校园与园区智能安防系统 PRD（V1.0）》，飞书修订版本 68）
 - 在线 PRD：https://ocnoxlehf0e4.feishu.cn/docx/QvXHdjhvLo0o8vxEybQc9XQXnme
-- 妙搭原型：https://ocnoxlehf0e4.doubaoapps.com/app/app_17m4mz23qzu
 
 > 修改代码并 push 到 `main` 后，GitHub Actions 会自动重新构建并更新在线预览（约 1 分钟）。队友协作可在仓库 Settings → Collaborators 中添加，或 fork 后提 PR。
 
@@ -34,43 +33,35 @@
 
 ## 本地运行
 
-环境要求：Node.js ≥ 22.18.0、npm ≥ 10。
+环境要求：Node.js ≥ 20、npm ≥ 10。项目为纯前端 Vite + React 静态站点，不依赖妙搭平台或后端服务。
 
 ```bash
 npm install
-npm run dev
+npm run dev      # 本地开发预览 http://localhost:5173
+npm run build    # 生产构建，产物在 dist/
+npm run preview  # 预览构建产物
 ```
 
-常用脚本：
-
-| 命令 | 作用 |
-| --- | --- |
-| `npm run dev:client` | 只启动前端（Vite） |
-| `npm run dev:server` | 只启动后端（NestJS watch，原型无业务接口） |
-| `npm run type:check` | 前后端类型检查 |
-| `npm run lint` | 代码检查（含 oxlint） |
-| `npm run build:prod` | 生产构建 |
-
-> 说明：依赖中的 `@lark-apaas/*` 为平台私有包，脱离妙搭平台安装和启动可能受限；智能助手页面依赖平台插件实例，在平台外没有对应凭证时无法调用，其余页面与交互不受影响。
+部署：push 到 `main` 后，GitHub Actions 自动执行 `npm run build` 并发布到 GitHub Pages（含 `404.html` 路由回退），约 1 分钟生效，无需手动构建或上传。
 
 ## 目录结构
 
 ```
+index.html            # Vite 入口
 client/
+  public/             # favicon 等静态资源
   src/
     pages/            # 11 个页面
     components/
       security/       # 安防领域共享组件（告警徽章、摄像头画面等）
-      business-ui/    # 平台预置业务组件
       ui/             # shadcn 基础组件
     store/            # 唯一数据源（types / demo-data / app-store / labels）
-server/               # 模板骨架与智能助手插件声明（无业务接口）
-shared/               # 共享类型
-scripts/              # 开发、构建、检查脚本
+docs/                 # PRD 与流程图
+vite.config.ts        # Vite 配置（base 由 CLIENT_BASE_PATH 控制）
 ```
 
 ## 数据与边界说明
 
 - 业务状态由 `client/src/store/` 统一管理，`localStorage` key 为 `campus-safety-state-v1`，「系统管理 → 重置演示数据」可恢复种子数据。
 - 本仓库为产品原型，不构成生产交付；不替代法定消防系统，也不自动拨打 119 / 120。
-- 语音上报为「模拟录音 + 文字转写」的原型形态。
+- 语音上报为「模拟录音 + 文字转写」的原型形态；智能助手为基于事件与预案数据的本地演示回答，不调用外部大模型。

@@ -1,10 +1,17 @@
-@import url("https://miaoda.feishu.cn/fonts/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap");
-@import '@lark-apaas/client-toolkit/lib/index.css';
+@import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "./tailwind-theme.css";
 @import "./typography.css";
 
+@source "./**/*.{ts,tsx}";
 @config "../../tailwind.config.ts";
+
+@layer base {
+  * {
+    border-color: var(--border);
+    outline-color: var(--ring);
+  }
+}
 
 html,
 body,
@@ -110,10 +117,3 @@ body {
   }
 }
 
-/* 隐藏 client-toolkit 注入的「豆包工作 / 妙搭生成」角标 */
-[data-custom-element="doubao-watermark"],
-[data-custom-element="doubao-watermark-mobile"],
-[data-custom-element="miaoda-watermark"],
-[data-custom-element="miaoda-watermark-mobile"] {
-  display: none !important;
-}

@@ -1,36 +1,42 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 
-import { AppContainer } from '@lark-apaas/client-toolkit/components/AppContainer';
-import { ErrorRender } from '@lark-apaas/client-toolkit/components/ErrorRender';
-
 import RoutesComponent from './app.tsx';
 import './index.css';
-import { createPortal } from 'react-dom';
 import { Toaster } from '@client/src/components/ui/sonner';
 
-const CLIENT_BASE_PATH = process.env.CLIENT_BASE_PATH || '/';
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
-const MainApp = () => {
-  return (
-    <BrowserRouter basename={CLIENT_BASE_PATH}>
-      <AppContainer defaultTheme="light">
-        <ErrorBoundary
-          fallbackRender={({ error, resetErrorBoundary }) => (
-            <ErrorRender
-              error={error as Error}
-              resetErrorBoundary={resetErrorBoundary}
-            />
-          )}
-        >
-          <RoutesComponent />
-          {createPortal(<Toaster />, document.body)}
-        </ErrorBoundary>
-      </AppContainer>
-    </BrowserRouter>
-  );
-};
+const ErrorFallback = ({
+  error,
+  resetErrorBoundary,
+}: {
+  error: Error;
+  resetErrorBoundary: () => void;
+}) => (
+  <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center">
+    <p className="text-base font-medium">页面出错了</p>
+    <p className="max-w-md text-sm text-muted-foreground">{error.message}</p>
+    <button
+      type="button"
+      className="rounded-md border border-border px-3 py-1.5 text-sm"
+      onClick={resetErrorBoundary}
+    >
+      重试
+    </button>
+  </div>
+);
+
+const MainApp = () => (
+  <BrowserRouter basename={basename}>
+    <ErrorBoundary fallbackRender={ErrorFallback}>
+      <RoutesComponent />
+      {createPortal(<Toaster />, document.body)}
+    </ErrorBoundary>
+  </BrowserRouter>
+);
 
 createRoot(document.getElementById('root')!).render(<MainApp />);

@@ -28,19 +28,21 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Build client
+      - name: Build static site
         env:
           CLIENT_BASE_PATH: /campus-security-prototype/
-        run: npm run build:client
+        run: npm run build
 
-      - name: Prepare Pages output
-        run: node scripts/prepare-pages.mjs
+      - name: Prepare fallback
+        run: |
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
 
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: dist
 
   deploy:
     needs: build
