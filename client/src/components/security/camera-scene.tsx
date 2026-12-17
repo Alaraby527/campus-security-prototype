@@ -251,7 +251,7 @@ export const CameraScene: React.FC<CameraSceneProps> = ({
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-md border border-border/70 bg-[#0a1214]',
+        'relative overflow-hidden rounded-md border border-border/70 bg-[#0b1220]',
         className,
       )}
     >

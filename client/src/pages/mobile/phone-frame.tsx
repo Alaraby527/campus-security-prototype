@@ -20,7 +20,7 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({ children, className }) =
 
   return (
     <div className={cn('mx-auto w-full max-w-[375px]', className)}>
-      <div className="relative rounded-[36px] border border-border bg-card p-2.5 shadow-[0_28px_70px_-34px_rgba(0_0_0_0.95)]">
+      <div className="relative rounded-[36px] border border-border bg-card p-2.5 shadow-[0_28px_70px_-34px_rgba(15_23_42_0.35)]">
         <div className="relative flex h-[812px] max-h-[calc(100vh-200px)] min-h-[520px] flex-col overflow-hidden rounded-[28px] border border-border/70 bg-background">
           <div className="pointer-events-none absolute left-1/2 top-1.5 z-20 h-5 w-28 -translate-x-1/2 rounded-full border border-border/60 bg-card" />
 

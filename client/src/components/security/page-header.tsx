@@ -22,7 +22,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     )}
   >
     <div className="min-w-0">
-      <h1 className="font-display text-[24px] font-semibold leading-tight tracking-tight">
+      <h1 className="font-display text-[24px] font-semibold leading-tight tracking-tight text-foreground">
         {title}
       </h1>
       {description ? (
@@ -45,7 +45,7 @@ export const Panel: React.FC<{
 }> = ({ title, subtitle, extra, children, className, bodyClassName }) => (
   <section
     className={cn(
-      'flex flex-col overflow-hidden rounded-lg border border-border bg-card',
+      'flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm',
       className,
     )}
   >

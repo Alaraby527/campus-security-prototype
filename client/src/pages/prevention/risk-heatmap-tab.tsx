@@ -12,7 +12,7 @@ import { useAppStore } from '@/store/app-store';
 
 import { buildRiskModel, TIME_BUCKETS } from './risk';
 
-const RISK_COLORS: string[] = ['#16323c', '#2fd3a0', '#f5b441', '#ff5a4e'];
+const RISK_COLORS: string[] = ['#E8F1FE', '#7DD3FC', '#34D399', '#F59E0B', '#EF4444'];
 
 const RiskHeatmapTab: React.FC = () => {
   const { state, campuses } = useAppStore();
@@ -64,7 +64,7 @@ const RiskHeatmapTab: React.FC = () => {
         data: TIME_BUCKETS.map((bucket) => `${bucket.label}`),
         splitArea: { show: true },
         axisTick: { show: false },
-        axisLine: { lineStyle: { color: '#2a3a42' } },
+        axisLine: { lineStyle: { color: '#CBD5E1' } },
         axisLabel: { fontSize: 11 },
       },
       yAxis: {
@@ -72,7 +72,7 @@ const RiskHeatmapTab: React.FC = () => {
         data: model.buildings,
         splitArea: { show: true },
         axisTick: { show: false },
-        axisLine: { lineStyle: { color: '#2a3a42' } },
+        axisLine: { lineStyle: { color: '#CBD5E1' } },
         axisLabel: { fontSize: 11 },
       },
       visualMap: {
@@ -83,7 +83,7 @@ const RiskHeatmapTab: React.FC = () => {
         left: 'center',
         bottom: 0,
         text: ['高风险', '低风险'],
-        textStyle: { fontSize: 11, color: '#9fb3bd' },
+        textStyle: { fontSize: 11, color: '#64748B' },
         inRange: { color: RISK_COLORS },
       },
       series: [
@@ -94,6 +94,7 @@ const RiskHeatmapTab: React.FC = () => {
           label: {
             show: true,
             fontSize: 10,
+            color: '#334155',
             formatter: (params: CallbackDataParams) => {
               const value = Array.isArray(params.value)
                 ? Number(params.value[2])
@@ -142,7 +143,7 @@ const RiskHeatmapTab: React.FC = () => {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
         <span>横轴：6 个时段桶</span>
         <span>纵轴：校区楼栋</span>
-        <span>色阶：深青 → 应急绿 → 琥珀 → 告警红</span>
+        <span>色阶：浅蓝 → 青 → 应急绿 → 琥珀 → 告警红</span>
       </div>
     </Panel>
   );

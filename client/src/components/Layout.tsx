@@ -117,7 +117,7 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   return (
     <div className="flex h-full flex-col bg-sidebar">
       <div className="flex items-center gap-2.5 border-b border-sidebar-border px-4 py-4">
-        <span className="flex size-9 items-center justify-center rounded-md border border-primary/40 bg-primary/10 text-primary">
+        <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-info text-white shadow-sm">
           <Shield className="size-5" />
         </span>
         <div className="min-w-0">
@@ -147,7 +147,7 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
                       cn(
                         'group relative flex items-center gap-2.5 rounded-md px-2 py-2 text-[13px] transition-colors',
                         isActive
-                          ? 'bg-sidebar-accent text-primary'
+                          ? 'bg-gradient-to-r from-sidebar-accent to-sidebar-accent/40 font-medium text-primary shadow-xs'
                           : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground',
                       )
                     }
@@ -178,7 +178,7 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
       </nav>
 
       <div className="border-t border-sidebar-border px-3 py-3">
-        <div className="rounded-md border border-sidebar-border bg-background/40 p-2.5">
+        <div className="rounded-xl border border-primary/15 bg-gradient-to-br from-primary/[0.06] to-info/[0.05] p-2.5">
           <div className="flex items-center gap-2 text-[11px]">
             <span className="relative flex h-1.5 w-1.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-status-online opacity-60" />
@@ -259,7 +259,7 @@ export const Layout: React.FC = () => {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-[236px]">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background/90 px-3 backdrop-blur-md sm:px-4 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card/80 px-3 backdrop-blur-md sm:px-4 lg:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -277,7 +277,7 @@ export const Layout: React.FC = () => {
             </p>
           </div>
 
-          <div className="ml-2 hidden items-center gap-1.5 rounded-sm border border-border/70 bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground tnum md:flex">
+          <div className="ml-2 hidden items-center gap-1.5 rounded-md border border-primary/15 bg-primary/[0.05] px-2 py-1 text-[11px] text-muted-foreground tnum md:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-status-online" />
             {formatClock(now)}
           </div>
@@ -374,7 +374,7 @@ export const Layout: React.FC = () => {
                   className="flex items-center gap-2 rounded-md border border-transparent px-1.5 py-1 transition-colors hover:border-border hover:bg-accent"
                   aria-label="用户与角色菜单"
                 >
-                  <span className="flex size-7 items-center justify-center rounded-full bg-primary/15 text-[11px] font-medium text-primary">
+                  <span className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-primary to-info text-[11px] font-medium text-white shadow-xs">
                     {currentUser.name.slice(0, 1)}
                   </span>
                   <span className="hidden text-left sm:block">
@@ -437,7 +437,7 @@ export const Layout: React.FC = () => {
           <Outlet />
         </main>
 
-        <footer className="border-t border-border/60 px-4 py-3 text-[10px] text-muted-foreground/70 lg:px-6">
+        <footer className="border-t border-border/70 bg-card/50 px-4 py-3 text-[10px] text-muted-foreground lg:px-6">
           <div className="mx-auto flex max-w-[1560px] flex-wrap items-center gap-x-4 gap-y-1">
             <span className="flex items-center gap-1.5">
               <Radio className="size-3" />

@@ -8,7 +8,7 @@ import type { SecurityEvent } from '@/store/types';
 import { dayLabelOf } from './helpers';
 
 const DAY_MS = 86400000;
-const LINE_COLOR = '#3fb8f5';
+const LINE_COLOR = '#2563EB';
 
 interface TrendChartPanelProps {
   events: SecurityEvent[];

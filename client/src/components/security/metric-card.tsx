@@ -31,10 +31,10 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-lg border bg-card p-4 transition-colors duration-200',
+        'relative overflow-hidden rounded-xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
         accent
-          ? 'border-primary/35 bg-primary/[0.06] hover:border-primary/55'
-          : 'border-border hover:border-border/80 hover:bg-accent/40',
+          ? 'border-primary/30 bg-gradient-to-br from-primary/[0.09] via-card to-info/[0.07] hover:border-primary/50'
+          : 'border-border bg-card hover:border-primary/30',
       )}
       data-ai-section-type="card-stat"
     >
@@ -44,15 +44,15 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           className={cn(
             'flex size-7 items-center justify-center rounded-sm border',
             accent
-              ? 'border-primary/40 bg-primary/10 text-primary'
-              : 'border-border bg-muted/60 text-muted-foreground',
+              ? 'border-primary/30 bg-gradient-to-br from-primary to-info text-white shadow-sm'
+              : 'border-primary/15 bg-primary/[0.07] text-primary',
           )}
         >
           {icon}
         </span>
       </div>
       <div className="mt-3 flex items-baseline gap-1.5">
-        <span className="font-display text-[32px] font-semibold leading-none tnum">
+        <span className="font-display text-[32px] font-semibold leading-none tracking-tight text-foreground tnum">
           {value}
         </span>
         {unit ? (

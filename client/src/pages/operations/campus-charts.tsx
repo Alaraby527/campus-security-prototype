@@ -5,8 +5,8 @@ import type { EChartsOption } from 'echarts';
 import { Panel } from '@/components/security/page-header';
 import type { CampusStat, ResponseTrend } from './metrics';
 
-const ALERT_COLOR = '#3fb8f5';
-const FALSE_ALARM_COLOR = '#f5b441';
+const ALERT_COLOR = '#2563EB';
+const FALSE_ALARM_COLOR = '#F59E0B';
 
 interface CampusChartsProps {
   stats: CampusStat[];

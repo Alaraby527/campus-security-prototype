@@ -80,12 +80,13 @@ const LoginPage: React.FC = () => {
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[1.1fr_0.9fr]">
       <section className="relative hidden overflow-hidden border-r border-border lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div className="tech-grid pointer-events-none absolute inset-0 opacity-40" />
-        <div className="pointer-events-none absolute -left-24 top-1/3 h-[420px] w-[420px] rounded-full bg-primary/[0.07] blur-3xl" />
+        <div className="tech-grid pointer-events-none absolute inset-0 opacity-80" />
+        <div className="pointer-events-none absolute -left-24 top-1/3 h-[420px] w-[420px] rounded-full bg-primary/[0.12] blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 bottom-0 h-[360px] w-[360px] rounded-full bg-info/[0.12] blur-3xl" />
 
         <div className="relative">
           <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-md border border-primary/40 bg-primary/10 text-primary">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-info text-white shadow-sm">
               <ShieldCheck className="size-5" />
             </span>
             <div>
@@ -164,7 +165,7 @@ const LoginPage: React.FC = () => {
         <div className="w-full max-w-[380px]">
           <div className="lg:hidden">
             <div className="mb-8 flex items-center gap-2.5">
-              <span className="flex size-9 items-center justify-center rounded-md border border-primary/40 bg-primary/10 text-primary">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-info text-white shadow-sm">
                 <ShieldCheck className="size-5" />
               </span>
               <p className="text-sm font-semibold">校园安防智能预警平台</p>

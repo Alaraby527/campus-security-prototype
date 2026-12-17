@@ -23,6 +23,13 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   -webkit-font-smoothing: antialiased;
+  background-image:
+    radial-gradient(1100px 420px at 12% -10%, hsl(221 83% 53% / 0.10), transparent 62%),
+    radial-gradient(900px 380px at 92% 0%, hsl(189 94% 43% / 0.09), transparent 60%),
+    linear-gradient(to right, hsl(214 45% 88% / 0.42) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(214 45% 88% / 0.42) 1px, transparent 1px);
+  background-size: auto, auto, 32px 32px, 32px 32px;
+  background-attachment: fixed;
 }
 
 .tnum {
@@ -45,24 +52,25 @@ body {
     to bottom,
     rgba(0, 0, 0, 0) 0px,
     rgba(0, 0, 0, 0) 2px,
-    rgba(0, 0, 0, 0.18) 3px,
-    rgba(0, 0, 0, 0.18) 4px
+    rgba(0, 0, 0, 0.10) 3px,
+    rgba(0, 0, 0, 0.10) 4px
   );
 }
 
 .grid-field,
 .tech-grid {
   background-image:
-    linear-gradient(to right, hsl(190 22% 24% / 0.45) 1px, transparent 1px),
-    linear-gradient(to bottom, hsl(190 22% 24% / 0.45) 1px, transparent 1px);
+    linear-gradient(to right, hsl(214 45% 70% / 0.38) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(214 45% 70% / 0.38) 1px, transparent 1px);
   background-size: 32px 32px;
   mask-image: radial-gradient(ellipse at center, #000 40%, transparent 78%);
 }
 
 .panel-glow {
   box-shadow:
-    0 0 0 1px hsl(164 62% 44% / 0.16),
-    0 12px 32px -16px hsl(0 0% 0% / 0.8);
+    0 0 0 1px hsl(221 83% 53% / 0.12),
+    0 18px 40px -20px hsl(221 83% 53% / 0.35),
+    0 2px 8px -2px hsl(222 47% 11% / 0.06);
 }
 
 @keyframes rise {
@@ -82,13 +90,13 @@ body {
 
 @keyframes pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 hsl(5 76% 58% / 0.5);
+    box-shadow: 0 0 0 0 hsl(0 78% 55% / 0.45);
   }
   70% {
-    box-shadow: 0 0 0 7px hsl(5 76% 58% / 0);
+    box-shadow: 0 0 0 7px hsl(0 78% 55% / 0);
   }
   100% {
-    box-shadow: 0 0 0 0 hsl(5 76% 58% / 0);
+    box-shadow: 0 0 0 0 hsl(0 78% 55% / 0);
   }
 }
 
