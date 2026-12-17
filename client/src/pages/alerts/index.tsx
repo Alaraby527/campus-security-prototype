@@ -121,6 +121,9 @@ const AlertsPage: React.FC = () => {
       pending: countBy('pending'),
       observing: countBy('observing'),
       dispatched: countBy('dispatched'),
+      active: visibleEvents.filter((event) =>
+        ['pending', 'observing', 'dispatched'].includes(event.status),
+      ).length,
       closedToday: metrics.closedCount,
     };
   }, [visibleEvents, metrics.closedCount]);
@@ -148,7 +151,7 @@ const AlertsPage: React.FC = () => {
     <div className="space-y-5">
       <PageHeader
         title="告警中心"
-        description="有告警先看「待处理」，点开照着上面的步骤做就行。"
+        description="有告警先看「待处置」，点开照着上面的步骤做就行。"
       >
         <Button
           variant="outline"
@@ -164,20 +167,20 @@ const AlertsPage: React.FC = () => {
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatBlock
+            label="待处置"
+            hint="没处理完的都在下面"
+            value={stats.active}
+            tone="text-status-pending"
+            active={filters.status === 'active'}
+            onClick={() => toggleStatus('active')}
+          />
+          <StatBlock
             label="待处理"
             hint="还没确认的，点开看看"
             value={stats.pending}
-            tone="text-status-pending"
+            tone="text-status-l2"
             active={filters.status === 'pending'}
             onClick={() => toggleStatus('pending')}
-          />
-          <StatBlock
-            label="先记下"
-            hint="不严重，先存着，不用管"
-            value={stats.observing}
-            tone="text-info"
-            active={filters.status === 'observing'}
-            onClick={() => toggleStatus('observing')}
           />
           <StatBlock
             label="处理中"

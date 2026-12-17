@@ -69,6 +69,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">全部状态</SelectItem>
+            <SelectItem value="active">待处置（未完成）</SelectItem>
             {STATUS_ORDER.map((status) => (
               <SelectItem key={status} value={status}>
                 {STATUS_LABELS[status]}

@@ -113,7 +113,7 @@ export const matchPlan = (
 export interface EventFilters {
   level: 'all' | AlarmLevel;
   type: 'all' | EventType;
-  status: 'all' | EventStatus;
+  status: 'all' | 'active' | EventStatus;
   keyword: string;
   todayClosed: boolean;
 }
@@ -151,7 +151,13 @@ export const filterEvents = (
   return events.filter((event) => {
     if (filters.level !== 'all' && event.level !== filters.level) return false;
     if (filters.type !== 'all' && event.type !== filters.type) return false;
-    if (filters.status !== 'all' && event.status !== filters.status) return false;
+    if (filters.status === 'active') {
+      if (!['pending', 'observing', 'dispatched'].includes(event.status)) {
+        return false;
+      }
+    } else if (filters.status !== 'all' && event.status !== filters.status) {
+      return false;
+    }
     if (filters.todayClosed) {
       const closed = event.status === 'cleared' || event.status === 'closed';
       if (!closed || !isTodayIso(event.createdAt)) return false;

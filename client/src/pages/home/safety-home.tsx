@@ -115,10 +115,11 @@ export const SafetyHomePage: React.FC = () => {
           icon={<Siren className="size-3.5" />}
         />
         <MetricCard
+          to="/alerts?status=active"
           label="待确认 / 处置中"
           value={metrics.pendingCount}
           unit="条"
-          hint="需要关注的事件"
+          hint="需要关注的事件，点开看列表"
           icon={<ShieldAlert className="size-3.5" />}
         />
         <MetricCard
