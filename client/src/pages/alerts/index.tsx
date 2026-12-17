@@ -43,7 +43,7 @@ const StatBlock: React.FC<{
 );
 
 const AlertsPage: React.FC = () => {
-  const { visibleEvents, campuses, state, metrics, setActiveCampus, eventById } =
+  const { visibleEvents, campuses, state, metrics, setActiveCampus } =
     useAppStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const filters: EventFilters = {
@@ -90,7 +90,7 @@ const AlertsPage: React.FC = () => {
 
   const focusId = searchParams.get('focus');
   const focusEvent: SecurityEvent | undefined = focusId
-    ? eventById(focusId)
+    ? visibleEvents.find((event) => event.id === focusId)
     : undefined;
 
   const filteredEvents = useMemo(

@@ -1,10 +1,10 @@
 import { ROLE_HOME_PATH } from '@/store/labels';
-import type { Role } from '@/store/types';
+import type { AppUser, PatrolTask, Role, SecurityEvent } from '@/store/types';
 
 export const ROLE_HOME: Record<Role, string> = ROLE_HOME_PATH;
 
 export const ROLE_HOME_LABEL: Record<Role, string> = {
-  patrol: '我的任务',
+  patrol: '我的巡检任务',
   safety: '校园安全工作台',
   ops: '多校区运营',
 };
@@ -37,4 +37,24 @@ export const canAccess = (role: Role, pathname: string): boolean => {
   return ROLE_ROUTES[role].some((base) =>
     base === '/' ? pathname === '/' : pathname === base || pathname.startsWith(`${base}/`),
   );
+};
+/**
+ * 事件可见范围：保安只能看派给自己的任务关联的事件；
+ * 其他角色只能看当前数据范围（visibleEvents，已按校区权限过滤）里的事件。
+ */
+export const findScopedEvent = (
+  eventId: string | undefined,
+  user: AppUser | null,
+  visibleEvents: SecurityEvent[],
+  allEvents: SecurityEvent[],
+  tasks: PatrolTask[],
+): SecurityEvent | undefined => {
+  if (!eventId || !user) return undefined;
+  if (user.role === 'patrol') {
+    const mine = tasks.some(
+      (task) => task.eventId === eventId && task.patrolId === user.patrolMemberId,
+    );
+    return mine ? allEvents.find((event) => event.id === eventId) : undefined;
+  }
+  return visibleEvents.find((event) => event.id === eventId);
 };

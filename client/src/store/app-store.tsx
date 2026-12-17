@@ -28,6 +28,10 @@ import {
   users,
 } from './demo-data';
 import { ROLE_LABELS, STORAGE_KEY, TYPE_LABELS } from './labels';
+import { getViewMode, isEmbeddedFrame, isSmallScreen } from '@/lib/view-mode';
+
+const isDemoShellHost = (): boolean =>
+  getViewMode() === 'mobile' && !isEmbeddedFrame() && !isSmallScreen();
 import type {
   AppState,
   AppUser,
@@ -513,11 +517,33 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const next = JSON.stringify(state);
+      if (window.localStorage.getItem(STORAGE_KEY) !== next) {
+        window.localStorage.setItem(STORAGE_KEY, next);
+      }
     } catch {
       // storage may be unavailable
     }
   }, [state]);
+
+  // 其他窗口（移动端演示画框 iframe / 另一个标签页）改了数据时同步过来，
+  // 避免两份内存状态互相覆盖 localStorage
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY) return;
+      if (event.newValue === null) {
+        setState(loadState());
+        return;
+      }
+      try {
+        setState(JSON.parse(event.newValue) as AppState);
+      } catch {
+        // ignore malformed payload
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const currentUser = useMemo(
     () => users.find((user) => user.id === state.currentUserId) ?? null,
@@ -555,7 +581,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   useEffect(() => {
-    if (!BRIDGE_ENABLED) return undefined;
+    // 移动端演示外壳只画手机框，识别服务轮询只在画框内的应用里跑一份
+    if (!BRIDGE_ENABLED || isDemoShellHost()) return undefined;
     let cancelled = false;
     let since: string | undefined;
     const knownCampus = new Set(campuses.map((campus) => campus.id));
@@ -1572,6 +1599,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const resetDemo = useCallback(() => {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
+      // 个人助手的对话、执行记录属于演示附属数据，重置时一并清掉，避免旧确认卡残留
+      ['campus-safety-agent-thread-v1', 'campus-safety-agent-audit-v1', 'campus-safety-agent-memory-off-v1'].forEach(
+        (key) => window.localStorage.removeItem(key),
+      );
     } catch {
       // ignore
     }

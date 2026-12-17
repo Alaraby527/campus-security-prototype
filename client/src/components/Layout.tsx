@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   BellRing,
+  Bot,
   Building2,
   Cctv,
   ChevronDown,
@@ -11,13 +11,12 @@ import {
   LayoutDashboard,
   Map as MapIcon,
   Menu,
-  Monitor,
   MonitorPlay,
-  Search,
   Settings2,
   Shield,
   ShieldCheck,
   Siren,
+  ShieldPlus,
   Smartphone,
   Sparkles,
   Zap,
@@ -49,11 +48,12 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { MobileDemoShell } from '@/components/mobile-demo-shell';
 import { SimulationDialog } from '@/components/simulation-dialog';
 import { LevelBadge } from '@/components/security/badges';
 import { useNow } from '@/hooks/use-now';
 import { canAccess, ROLE_HOME } from '@/lib/role-access';
-import { useViewMode } from '@/lib/view-mode';
+import { isEmbeddedFrame, useViewMode } from '@/lib/view-mode';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/app-store';
 import { COMPANY_NAME } from '@/store/demo-data';
@@ -90,8 +90,8 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
         {
           label: '一线执勤',
           items: [
-            { to: '/agent', label: '个人助手', icon: Sparkles },
-            { to: '/mobile', label: '我的任务', icon: ClipboardList, end: true },
+            { to: '/mobile', label: '我的巡检任务', icon: ClipboardList, end: true },
+            { to: '/agent', label: '个人助手', icon: Bot },
             { to: '/map', label: '校园地图', icon: MapIcon },
           ],
         },
@@ -103,7 +103,6 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
           label: '区域运营',
           items: [
             { to: '/operations', label: '多校区运营', icon: Building2 },
-            { to: '/agent', label: '个人助手', icon: Sparkles },
             { to: '/map', label: '校园地图', icon: MapIcon },
             { to: '/devices', label: '设备管理', icon: Cctv },
             {
@@ -123,7 +122,8 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
               icon: Siren,
               badge: metrics.pendingCount,
             },
-            { to: '/assistant', label: '智能助手', icon: Sparkles },
+            { to: '/assistant', label: '智能问答', icon: Sparkles },
+            { to: '/agent', label: '个人助手', icon: Bot },
           ],
         },
         {
@@ -151,14 +151,14 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
             icon: ShieldCheck,
             badge: attendanceBadge || undefined,
           },
-          { to: '/prevention', label: '预防中心', icon: ShieldCheck },
+          { to: '/prevention', label: '预防中心', icon: ShieldPlus },
         ],
       },
       {
         label: '协同与配置',
         items: [
-          { to: '/agent', label: '个人助手', icon: Sparkles },
-          { to: '/assistant', label: '智能助手', icon: Sparkles },
+          { to: '/assistant', label: '智能问答', icon: Sparkles },
+          { to: '/agent', label: '个人助手', icon: Bot },
           {
             to: '/settings?tab=thresholds',
             label: '阈值与通知',
@@ -272,10 +272,10 @@ const NAV_TITLES: { match: (path: string) => boolean; title: string }[] = [
   { match: (path) => path.startsWith('/prevention'), title: '预防中心' },
   { match: (path) => path.startsWith('/attendance'), title: '在岗与巡逻' },
   { match: (path) => path.startsWith('/devices'), title: '设备管理' },
-  { match: (path) => path.startsWith('/assistant'), title: '智能助手' },
+  { match: (path) => path.startsWith('/assistant'), title: '智能问答' },
   { match: (path) => path.startsWith('/operations'), title: '多校区运营' },
   { match: (path) => path.startsWith('/settings'), title: '系统管理' },
-  { match: (path) => path.startsWith('/mobile'), title: '我的任务' },
+  { match: (path) => path.startsWith('/mobile'), title: '我的巡检任务' },
   { match: (path) => path.startsWith('/agent'), title: '个人助手' },
 ];
 
@@ -297,42 +297,12 @@ export const Layout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const now = useNow(1000);
-  const { mode, setMode } = useViewMode();
-  const isMobileMode = mode === 'mobile';
-  const isEmbedded =
-    typeof window !== 'undefined' && window.self !== window.top;
-  const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-  const frameRef = useRef<HTMLIFrameElement>(null);
-  const frameSrcRef = useRef(location.pathname + location.search);
-  const prevMobileShellRef = useRef(false);
-  if (isMobileMode && !isEmbedded && !prevMobileShellRef.current) {
-    frameSrcRef.current = location.pathname + location.search;
-  }
-  prevMobileShellRef.current = isMobileMode && !isEmbedded;
+  const { setMode, isMobileMode, isShellHost } = useViewMode();
+  const isEmbedded = isEmbeddedFrame();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [simOpen, setSimOpen] = useState(false);
 
-  // 移动端演示壳：iframe 内同步路由，切换 PC 时通知外层
-  useEffect(() => {
-    if (isEmbedded || !isMobileMode) return;
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      const data = event.data as { type?: string; path?: string } | null;
-      if (data?.type === 'cs-mobile-route' && typeof data.path === 'string') {
-        navigate(data.path, { replace: true });
-      } else if (data?.type === 'cs-switch-to-pc') {
-        const target = typeof data.path === 'string' ? data.path : '/';
-        setMode('pc');
-        // iframe 内可能切换过角色/业务状态，整页进入 PC 看板，
-        // 让外层从同一份 localStorage 重新初始化，避免父窗口旧状态把路由拦回旧角色首页。
-        window.location.assign(`${basePath}${target}`);
-      }
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [basePath, isEmbedded, isMobileMode, navigate, setMode]);
-
-  // 被嵌套在移动端画框里：路由同步给外层，并响应外层“切换到 PC 看板”
+  // 被嵌套在移动端画框里：响应外层“切换到 PC 看板”，把角色首页告诉外层
   useEffect(() => {
     if (!isEmbedded) return;
     const onMessage = (event: MessageEvent) => {
@@ -350,6 +320,7 @@ export const Layout: React.FC = () => {
     return () => window.removeEventListener('message', onMessage);
   }, [currentUser, isEmbedded]);
 
+  // 画框内路由同步给外层地址栏，刷新后仍停在同一页
   useEffect(() => {
     if (!isEmbedded) return;
     if (location.pathname === '/' || location.pathname === '/operations') return;
@@ -371,6 +342,8 @@ export const Layout: React.FC = () => {
   );
 
   useEffect(() => {
+    // 演示外壳只画手机框，超时升级只在画框内的应用里跑，避免两份状态各自写入
+    if (isShellHost) return;
     const limitMs = state.thresholds.escalateSeconds * 1000;
     state.events
       .filter(
@@ -382,57 +355,30 @@ export const Layout: React.FC = () => {
           now - new Date(event.createdAt).getTime() > limitMs,
       )
       .forEach((event) => escalateEvent(event.id));
-  }, [now, state.events, state.thresholds.escalateSeconds, escalateEvent]);
+  }, [now, state.events, state.thresholds.escalateSeconds, escalateEvent, isShellHost]);
 
+  // 只在换页时回到顶部；同页内 ?focus= / ?tab= / 筛选变化不打断滚动位置
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [location.pathname, location.search]);
+  }, [location.pathname]);
 
   if (!currentUser) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  }
-
-  const isSmallScreen =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(max-width: 767px)').matches;
-
-  // 移动端演示：外层只负责手机画框，真实移动页面在 430px 的 iframe 中运行，
-  // 这样待办、告警、地图等页面都会按真实手机宽度自适应，不会落回 PC 布局。
-  if (isMobileMode && !isEmbedded) {
-    if (location.pathname === '/' || location.pathname === '/operations') {
-      return <Navigate to="/agent" replace />;
+    if (isEmbedded) {
+      // 画框内退出登录：让外层整页回到登录页，避免外壳仍停在旧账号
+      window.parent.postMessage({ type: 'cs-switch-to-pc', path: '/login' }, window.location.origin);
     }
     return (
-      <div className="relative flex min-h-[100svh] items-center justify-center bg-[#dfe9e6] sm:p-6">
-        {!isSmallScreen ? (
-          <button
-            type="button"
-            onClick={() =>
-              frameRef.current?.contentWindow?.postMessage(
-                { type: 'cs-switch-to-pc' },
-                window.location.origin,
-              )
-            }
-            className="absolute left-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3.5 py-2 text-[14px] font-medium text-[#294642] shadow-sm backdrop-blur transition-colors hover:bg-white"
-          >
-            <Monitor className="size-4" /> 切换到 PC 看板
-          </button>
-        ) : null}
-        {!isSmallScreen ? (
-          <div className="pointer-events-none absolute right-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/70 px-3 py-1.5 text-[12px] font-medium text-[#294642] shadow-sm backdrop-blur">
-            <Smartphone className="size-3.5" /> 移动端演示
-          </div>
-        ) : null}
-        <div className="h-[100svh] w-full max-w-[430px] overflow-hidden bg-background sm:h-[min(860px,calc(100svh-48px))] sm:rounded-[32px] sm:border sm:border-black/10 sm:shadow-2xl">
-          <iframe
-            ref={frameRef}
-            title="移动端演示"
-            src={`${basePath}${frameSrcRef.current}`}
-            className="h-full w-full border-0 bg-background"
-          />
-        </div>
-      </div>
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location.pathname + location.search }}
+      />
     );
+  }
+
+  // 桌面浏览器上的移动端演示：外层只画手机框，真实移动页面在 430px 的 iframe 中运行
+  if (isShellHost) {
+    return <MobileDemoShell />;
   }
 
   if (isMobileMode) {
@@ -447,7 +393,11 @@ export const Layout: React.FC = () => {
     return <Navigate to={ROLE_HOME[currentUser.role]} replace />;
   }
 
-  if (location.pathname === '/mobile' && isMobileMode && isEmbedded) {
+  // 手机布局下的个人助手与任务页自带底栏，全屏渲染
+  if (
+    isMobileMode &&
+    (location.pathname === '/agent' || location.pathname === '/mobile')
+  ) {
     return (
       <div className="h-[100svh] w-full overflow-hidden bg-background">
         <Outlet />
@@ -455,27 +405,24 @@ export const Layout: React.FC = () => {
     );
   }
 
-  if (location.pathname === '/agent') {
-    if (isEmbedded) {
-      return (
-        <div className="h-[100svh] w-full overflow-hidden bg-background">
-          <Outlet />
-        </div>
-      );
-    }
+  // 手机布局下的其它业务页（告警、地图、事件详情）：轻量顶栏 + 返回助手
+  if (isMobileMode) {
     return (
-      <div className="relative flex min-h-[100svh] items-center justify-center bg-[#dfe9e6] sm:p-6">
-        {!isSmallScreen ? (
-          <Link
-            to={ROLE_HOME[currentUser.role]}
-            className="absolute left-6 top-6 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3.5 py-2 text-[14px] font-medium text-[#294642] shadow-sm backdrop-blur transition-colors hover:bg-white"
-          >
-            <ArrowLeft className="size-4" /> 返回完整看板
-          </Link>
-        ) : null}
-        <div className="h-[100svh] w-full max-w-[430px] overflow-hidden bg-background sm:h-[min(860px,calc(100svh-48px))] sm:rounded-[32px] sm:border sm:border-black/10 sm:shadow-2xl">
+      <div className="flex min-h-[100svh] flex-col bg-background">
+        <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
+          <Button asChild variant="ghost" size="sm" className="gap-1 px-2">
+            <Link to="/agent">
+              <Bot className="size-4" /> 返回助手
+            </Link>
+          </Button>
+          <p className="min-w-0 flex-1 truncate text-center text-[15px] font-medium">
+            {NAV_TITLES.find((item) => item.match(location.pathname))?.title ?? '校园安防'}
+          </p>
+          <span className="w-[84px]" />
+        </header>
+        <main className="flex-1 px-3 py-4">
           <Outlet />
-        </div>
+        </main>
       </div>
     );
   }
@@ -485,7 +432,9 @@ export const Layout: React.FC = () => {
       ? '校园安全工作台'
       : location.pathname === '/settings' && currentUser.role === 'safety'
         ? '阈值与通知'
-        : NAV_TITLES.find((item) => item.match(location.pathname))?.title ?? '校园安防';
+        : location.pathname === '/prevention' && currentUser.role === 'ops'
+          ? '安全报告'
+          : NAV_TITLES.find((item) => item.match(location.pathname))?.title ?? '校园安防';
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -621,7 +570,7 @@ export const Layout: React.FC = () => {
               </PopoverTrigger>
               <PopoverContent align="end" className="w-[320px] p-0">
                 <div className="flex items-center justify-between border-b border-border px-3 py-2">
-                  <p className="text-xs font-medium">待签收告警</p>
+                  <p className="text-xs font-medium">待确认告警</p>
                   <Link
                     to="/alerts"
                     className="text-[11px] text-primary hover:underline"
@@ -632,7 +581,7 @@ export const Layout: React.FC = () => {
                 <ul className="max-h-[280px] divide-y divide-border overflow-y-auto">
                   {pendingEvents.length === 0 ? (
                     <li className="px-3 py-6 text-center text-[11px] text-muted-foreground">
-                      暂无待签收告警
+                      暂无待确认告警
                     </li>
                   ) : (
                     pendingEvents.slice(0, 5).map((event) => (
@@ -741,7 +690,14 @@ export const Layout: React.FC = () => {
         </header>
 
         <main className="mx-auto w-full max-w-[1560px] flex-1 px-3 py-4 sm:px-4 lg:px-6 lg:py-5">
-          <Outlet />
+          {location.pathname === '/agent' ? (
+            // PC 下个人助手作为普通页面运行在侧栏布局内，限宽居中，保留助手自带的页签栏
+            <div className="mx-auto h-[calc(100svh-8.5rem)] min-h-[560px] w-full max-w-[520px] overflow-hidden rounded-lg border border-border bg-background">
+              <Outlet />
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </main>
 
         <footer className="border-t border-border/70 bg-card/50 px-4 py-3 text-[10px] text-muted-foreground lg:px-6">

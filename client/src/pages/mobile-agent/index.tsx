@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   ArrowRightLeft,
-  Brain,
   CheckCircle2,
   ChevronRight,
   ClipboardList,
@@ -19,13 +18,13 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
-  Sun,
   UserRound,
   Volume2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { LevelBadge } from '@/components/security/badges';
+import { EmptyState } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -33,12 +32,13 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/ui/input';
 import { useNow } from '@/hooks/use-now';
 import {
+  AGENT_TOOLS,
+  appendAgentAuditLog,
   cancelAgentPendingAction,
   executeAgentPendingAction,
-  getAgentToolSummary,
   loadAgentAuditLogs,
   patrolNameOf,
   runAgentTurn,
@@ -51,7 +51,6 @@ import {
 } from '@/lib/agent-runtime';
 import {
   buildDailyReport,
-  buildMemoryFacts,
   buildTodayBrief,
   buildWeeklyReport,
   type DailyReport,
@@ -71,69 +70,11 @@ import {
 import type { EventStatus, PatrolTask } from '@/store/types';
 
 const ACTIVE_STATUSES: EventStatus[] = ['pending', 'observing', 'dispatched'];
-const MEMORY_OFF_KEY = 'campus-safety-agent-memory-off-v1';
 const THREAD_KEY = 'campus-safety-agent-thread-v1';
 
-type AgentTab = 'today' | 'chat' | 'tasks' | 'campuses' | 'reports' | 'memories' | 'me';
-type TabIcon = React.ComponentType<{ className?: string }>;
+import { ALL_TABS, bottomTabIdsFor, bottomTabsFor, type AgentTab } from '@/lib/agent-tabs';
 
-const ALL_TABS: {
-  id: AgentTab;
-  label: string;
-  title: string;
-  subtitle: string;
-  icon: TabIcon;
-}[] = [
-  {
-    id: 'today',
-    label: '今天',
-    title: '今天',
-    subtitle: '安盾主动提醒你',
-    icon: Sun,
-  },
-  {
-    id: 'chat',
-    label: '问安盾',
-    title: '问安盾',
-    subtitle: '有需要再开口，平时由安盾先提醒你',
-    icon: MessageCircle,
-  },
-  {
-    id: 'tasks',
-    label: '待办',
-    title: '待办',
-    subtitle: '现在要做的活都在这',
-    icon: ClipboardList,
-  },
-  {
-    id: 'campuses',
-    label: '校区',
-    title: '校区风险',
-    subtitle: '跨校区异常和薄弱点',
-    icon: MapPin,
-  },
-  {
-    id: 'reports',
-    label: '报告',
-    title: '自动报告',
-    subtitle: '日报、周报自动生成，不用自己写',
-    icon: FileText,
-  },
-  {
-    id: 'memories',
-    label: '记忆',
-    title: '记忆',
-    subtitle: '安盾对你的长期了解，可随时修改或忘掉',
-    icon: Brain,
-  },
-  {
-    id: 'me',
-    label: '我的',
-    title: '我的',
-    subtitle: '账号与演示设置',
-    icon: UserRound,
-  },
-];
+export { bottomTabsFor };
 
 interface AgentMessage {
   id: string;
@@ -166,25 +107,15 @@ const greetingOf = (hour: number): string => {
   return '晚上好';
 };
 
-const loadMemoryOff = (): string[] => {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(MEMORY_OFF_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed)
-      ? parsed.filter((item): item is string => typeof item === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-};
-
 const loadThread = (userId: string): AgentMessage[] => {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(THREAD_KEY);
     const all = raw ? (JSON.parse(raw) as Record<string, AgentMessage[]>) : {};
-    return Array.isArray(all[userId]) ? all[userId] : [];
+    // 旧确认卡不随刷新恢复：确认动作只在生成它的那次会话里有效
+    return Array.isArray(all[userId])
+      ? all[userId].map(({ pendingAction: _stale, ...rest }) => rest)
+      : [];
   } catch {
     return [];
   }
@@ -195,7 +126,9 @@ const saveThread = (userId: string, messages: AgentMessage[]): void => {
   try {
     const raw = window.localStorage.getItem(THREAD_KEY);
     const all = raw ? (JSON.parse(raw) as Record<string, AgentMessage[]>) : {};
-    all[userId] = messages.slice(-30);
+    all[userId] = messages
+      .slice(-30)
+      .map(({ pendingAction: _stale, ...rest }) => rest);
     window.localStorage.setItem(THREAD_KEY, JSON.stringify(all));
   } catch {
     // 本地存储不可用时只保留当前会话
@@ -206,23 +139,8 @@ const copyText = async (text: string, successMessage: string): Promise<void> => 
   try {
     await navigator.clipboard.writeText(text);
     toast.success(successMessage);
-    return;
-  } catch {
-    // 回退到临时 textarea
-  }
-  const area = document.createElement('textarea');
-  area.value = text;
-  area.style.position = 'fixed';
-  area.style.opacity = '0';
-  document.body.appendChild(area);
-  area.select();
-  try {
-    document.execCommand('copy');
-    toast.success(successMessage);
   } catch {
     toast.info('当前浏览器未授权复制，可长按正文手动复制');
-  } finally {
-    area.remove();
   }
 };
 
@@ -250,10 +168,11 @@ const ReportPreviewCard: React.FC<{
   tag: string;
   onOpen: () => void;
   onCopy: () => void;
-}> = ({ report, tag, onOpen, onCopy }) => (
-  <div className="rounded-2xl border border-border bg-white p-4">
+  onSave?: () => void;
+}> = ({ report, tag, onOpen, onCopy, onSave }) => (
+  <div className="rounded-lg border border-border bg-card p-4">
     <div className="flex items-start gap-3">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#eef5f3] text-primary">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <FileText className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
@@ -262,9 +181,7 @@ const ReportPreviewCard: React.FC<{
           <span
             className={cn(
               'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium',
-              report.status === 'auto'
-                ? 'bg-status-online/10 text-status-online'
-                : 'bg-status-l2/10 text-status-l2',
+              'bg-status-l2/10 text-status-l2',
             )}
           >
             {tag}
@@ -275,27 +192,32 @@ const ReportPreviewCard: React.FC<{
         </p>
       </div>
     </div>
-    <div className="mt-3 space-y-1.5 rounded-2xl bg-[#f7faf9] p-3">
+    <div className="mt-3 space-y-1.5 rounded-lg bg-muted p-3">
       {report.sections.slice(0, 2).map((section) => (
-        <p key={section.heading} className="truncate text-[12px] leading-relaxed text-[#294642]">
+        <p key={section.heading} className="truncate text-[12px] leading-relaxed text-foreground">
           <span className="font-medium">{section.heading}：</span>
           {section.lines[0]}
         </p>
       ))}
     </div>
     <div className="mt-3 flex gap-2">
-      <Button className="h-10 flex-1 rounded-xl text-[14px]" onClick={onOpen}>
+      <Button className="h-11 flex-1 rounded-md text-[15px]" onClick={onOpen}>
         <FileText className="size-4" /> 看全文
       </Button>
       <Button
         variant="outline"
-        className="h-10 rounded-xl px-3"
+        className="h-11 rounded-md px-3"
         aria-label={`复制${report.periodTag}`}
         onClick={onCopy}
       >
         <Copy className="size-4" />
       </Button>
     </div>
+    {onSave ? (
+      <Button variant="outline" className="mt-2 h-11 w-full text-[15px]" onClick={onSave}>
+        <ClipboardList className="size-4" /> 存入安全报告
+      </Button>
+    ) : null}
   </div>
 );
 
@@ -324,6 +246,8 @@ const MobileAgentPage: React.FC = () => {
     guardRespond,
     switchUser,
     logout,
+    setActiveCampus,
+    createReport,
   } = useAppStore();
 
   const role = currentUser?.role ?? 'safety';
@@ -331,14 +255,8 @@ const MobileAgentPage: React.FC = () => {
   const isOps = role === 'ops';
   const isSafety = role === 'safety';
 
-  const bottomTabIds: AgentTab[] = isPatrol
-    ? ['today', 'tasks', 'me']
-    : isOps
-      ? ['today', 'campuses', 'reports', 'me']
-      : ['today', 'tasks', 'reports', 'me'];
-  const allowedTabIds: AgentTab[] = isPatrol
-    ? bottomTabIds
-    : [...bottomTabIds, 'chat', 'memories'];
+  const bottomTabIds = bottomTabIdsFor(role);
+  const allowedTabIds: AgentTab[] = isPatrol ? bottomTabIds : [...bottomTabIds, 'chat'];
 
   const rawTab = searchParams.get('tab') as AgentTab | null;
   const tab: AgentTab =
@@ -354,7 +272,6 @@ const MobileAgentPage: React.FC = () => {
   const [auditOpen, setAuditOpen] = useState(false);
   const [reportKind, setReportKind] = useState<'daily' | 'weekly' | null>(null);
   const [auditLogs, setAuditLogs] = useState<AgentAuditLog[]>([]);
-  const [memoryOff, setMemoryOff] = useState<string[]>(() => loadMemoryOff());
   const scrollRef = useRef<HTMLElement | null>(null);
   const seqRef = useRef(0);
 
@@ -363,9 +280,12 @@ const MobileAgentPage: React.FC = () => {
   const activeEvents = useMemo(
     () =>
       sortEvents(
-        visibleEvents.filter((event) => ACTIVE_STATUSES.includes(event.status)),
+        // 区域安全负责人看全域；其他角色只看当前校区范围
+        (isOps ? state.events : visibleEvents).filter((event) =>
+          ACTIVE_STATUSES.includes(event.status),
+        ),
       ),
-    [visibleEvents],
+    [isOps, state.events, visibleEvents],
   );
   const pendingConfirmCount = activeEvents.filter(
     (event) => event.status === 'pending' || event.status === 'observing',
@@ -374,11 +294,8 @@ const MobileAgentPage: React.FC = () => {
 
   const member = useMemo(() => {
     if (!isPatrol) return undefined;
-    return (
-      patrolMembers.find((item) => item.id === currentUser?.patrolMemberId) ??
-      patrolMembers.find((item) => item.online) ??
-      patrolMembers[0]
-    );
+    // 保安身份只认账号绑定的 patrolMemberId，找不到就显示空态，不回退到别人
+    return patrolMembers.find((item) => item.id === currentUser?.patrolMemberId);
   }, [currentUser?.patrolMemberId, isPatrol, patrolMembers]);
 
   const myTasks = useMemo(() => {
@@ -515,7 +432,6 @@ const MobileAgentPage: React.FC = () => {
   const brief = buildTodayBrief(todayInput);
   const dailyReport = buildDailyReport(todayInput);
   const weeklyReport = buildWeeklyReport(todayInput);
-  const memoryFacts = buildMemoryFacts(todayInput);
   const activeReport =
     reportKind === 'weekly' ? weeklyReport : reportKind === 'daily' ? dailyReport : null;
   const pendingActions = messages.filter((message) => message.pendingAction);
@@ -549,8 +465,6 @@ const MobileAgentPage: React.FC = () => {
         })
     : [];
 
-  const toolSummary = getAgentToolSummary(role);
-
   const agentContext: AgentContext = {
     role,
     currentUser,
@@ -582,52 +496,6 @@ const MobileAgentPage: React.FC = () => {
     arriveTask,
   };
 
-  const handlePrimaryAction = () => {
-    if (!topEvent) return;
-    const target = selectNearestPatrol(topEvent, patrolMembers);
-    if (!target) return;
-    const action: AgentPendingAction = {
-      id: `ACT-${Date.now()}`,
-      kind: 'confirm_dispatch',
-      tool: 'dispatch_event',
-      title: '确认并派单',
-      description: `${topEvent.buildingName} · ${TYPE_LABELS[topEvent.type]} → ${target.name}`,
-      confirmLabel: '确认派单',
-      eventId: topEvent.id,
-      patrolId: target.id,
-      patrolName: target.name,
-    };
-    const result = executeAgentPendingAction(action, agentContext, agentHandlers);
-    setAuditLogs(loadAgentAuditLogs());
-    if (result.ok) {
-      toast.success(`已派给 ${target.name}`, {
-        description: `${topEvent.buildingName} · ${topEvent.areaName}`,
-      });
-    } else {
-      toast.error(result.message);
-    }
-  };
-
-  const handleBroadcast = () => {
-    if (!topEvent) return;
-    const action: AgentPendingAction = {
-      id: `ACT-${Date.now()}`,
-      kind: 'broadcast',
-      tool: 'broadcast_event',
-      title: '播报疏散广播',
-      description: `${topEvent.buildingName} · ${topEvent.areaName}`,
-      confirmLabel: '确认播报',
-      eventId: topEvent.id,
-    };
-    const result = executeAgentPendingAction(action, agentContext, agentHandlers);
-    setAuditLogs(loadAgentAuditLogs());
-    if (result.ok) {
-      toast.success('已播报预置疏散广播');
-    } else {
-      toast.error(result.message);
-    }
-  };
-
   const pushAssistant = (
     content: string,
     options?: { sources?: string[]; pendingAction?: AgentPendingAction },
@@ -643,6 +511,77 @@ const MobileAgentPage: React.FC = () => {
         pendingAction: options?.pendingAction,
       },
     ]);
+  };
+
+  const dispatchTarget = topEvent ? selectNearestPatrol(topEvent, patrolMembers) : undefined;
+
+  /** 快捷按钮也只生成确认卡，用户点「确认执行」后才真正写入 */
+  const proposeAction = (action: AgentPendingAction, content: string) => {
+    appendAgentAuditLog({
+      userName: currentUser.name,
+      role,
+      tool: action.tool,
+      label: AGENT_TOOLS[action.tool].label,
+      status: 'proposed',
+      summary: `待确认：${action.title} · ${action.description}`,
+    });
+    pushAssistant(content, { pendingAction: action });
+    setAuditLogs(loadAgentAuditLogs());
+    toast.info('已生成待确认动作，请核对后点「确认」');
+  };
+
+  const handlePrimaryAction = () => {
+    if (!topEvent) return;
+    if (!dispatchTarget) {
+      toast.error('本校区暂无在线保安，没法派单');
+      return;
+    }
+    proposeAction(
+      {
+        id: `ACT-${Date.now()}`,
+        kind: 'confirm_dispatch',
+        tool: 'dispatch_event',
+        title: '确认并派单',
+        description: `事件 ${topEvent.id} · ${topEvent.buildingName} ${topEvent.areaName} · ${TYPE_LABELS[topEvent.type]} → ${dispatchTarget.name}（${dispatchTarget.zone}）`,
+        confirmLabel: '确认派单',
+        eventId: topEvent.id,
+        patrolId: dispatchTarget.id,
+        patrolName: dispatchTarget.name,
+      },
+      `准备确认并派给 ${dispatchTarget.name}。确认后才会下发任务。`,
+    );
+  };
+
+  const handleBroadcast = () => {
+    if (!topEvent) return;
+    proposeAction(
+      {
+        id: `ACT-${Date.now()}`,
+        kind: 'broadcast',
+        tool: 'broadcast_event',
+        title: '播报疏散广播',
+        description: `事件 ${topEvent.id} · ${topEvent.buildingName} ${topEvent.areaName}`,
+        confirmLabel: '确认播报',
+        eventId: topEvent.id,
+      },
+      `准备播报预置疏散广播：\n“${topEvent.broadcastText ?? ''}”\n确认后才会播报。`,
+    );
+  };
+
+  const handleGuardRespond = () => {
+    if (!activeReminder) return;
+    proposeAction(
+      {
+        id: `ACT-${Date.now()}`,
+        kind: 'guard_respond',
+        tool: 'guard_respond',
+        title: '确认在岗',
+        description: `${activeReminder.buildingName} · ${activeReminder.areaName}`,
+        confirmLabel: '确认我在岗',
+        reminderId: activeReminder.id,
+      },
+      '确认后会关闭这条在岗提醒，不计考核。',
+    );
   };
 
   const confirmPendingAction = (messageId: string) => {
@@ -712,28 +651,6 @@ const MobileAgentPage: React.FC = () => {
     sendMessage(prompt);
   };
 
-  const toggleMemory = (id: string) => {
-    setMemoryOff((prev) => {
-      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
-      try {
-        window.localStorage.setItem(MEMORY_OFF_KEY, JSON.stringify(next));
-      } catch {
-        // 忽略本地存储错误
-      }
-      return next;
-    });
-  };
-
-  const resetMemory = () => {
-    setMemoryOff([]);
-    try {
-      window.localStorage.removeItem(MEMORY_OFF_KEY);
-    } catch {
-      // 忽略本地存储错误
-    }
-    toast.success('已恢复全部本地记忆');
-  };
-
   const quickPrompts = isPatrol
     ? ['今天有哪些任务？', '生成我的值守日报', '我到了', '现场情况怎么上报？', '打给值班室']
     : isOps
@@ -741,7 +658,46 @@ const MobileAgentPage: React.FC = () => {
       : ['为什么判为 L3？', '生成今日安全日报', '派最近的保安去现场', '播报疏散广播', '今天还有哪些待处理？'];
 
   const tabMeta = ALL_TABS.find((item) => item.id === tab) ?? ALL_TABS[0];
-  const bottomTabs = ALL_TABS.filter((item) => bottomTabIds.includes(item.id));
+  const bottomTabs = bottomTabsFor(role);
+
+  const pendingList =
+    pendingActions.length > 0 ? (
+      <section>
+        <div className="flex items-center justify-between">
+          <h3 className="text-[15px] font-semibold">待你确认</h3>
+          <span className="rounded-full bg-status-l2/10 px-2 py-0.5 text-[11px] font-medium text-status-l2">
+            {pendingActions.length} 个动作
+          </span>
+        </div>
+        <div className="mt-2 space-y-2">
+          {pendingActions.map((message) => (
+            <div key={message.id} className="rounded-lg border border-primary/25 bg-card p-4">
+              <p className="flex items-center gap-1.5 text-[13px] font-medium text-primary">
+                <ShieldCheck className="size-3.5" /> 待确认动作 · {message.pendingAction?.title}
+              </p>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-foreground">
+                {message.pendingAction?.description}
+              </p>
+              <div className="mt-3 flex gap-2">
+                <Button
+                  className="h-11 flex-1 text-[15px]"
+                  onClick={() => confirmPendingAction(message.id)}
+                >
+                  {message.pendingAction?.confirmLabel}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-11 flex-1 text-[15px]"
+                  onClick={() => cancelPendingAction(message.id)}
+                >
+                  取消
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    ) : null;
 
   const primaryCard = isPatrol ? (
     activeReminder ? (
@@ -756,34 +712,31 @@ const MobileAgentPage: React.FC = () => {
             {clockOf(activeReminder.createdAt)}
           </span>
         </div>
-        <h2 className="mt-3 text-[20px] font-semibold leading-snug">
+        <h2 className="font-display mt-3 text-[18px] font-semibold leading-snug">
           {TYPE_PLAIN[activeReminder.type]}
         </h2>
         <p className="mt-1.5 flex items-center gap-1.5 text-[14px] text-muted-foreground">
           <MapPin className="size-4 shrink-0" />
           {activeReminder.buildingName} · {activeReminder.areaName}
         </p>
-        <div className="mt-3 rounded-2xl bg-[#eef5f3] p-3">
+        <div className="mt-3 rounded-lg bg-primary/10 p-3">
           <p className="flex items-center gap-1.5 text-[12px] font-medium text-primary">
             <Sparkles className="size-3.5" /> 为什么现在提醒你
           </p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-[#294642]">{brief.whyPrimary}</p>
-          <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-[#294642]">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-foreground">{brief.whyPrimary}</p>
+          <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-foreground">
             <span className="font-medium">建议：</span>
             {topAdvice}
           </p>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <Button
-            className="h-12 rounded-2xl text-[15px]"
-            onClick={() => {
-              guardRespond(activeReminder.id);
-              toast.success('已确认在岗，提醒关闭，不计考核');
-            }}
+            className="h-11 rounded-lg text-[15px]"
+            onClick={handleGuardRespond}
           >
             {activeReminder.status === 'reminded' ? '我在岗' : '查看异议'}
           </Button>
-          <Button asChild variant="outline" className="h-12 rounded-2xl text-[15px]">
+          <Button asChild variant="outline" className="h-11 rounded-lg text-[15px]">
             <Link to="/mobile?tab=active">去任务页</Link>
           </Button>
         </div>
@@ -800,28 +753,28 @@ const MobileAgentPage: React.FC = () => {
             {clockOf(topTask.createdAt)}
           </span>
         </div>
-        <h2 className="mt-3 text-[20px] font-semibold leading-snug">{topTask.title}</h2>
+        <h2 className="font-display mt-3 text-[18px] font-semibold leading-snug">{topTask.title}</h2>
         <p className="mt-1.5 flex items-center gap-1.5 text-[14px] text-muted-foreground">
           <MapPin className="size-4 shrink-0" />
           {campusLabel} · {topTask.location}
         </p>
-        <div className="mt-3 rounded-2xl bg-[#eef5f3] p-3">
+        <div className="mt-3 rounded-lg bg-primary/10 p-3">
           <p className="flex items-center gap-1.5 text-[12px] font-medium text-primary">
             <Sparkles className="size-3.5" /> 为什么现在提醒你
           </p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-[#294642]">{brief.whyPrimary}</p>
-          <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-[#294642]">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-foreground">{brief.whyPrimary}</p>
+          <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-foreground">
             <span className="font-medium">建议：</span>
             {topAdvice}
           </p>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <Button asChild className="h-12 rounded-2xl text-[15px]">
+          <Button asChild className="h-11 rounded-lg text-[15px]">
             <Link to={`/mobile?tab=${topTask.status === 'pending' ? 'pending' : 'active'}`}>
               {topTask.status === 'pending' ? '去处理任务' : '继续处理'}
             </Link>
           </Button>
-          <Button asChild variant="outline" className="h-12 rounded-2xl text-[15px]">
+          <Button asChild variant="outline" className="h-11 rounded-lg text-[15px]">
             <a href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}>
               <Phone className="size-4" /> 值班室
             </a>
@@ -835,15 +788,15 @@ const MobileAgentPage: React.FC = () => {
             <ShieldCheck className="size-3.5" /> 当前无待办
           </span>
         </div>
-        <h2 className="mt-3 text-[20px] font-semibold leading-snug">今天的任务都做完了</h2>
+        <h2 className="font-display mt-3 text-[18px] font-semibold leading-snug">今天的任务都做完了</h2>
         <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">
           值班室派了新任务，我会第一时间在这里提醒你。
         </p>
-        <div className="mt-3 rounded-2xl bg-[#eef5f3] p-3">
+        <div className="mt-3 rounded-lg bg-primary/10 p-3">
           <p className="flex items-center gap-1.5 text-[12px] font-medium text-primary">
             <Sparkles className="size-3.5" /> 建议
           </p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-[#294642]">{topAdvice}</p>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-foreground">{topAdvice}</p>
         </div>
       </>
     )
@@ -861,7 +814,7 @@ const MobileAgentPage: React.FC = () => {
           已持续 {formatElapsed(now - new Date(topEvent.createdAt).getTime())}
         </span>
       </div>
-      <h2 className="mt-3 text-[20px] font-semibold leading-snug">
+      <h2 className="font-display mt-3 text-[18px] font-semibold leading-snug">
         {topEvent.buildingName} · {TYPE_LABELS[topEvent.type]}事件
       </h2>
       <p className="mt-1.5 flex items-center gap-1.5 text-[14px] text-muted-foreground">
@@ -869,38 +822,39 @@ const MobileAgentPage: React.FC = () => {
         {campusOf(topEvent.campusId)?.shortName ?? ''} {topEvent.buildingName}{' '}
         {topEvent.floor} {topEvent.areaName}
       </p>
-      <div className="mt-3 rounded-2xl bg-[#eef5f3] p-3">
+      <div className="mt-3 rounded-lg bg-primary/10 p-3">
         <p className="flex items-center gap-1.5 text-[12px] font-medium text-primary">
           <Sparkles className="size-3.5" /> 为什么现在提醒你
         </p>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-[#294642]">{brief.whyPrimary}</p>
-        <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-[#294642]">
+        <p className="mt-1.5 text-[13px] leading-relaxed text-foreground">{brief.whyPrimary}</p>
+        <p className="mt-2 border-t border-primary/10 pt-2 text-[13px] leading-relaxed text-foreground">
           <span className="font-medium">建议：</span>
           {topAdvice}
         </p>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button asChild className="h-12 rounded-2xl text-[15px]">
+        <Button asChild className="h-11 rounded-lg text-[15px]">
           <Link to={`/alerts/${topEvent.id}`}>看现场</Link>
         </Button>
         {isSafety && !topEvent.assigneeId ? (
           <Button
             variant="outline"
-            className="h-12 rounded-2xl text-[15px]"
+            className="h-11 rounded-lg text-[15px]"
+            disabled={!dispatchTarget}
             onClick={handlePrimaryAction}
           >
-            确认并派单
+            {dispatchTarget ? '确认并派单' : '本校区暂无在线保安'}
           </Button>
         ) : isSafety && !topEvent.broadcastSent && topEvent.broadcastText ? (
           <Button
             variant="outline"
-            className="h-12 rounded-2xl text-[15px]"
+            className="h-11 rounded-lg text-[15px]"
             onClick={handleBroadcast}
           >
             <Volume2 className="size-4" /> 播报广播
           </Button>
         ) : (
-          <Button asChild variant="outline" className="h-12 rounded-2xl text-[15px]">
+          <Button asChild variant="outline" className="h-11 rounded-lg text-[15px]">
             <Link to="/map">看地图</Link>
           </Button>
         )}
@@ -911,7 +865,7 @@ const MobileAgentPage: React.FC = () => {
       <span className="inline-flex items-center gap-1.5 rounded-full border border-status-online/35 bg-status-online/10 px-2.5 py-1 text-[13px] font-medium text-status-online">
         <ShieldCheck className="size-3.5" /> 当前无活跃告警
       </span>
-      <h2 className="mt-3 text-[20px] font-semibold leading-snug">一切平稳</h2>
+      <h2 className="font-display mt-3 text-[18px] font-semibold leading-snug">一切平稳</h2>
       <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">
         没有需要马上处理的告警，我会继续替你盯着，有变化会主动提醒。
       </p>
@@ -919,7 +873,7 @@ const MobileAgentPage: React.FC = () => {
   );
 
   const speakBrief = () => {
-    const text = `安盾提醒你。${brief.headline}。${brief.summary}。${guardAdvice}`;
+    const text = `助手提醒你。${brief.headline}。${brief.summary}。${guardAdvice}`;
     try {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -927,7 +881,7 @@ const MobileAgentPage: React.FC = () => {
         utterance.lang = 'zh-CN';
         utterance.rate = 0.9;
         window.speechSynthesis.speak(utterance);
-        toast.success('安盾正在念给你听');
+        toast.success('助手正在念给你听');
         return;
       }
     } catch {
@@ -937,19 +891,18 @@ const MobileAgentPage: React.FC = () => {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#f4f7f6] text-foreground">
-      <header className="relative shrink-0 overflow-hidden bg-[#0B3B37] px-4 pb-4 pt-4 text-white">
-        <div className="pointer-events-none absolute -right-6 -top-10 size-28 rounded-full bg-white/10 blur-2xl" />
+    <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
+      <header className="relative shrink-0 overflow-hidden bg-primary px-4 pb-4 pt-4 text-primary-foreground">
         <div className="relative flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-primary-foreground/20 bg-primary-foreground/10">
               <Sparkles className="size-4.5" />
             </span>
             <div className="min-w-0">
               <p className="truncate text-[14px] font-semibold leading-tight">
-                {isPatrol ? '安盾 · 值守助手' : isOps ? '安盾 · 区域安全助手' : '安盾 · 校园安全助手'}
+                {isPatrol ? '个人助手 · 值守' : isOps ? '个人助手 · 区域安全' : '个人助手 · 校园安全'}
               </p>
-              <p className="mt-0.5 truncate text-[11px] text-white/60">
+              <p className="mt-0.5 truncate text-[11px] text-primary-foreground/80">
                 {roleLabel} · {campusLabel}
               </p>
             </div>
@@ -959,15 +912,15 @@ const MobileAgentPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setTab('chat')}
-                className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[12px] font-medium text-white/90 active:bg-white/20"
+                className="inline-flex items-center gap-1 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1.5 text-[12px] font-medium text-primary-foreground/90 active:bg-primary-foreground/20"
               >
-                <MessageCircle className="size-3.5" /> 问安盾
+                <MessageCircle className="size-3.5" /> 问助手
               </button>
             ) : null}
-            <span className="rounded-full border border-white/10 bg-white/10 px-2.5 py-1 text-[12px] tnum text-white/85">
+            <span className="rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-2.5 py-1 text-[12px] tnum text-primary-foreground/85">
               {timeLabel}
             </span>
-            <span className="flex size-8 items-center justify-center rounded-full bg-white/15 text-[13px] font-semibold text-white">
+            <span className="flex size-8 items-center justify-center rounded-full bg-primary-foreground/15 text-[13px] font-semibold text-primary-foreground">
               {currentUser.name.slice(0, 1)}
             </span>
           </div>
@@ -975,18 +928,17 @@ const MobileAgentPage: React.FC = () => {
 
         {tab === 'today' ? (
           <>
-            <p className={cn('mt-4 text-white/55', isPatrol ? 'text-[14px]' : 'text-[11px]')}>
+            <p className={cn('mt-4 text-primary-foreground/80', isPatrol ? 'text-[14px]' : 'text-[11px]')}>
               {dateLabel}
             </p>
             <h1
               className={cn(
-                'mt-1 font-semibold leading-tight',
-                isPatrol ? 'text-[27px]' : 'text-[24px]',
+                'font-display mt-1 text-[24px] font-semibold leading-tight',
               )}
             >
               {greeting}，{currentUser.name}
             </h1>
-            <p className={cn('mt-1 text-white/70', isPatrol ? 'text-[15px]' : 'text-[13px]')}>
+            <p className={cn('mt-1 text-primary-foreground/80', isPatrol ? 'text-[15px]' : 'text-[13px]')}>
               {isPatrol
                 ? '有事我会主动提醒你，不用自己翻'
                 : isOps
@@ -996,18 +948,36 @@ const MobileAgentPage: React.FC = () => {
           </>
         ) : (
           <>
-            <h1 className="mt-4 text-[24px] font-semibold leading-tight">{tabMeta.title}</h1>
-            <p className="mt-1 text-[13px] text-white/65">{tabMeta.subtitle}</p>
+            <h1 className="font-display mt-4 text-[24px] font-semibold leading-tight">{tabMeta.title}</h1>
+            <p className="mt-1 text-[13px] text-primary-foreground/80">{tabMeta.subtitle}</p>
           </>
         )}
       </header>
 
       <main ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4">
-        {tab === 'today' && isPatrol ? (
+        {isPatrol && !member && (tab === 'today' || tab === 'tasks') ? (
+          <div className="rounded-lg border border-border bg-card">
+            <EmptyState
+              icon={<UserRound className="size-5" />}
+              title="没有找到你的保安档案"
+              description="当前账号还没绑定保安身份，看不到任务和在岗提醒。请联系值班室或项目经理绑定后再用。"
+              action={
+                <Button asChild variant="outline" className="h-11 text-[15px]">
+                  <a href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}>
+                    <Phone className="size-4" /> 打给值班室
+                  </a>
+                </Button>
+              }
+            />
+          </div>
+        ) : null}
+
+        {tab === 'today' && isPatrol && member ? (
           <div className="space-y-3">
+            {pendingList}
             <section
               className={cn(
-                'rounded-3xl border-2 bg-white p-4 shadow-[0_10px_30px_-18px_rgba(14,107,99,0.35)]',
+                'rounded-lg border-2 bg-card p-4',
                 activeReminder
                   ? 'border-status-l2/50'
                   : topTask
@@ -1018,35 +988,32 @@ const MobileAgentPage: React.FC = () => {
               {activeReminder ? (
                 <>
                   <span className="inline-flex items-center gap-2 rounded-full bg-status-l2/10 px-3 py-1.5 text-[15px] font-semibold text-status-l2">
-                    <Activity className="size-4" /> 安盾提醒你
+                    <Activity className="size-4" /> 助手提醒你
                   </span>
-                  <h2 className="mt-2.5 text-[24px] font-bold leading-snug">
+                  <h2 className="font-display mt-2.5 text-[24px] font-bold leading-snug">
                     {TYPE_PLAIN[activeReminder.type]}
                   </h2>
-                  <p className="mt-2 flex items-center gap-2 text-[18px] text-[#294642]">
+                  <p className="mt-2 flex items-center gap-2 text-[18px] text-foreground">
                     <MapPin className="size-5 shrink-0" />
                     {activeReminder.buildingName} · {activeReminder.areaName}
                   </p>
-                  <p className="mt-3 rounded-2xl bg-[#eef5f3] p-3 text-[16px] leading-relaxed text-[#294642]">
+                  <p className="mt-3 rounded-lg bg-primary/10 p-3 text-[16px] leading-relaxed text-foreground">
                     {guardAdvice}
                   </p>
                   <div className="mt-3 space-y-2.5">
                     {activeReminder.status === 'reminded' ? (
                       <Button
-                        className="h-14 w-full rounded-2xl text-[19px] font-semibold"
-                        onClick={() => {
-                          guardRespond(activeReminder.id);
-                          toast.success('已确认在岗，提醒关闭，不计考核');
-                        }}
+                        className="h-12 w-full rounded-lg text-[17px] font-semibold"
+                        onClick={handleGuardRespond}
                       >
                         我在岗
                       </Button>
                     ) : (
-                      <Button asChild className="h-14 w-full rounded-2xl text-[19px] font-semibold">
+                      <Button asChild className="h-12 w-full rounded-lg text-[17px] font-semibold">
                         <Link to="/mobile?tab=active">看我的异议</Link>
                       </Button>
                     )}
-                    <Button asChild variant="outline" className="h-14 w-full rounded-2xl text-[18px]">
+                    <Button asChild variant="outline" className="h-12 w-full rounded-lg text-[17px]">
                       <Link to="/mobile?tab=active">看我的待办</Link>
                     </Button>
                   </div>
@@ -1056,25 +1023,25 @@ const MobileAgentPage: React.FC = () => {
                   <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-[15px] font-semibold text-primary">
                     <ClipboardList className="size-4" /> 现在做这一件
                   </span>
-                  <h2 className="mt-2.5 text-[24px] font-bold leading-snug">{topTask.title}</h2>
-                  <p className="mt-2 flex items-center gap-2 text-[18px] text-[#294642]">
+                  <h2 className="font-display mt-2.5 text-[24px] font-bold leading-snug">{topTask.title}</h2>
+                  <p className="mt-2 flex items-center gap-2 text-[18px] text-foreground">
                     <MapPin className="size-5 shrink-0" />
                     {campusLabel} · {topTask.location}
                   </p>
-                  <p className="mt-2.5 rounded-2xl bg-[#eef5f3] p-3 text-[16px] leading-relaxed text-[#294642]">
+                  <p className="mt-2.5 rounded-lg bg-primary/10 p-3 text-[16px] leading-relaxed text-foreground">
                     {openTasks.length > 1
                       ? `做完这一件，还有 ${openTasks.length - 1} 件。不着急，我一件一件提醒你。`
                       : '今天只剩这一件，做完就可以歇一会儿。'}
                   </p>
                   <div className="mt-4 space-y-3">
-                    <Button asChild className="h-14 w-full rounded-2xl text-[19px] font-semibold">
+                    <Button asChild className="h-12 w-full rounded-lg text-[17px] font-semibold">
                       <Link
                         to={`/mobile?tab=${topTask.status === 'pending' ? 'pending' : 'active'}`}
                       >
                         去处理
                       </Link>
                     </Button>
-                    <Button asChild variant="outline" className="h-14 w-full rounded-2xl text-[18px]">
+                    <Button asChild variant="outline" className="h-12 w-full rounded-lg text-[17px]">
                       <Link to="/mobile?tab=active">看全部待办</Link>
                     </Button>
                   </div>
@@ -1084,31 +1051,24 @@ const MobileAgentPage: React.FC = () => {
                   <span className="inline-flex items-center gap-2 rounded-full bg-status-online/10 px-3 py-1.5 text-[15px] font-semibold text-status-online">
                     <ShieldCheck className="size-4" /> 现在没事
                   </span>
-                  <h2 className="mt-3 text-[25px] font-bold leading-snug">今天的活都干完了</h2>
-                  <p className="mt-2 text-[18px] leading-relaxed text-[#294642]">
+                  <h2 className="font-display mt-3 text-[24px] font-bold leading-snug">今天的活都干完了</h2>
+                  <p className="mt-2 text-[18px] leading-relaxed text-foreground">
                     保持手机畅通，有事我会响一声提醒你。
                   </p>
                 </>
               )}
             </section>
 
-            <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-white p-3 text-[15px] leading-relaxed text-[#294642]">
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-primary" />
-              <p>
-                今天做的事我已经记好了，
-                <span className="font-semibold">会自动交给队长</span>，你不用填表。
-              </p>
-            </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <Button
                 variant="outline"
-                className="h-14 w-full rounded-2xl px-2 text-[16px]"
+                className="h-12 w-full rounded-lg px-2 text-[17px]"
                 onClick={speakBrief}
               >
                 <Volume2 className="size-5 shrink-0" /> 听一遍
               </Button>
-              <Button asChild variant="outline" className="h-14 w-full rounded-2xl px-2 text-[16px]">
+              <Button asChild variant="outline" className="h-12 w-full rounded-lg px-2 text-[17px]">
                 <a href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}>
                   <Phone className="size-5 shrink-0" /> 打给值班室
                 </a>
@@ -1119,6 +1079,7 @@ const MobileAgentPage: React.FC = () => {
 
         {tab === 'today' && !isPatrol ? (
           <div className="space-y-5">
+            {pendingList}
             <div className="flex items-center justify-between gap-2 px-1 text-[12px] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <span className="relative flex size-2">
@@ -1127,24 +1088,24 @@ const MobileAgentPage: React.FC = () => {
                 </span>
                 {brief.periodLabel} · {brief.generatedLabel}
               </span>
-              <span>{isOps ? '异常先提醒 · 周报自动生成' : '异常先提醒 · 日报自动生成'}</span>
+              <span>按当前数据实时整理</span>
             </div>
 
             <section>
               <div className="mb-2 flex items-end justify-between px-0.5">
-                <h2 className="text-[18px] font-semibold">需要你现在决定</h2>
+                <h2 className="font-display text-[18px] font-semibold">需要你现在决定</h2>
                 <span className="text-[12px] text-muted-foreground">
                   {topEvent ? (isOps ? '先看风险最高的校区' : '先处理这一件') : '当前无异常'}
                 </span>
               </div>
-              <div className="rounded-3xl border border-border bg-white p-4 shadow-[0_10px_30px_-18px_rgba(14,107,99,0.35)]">
+              <div className="rounded-lg border border-border bg-card p-4">
                 {primaryCard}
               </div>
             </section>
 
             <section>
               <div className="mb-2 flex items-end justify-between px-0.5">
-                <h2 className="text-[17px] font-semibold">报告已经替你写好</h2>
+                <h2 className="font-display text-[18px] font-semibold">报告草稿</h2>
                 <button
                   type="button"
                   onClick={() => setTab('reports')}
@@ -1156,13 +1117,13 @@ const MobileAgentPage: React.FC = () => {
               <div className="space-y-3">
                 <ReportPreviewCard
                   report={dailyReport}
-                  tag={dailyReport.status === 'auto' ? '已自动生成' : '实时草稿'}
+                  tag="实时草稿"
                   onOpen={() => setReportKind('daily')}
                   onCopy={() => void copyText(dailyReport.fullText, '日报已复制')}
                 />
                 <ReportPreviewCard
                   report={weeklyReport}
-                  tag="自动生成"
+                  tag="实时草稿"
                   onOpen={() => setReportKind('weekly')}
                   onCopy={() => void copyText(weeklyReport.fullText, '周报已复制')}
                 />
@@ -1172,7 +1133,7 @@ const MobileAgentPage: React.FC = () => {
             {isOps ? (
               <section>
                 <div className="mb-2 flex items-end justify-between px-0.5">
-                  <h2 className="text-[17px] font-semibold">各校区风险</h2>
+                  <h2 className="font-display text-[18px] font-semibold">各校区风险</h2>
                   <button
                     type="button"
                     onClick={() => setTab('campuses')}
@@ -1185,7 +1146,7 @@ const MobileAgentPage: React.FC = () => {
                   {campusRows.slice(0, 3).map((row) => (
                     <div
                       key={row.campus.id}
-                      className="flex items-center gap-3 rounded-2xl border border-border bg-white px-3.5 py-3"
+                      className="flex items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-3"
                     >
                       <span
                         className={cn(
@@ -1215,10 +1176,10 @@ const MobileAgentPage: React.FC = () => {
 
             <section>
               <div className="mb-2 flex items-end justify-between px-0.5">
-                <h2 className="text-[17px] font-semibold">安盾正在盯着</h2>
-                <span className="text-[12px] text-muted-foreground">有变化主动喊你</span>
+                <h2 className="font-display text-[18px] font-semibold">当前关注</h2>
+                <span className="text-[12px] text-muted-foreground">打开页面时按最新数据刷新</span>
               </div>
-              <div className="rounded-3xl border border-border bg-white p-2">
+              <div className="rounded-lg border border-border bg-card p-2">
                 {brief.watching.map((item) => (
                   <div key={item.title} className="flex items-center gap-3 px-2.5 py-2.5">
                     <span className="relative flex size-2.5 shrink-0">
@@ -1258,7 +1219,7 @@ const MobileAgentPage: React.FC = () => {
                   </div>
                 ))}
                 <p className="px-2.5 pb-1.5 pt-1 text-[11px] text-muted-foreground">
-                  已替你：{brief.agentDid.slice(0, 2).join(' · ')}
+                  已整理：{brief.agentDid.slice(0, 2).join(' · ')}
                 </p>
               </div>
             </section>
@@ -1275,19 +1236,19 @@ const MobileAgentPage: React.FC = () => {
               ← 返回今天
             </button>
             {messages.length === 0 && !thinking ? (
-              <section className="rounded-3xl border border-border bg-white p-4">
+              <section className="rounded-lg border border-border bg-card p-4">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <span className="flex size-9 items-center justify-center rounded-md bg-primary/10 text-primary">
                     <Sparkles className="size-4" />
                   </span>
                   <div>
-                    <p className="text-[16px] font-semibold">我是安盾，你的随身安全助手</p>
+                    <p className="text-[16px] font-semibold">我是你的个人助手</p>
                     <p className="text-[12px] text-muted-foreground">
-                      不用每次重新交代背景，我记得你的角色和最近在盯的事
+                      按你的角色读取当前告警、任务和设备数据回答
                     </p>
                   </div>
                 </div>
-                <div className="mt-3 rounded-2xl bg-[#eef5f3] p-3 text-[13px] leading-relaxed text-[#294642]">
+                <div className="mt-3 rounded-lg bg-primary/10 p-3 text-[13px] leading-relaxed text-foreground">
                   可以直接问我今天的风险、任务和日报；也可以让我派单、播报广播或确认任务——写操作都会先给你「待确认动作」卡，确认后才执行。
                 </div>
               </section>
@@ -1296,17 +1257,17 @@ const MobileAgentPage: React.FC = () => {
             {messages.map((message) =>
               message.role === 'user' ? (
                 <div key={message.id} className="flex justify-end">
-                  <div className="max-w-[82%] rounded-2xl rounded-br-md bg-[#0B3B37] px-3.5 py-2.5 text-[15px] leading-relaxed text-white">
+                  <div className="max-w-[82%] rounded-lg rounded-br-sm bg-primary px-3.5 py-2.5 text-[15px] leading-relaxed text-primary-foreground">
                     {message.content}
                   </div>
                 </div>
               ) : (
                 <div key={message.id} className="flex items-start gap-2">
-                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
                     <Sparkles className="size-4" />
                   </span>
                   <div className="max-w-[86%] space-y-2">
-                    <div className="whitespace-pre-line rounded-2xl rounded-tl-md border border-border bg-white px-3.5 py-2.5 text-[15px] leading-relaxed text-[#294642]">
+                    <div className="whitespace-pre-line rounded-lg rounded-tl-sm border border-border bg-card px-3.5 py-2.5 text-[15px] leading-relaxed text-foreground">
                       {message.content}
                       {message.sources?.length ? (
                         <div className="mt-2 border-t border-border/70 pt-1.5 text-[12px] leading-relaxed text-muted-foreground">
@@ -1315,26 +1276,24 @@ const MobileAgentPage: React.FC = () => {
                       ) : null}
                     </div>
                     {message.pendingAction ? (
-                      <div className="rounded-2xl border border-primary/25 bg-white p-3 shadow-sm">
+                      <div className="rounded-lg border border-primary/25 bg-card p-3 shadow-sm">
                         <p className="flex items-center gap-1.5 text-[13px] font-medium text-primary">
                           <ShieldCheck className="size-3.5" /> 待确认动作 ·{' '}
                           {message.pendingAction.title}
                         </p>
-                        <p className="mt-1.5 text-[14px] leading-relaxed text-[#294642]">
+                        <p className="mt-1.5 text-[14px] leading-relaxed text-foreground">
                           {message.pendingAction.description}
                         </p>
                         <div className="mt-3 flex gap-2">
                           <Button
-                            size="sm"
-                            className="h-9 flex-1 rounded-xl text-[14px]"
+                            className="h-11 flex-1 rounded-md text-[15px]"
                             onClick={() => confirmPendingAction(message.id)}
                           >
                             {message.pendingAction.confirmLabel}
                           </Button>
                           <Button
-                            size="sm"
                             variant="outline"
-                            className="h-9 flex-1 rounded-xl text-[14px]"
+                            className="h-11 flex-1 rounded-md text-[15px]"
                             onClick={() => cancelPendingAction(message.id)}
                           >
                             取消
@@ -1349,10 +1308,10 @@ const MobileAgentPage: React.FC = () => {
 
             {thinking ? (
               <div className="flex items-start gap-2">
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
                   <Sparkles className="size-4" />
                 </span>
-                <div className="rounded-2xl rounded-tl-md border border-border bg-white px-3.5 py-2.5 text-[14px] text-muted-foreground">
+                <div className="rounded-lg rounded-tl-sm border border-border bg-card px-3.5 py-2.5 text-[14px] text-muted-foreground">
                   正在查看当前数据…
                 </div>
               </div>
@@ -1367,7 +1326,7 @@ const MobileAgentPage: React.FC = () => {
                     type="button"
                     onClick={() => sendMessage(prompt)}
                     disabled={thinking}
-                    className="rounded-full border border-border bg-white px-3 py-2 text-left text-[13px] text-[#35504d] transition-colors active:bg-primary/10 disabled:opacity-50"
+                    className="rounded-full border border-border bg-card px-3 py-2 text-left text-[13px] text-muted-foreground transition-colors active:bg-primary/10 disabled:opacity-50"
                   >
                     {prompt}
                   </button>
@@ -1377,32 +1336,30 @@ const MobileAgentPage: React.FC = () => {
           </div>
         ) : null}
 
-        {tab === 'tasks' && isPatrol ? (
+        {tab === 'tasks' && isPatrol && member ? (
           <div className="space-y-4">
+            {pendingList}
             {activeReminder ? (
-              <section className="rounded-3xl border-2 border-status-l2/50 bg-white p-4">
+              <section className="rounded-lg border-2 border-status-l2/50 bg-card p-4">
                 <span className="inline-flex items-center gap-2 rounded-full bg-status-l2/10 px-3 py-1.5 text-[14px] font-semibold text-status-l2">
                   <Activity className="size-4" /> 在岗提醒
                 </span>
-                <p className="mt-2.5 text-[21px] font-bold leading-snug">
+                <p className="mt-2.5 text-[18px] font-bold leading-snug">
                   {TYPE_PLAIN[activeReminder.type]}
                 </p>
-                <p className="mt-1.5 flex items-center gap-2 text-[16px] text-[#294642]">
+                <p className="mt-1.5 flex items-center gap-2 text-[16px] text-foreground">
                   <MapPin className="size-4 shrink-0" />
                   {activeReminder.buildingName} · {activeReminder.areaName}
                 </p>
                 {activeReminder.status === 'reminded' ? (
                   <Button
-                    className="mt-3 h-14 w-full rounded-2xl text-[18px] font-semibold"
-                    onClick={() => {
-                      guardRespond(activeReminder.id);
-                      toast.success('已确认在岗，提醒关闭，不计考核');
-                    }}
+                    className="mt-3 h-12 w-full rounded-lg text-[17px] font-semibold"
+                    onClick={handleGuardRespond}
                   >
                     我在岗
                   </Button>
                 ) : (
-                  <p className="mt-3 rounded-2xl bg-[#eef5f3] p-3 text-[15px] text-[#294642]">
+                  <p className="mt-3 rounded-lg bg-primary/10 p-3 text-[15px] text-foreground">
                     已提交异议，等待值班室核实。
                   </p>
                 )}
@@ -1425,7 +1382,7 @@ const MobileAgentPage: React.FC = () => {
 
             {openTasks.length > 0 ? (
               openTasks.map((task) => (
-                <section key={task.id} className="rounded-3xl border border-border bg-white p-4">
+                <section key={task.id} className="rounded-lg border border-border bg-card p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className={cn(
@@ -1441,12 +1398,12 @@ const MobileAgentPage: React.FC = () => {
                       {clockOf(task.createdAt)}
                     </span>
                   </div>
-                  <p className="mt-2.5 text-[20px] font-semibold leading-snug">{task.title}</p>
-                  <p className="mt-1.5 flex items-center gap-1.5 text-[16px] text-[#294642]">
+                  <p className="mt-2.5 text-[18px] font-semibold leading-snug">{task.title}</p>
+                  <p className="mt-1.5 flex items-center gap-1.5 text-[16px] text-foreground">
                     <MapPin className="size-4 shrink-0" />
                     {task.location}
                   </p>
-                  <Button asChild className="mt-3 h-14 w-full rounded-2xl text-[18px] font-semibold">
+                  <Button asChild className="mt-3 h-12 w-full rounded-lg text-[17px] font-semibold">
                     <Link to={`/mobile?tab=${task.status === 'pending' ? 'pending' : 'active'}`}>
                       {task.status === 'pending' ? '去处理' : '继续处理'}
                     </Link>
@@ -1454,14 +1411,14 @@ const MobileAgentPage: React.FC = () => {
                 </section>
               ))
             ) : (
-              <section className="rounded-3xl border border-status-online/35 bg-white p-5 text-center">
+              <section className="rounded-lg border border-status-online/35 bg-card p-5 text-center">
                 <CheckCircle2 className="mx-auto size-9 text-status-online" />
-                <p className="mt-2 text-[20px] font-bold">今天没有待办</p>
+                <p className="mt-2 text-[18px] font-bold">今天没有待办</p>
                 <p className="mt-1 text-[16px] text-muted-foreground">新任务来了我会提醒你</p>
               </section>
             )}
 
-            <Button asChild variant="outline" className="h-14 w-full rounded-2xl text-[17px]">
+            <Button asChild variant="outline" className="h-12 w-full rounded-lg text-[17px]">
               <a href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}>
                 <Phone className="size-5" /> 打给值班室
               </a>
@@ -1471,7 +1428,7 @@ const MobileAgentPage: React.FC = () => {
 
         {tab === 'tasks' && isSafety ? (
           <div className="space-y-5">
-            <section className="rounded-3xl border border-border bg-white p-4">
+            <section className="rounded-lg border border-border bg-card p-4">
               <p className="text-[12px] text-muted-foreground">需要你处置的告警</p>
               <div className="mt-1 flex items-end justify-between gap-3">
                 <p className="text-[28px] font-semibold leading-none tnum">
@@ -1484,49 +1441,7 @@ const MobileAgentPage: React.FC = () => {
               </div>
             </section>
 
-            {pendingActions.length > 0 ? (
-              <section>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-[15px] font-semibold">待你确认</h3>
-                  <span className="rounded-full bg-status-l2/10 px-2 py-0.5 text-[11px] font-medium text-status-l2">
-                    {pendingActions.length} 个动作
-                  </span>
-                </div>
-                <div className="mt-2 space-y-2">
-                  {pendingActions.map((message) => (
-                    <div
-                      key={message.id}
-                      className="rounded-2xl border border-primary/25 bg-white p-3.5"
-                    >
-                      <p className="flex items-center gap-1.5 text-[13px] font-medium text-primary">
-                        <ShieldCheck className="size-3.5" /> 待确认动作 ·{' '}
-                        {message.pendingAction?.title}
-                      </p>
-                      <p className="mt-1.5 text-[14px] leading-relaxed text-[#294642]">
-                        {message.pendingAction?.description}
-                      </p>
-                      <div className="mt-3 flex gap-2">
-                        <Button
-                          size="sm"
-                          className="h-9 flex-1 rounded-xl text-[14px]"
-                          onClick={() => confirmPendingAction(message.id)}
-                        >
-                          {message.pendingAction?.confirmLabel}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-9 flex-1 rounded-xl text-[14px]"
-                          onClick={() => cancelPendingAction(message.id)}
-                        >
-                          取消
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            ) : null}
+            {pendingList}
 
             <section>
               <div className="flex items-center justify-between">
@@ -1541,9 +1456,9 @@ const MobileAgentPage: React.FC = () => {
                     <Link
                       key={event.id}
                       to={`/alerts/${event.id}`}
-                      className="flex items-center gap-3 rounded-2xl border border-border bg-white px-3.5 py-3"
+                      className="flex items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-3"
                     >
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#eef5f3] text-primary">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
                         <Activity className="size-4" />
                       </span>
                       <span className="min-w-0 flex-1">
@@ -1561,7 +1476,7 @@ const MobileAgentPage: React.FC = () => {
                     </Link>
                   ))
                 ) : (
-                  <p className="rounded-2xl border border-border bg-white px-3.5 py-4 text-[14px] text-muted-foreground">
+                  <p className="rounded-lg border border-border bg-card px-3.5 py-4 text-[14px] text-muted-foreground">
                     当前没有活跃告警。
                   </p>
                 )}
@@ -1572,7 +1487,7 @@ const MobileAgentPage: React.FC = () => {
 
         {tab === 'campuses' && isOps ? (
           <div className="space-y-4">
-            <section className="rounded-3xl border border-border bg-white p-4">
+            <section className="rounded-lg border border-border bg-card p-4">
               <p className="text-[12px] text-muted-foreground">跨校区风险排序</p>
               <p className="mt-1 text-[18px] font-semibold">
                 {campusRows.some((row) => row.risk !== 'ok')
@@ -1585,7 +1500,7 @@ const MobileAgentPage: React.FC = () => {
             </section>
 
             {campusRows.map((row) => (
-              <section key={row.campus.id} className="rounded-3xl border border-border bg-white p-4">
+              <section key={row.campus.id} className="rounded-lg border border-border bg-card p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <p className="text-[17px] font-semibold">{row.campus.shortName}</p>
@@ -1605,15 +1520,15 @@ const MobileAgentPage: React.FC = () => {
                   </span>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2">
-                  <div className="rounded-xl bg-[#f7faf9] px-2.5 py-2">
+                  <div className="rounded-md bg-muted px-2.5 py-2">
                     <p className="text-[17px] font-semibold tnum">{row.activeCount}</p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">活跃告警</p>
                   </div>
-                  <div className="rounded-xl bg-[#f7faf9] px-2.5 py-2">
+                  <div className="rounded-md bg-muted px-2.5 py-2">
                     <p className="text-[17px] font-semibold tnum">{row.offlineDevices}</p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">离线设备</p>
                   </div>
-                  <div className="rounded-xl bg-[#f7faf9] px-2.5 py-2">
+                  <div className="rounded-md bg-muted px-2.5 py-2">
                     <p className="text-[17px] font-semibold tnum">
                       {row.onlineDuty}/{row.totalDuty}
                     </p>
@@ -1621,13 +1536,20 @@ const MobileAgentPage: React.FC = () => {
                   </div>
                 </div>
                 {row.topEvent ? (
-                  <p className="mt-3 rounded-xl bg-status-l3/5 px-3 py-2 text-[13px] leading-relaxed text-[#294642]">
+                  <p className="mt-3 rounded-md bg-status-l3/5 px-3 py-2 text-[13px] leading-relaxed text-foreground">
                     当前重点：{row.topEvent.level} {row.topEvent.buildingName}{' '}
                     {TYPE_LABELS[row.topEvent.type]}（{STATUS_LABELS[row.topEvent.status]}）
                   </p>
                 ) : null}
-                <Button asChild variant="outline" className="mt-3 h-10 w-full rounded-xl text-[14px]">
-                  <Link to="/alerts">看该校告警</Link>
+                <Button
+                  variant="outline"
+                  className="mt-3 h-11 w-full rounded-md text-[15px]"
+                  onClick={() => {
+                    setActiveCampus(row.campus.id);
+                    navigate('/alerts');
+                  }}
+                >
+                  看该校告警
                 </Button>
               </section>
             ))}
@@ -1636,102 +1558,32 @@ const MobileAgentPage: React.FC = () => {
 
         {tab === 'reports' && !isPatrol ? (
           <div className="space-y-4">
-            <div className="rounded-2xl bg-primary/[0.06] p-3.5 text-[13px] leading-relaxed text-[#294642]">
-              日报每天 20:30 自动生成，周报每周一 07:30 自动汇总。你只需要看重点、复制转发，不用自己写。
+            <div className="rounded-lg bg-primary/10 p-3.5 text-[13px] leading-relaxed text-foreground">
+              日报、周报都是按当前数据实时生成的草稿，请核对后再复制转发；周报可以存入「安全报告」留档。
             </div>
             <ReportPreviewCard
               report={dailyReport}
-              tag={dailyReport.status === 'auto' ? '已自动生成' : '实时草稿'}
+              tag="实时草稿"
               onOpen={() => setReportKind('daily')}
               onCopy={() => void copyText(dailyReport.fullText, '日报已复制')}
             />
             <ReportPreviewCard
               report={weeklyReport}
-              tag="自动生成"
+              tag="实时草稿"
               onOpen={() => setReportKind('weekly')}
               onCopy={() => void copyText(weeklyReport.fullText, '周报已复制')}
+              onSave={() => {
+                const reportId = createReport('weekly');
+                toast.success('已存入安全报告', { description: `报告编号 ${reportId}` });
+              }}
             />
-          </div>
-        ) : null}
-
-        {tab === 'memories' ? (
-          <div className="space-y-4">
-            <button
-              type="button"
-              onClick={() => setTab('me')}
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-primary"
-            >
-              ← 返回我的
-            </button>
-            <section className="rounded-3xl border border-border bg-white p-4">
-              <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <Brain className="size-5" />
-                </span>
-                <div>
-                  <p className="text-[15px] font-semibold">安盾对你的长期了解</p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-                    来自你的角色、班次和最近处理过的事项。每条都可以关掉或恢复，关掉后后续简报和对话不再使用。
-                  </p>
-                </div>
-              </div>
-              <div className="mt-3 flex items-center gap-2 rounded-2xl bg-[#f1f6f4] px-3 py-2 text-[12px] text-muted-foreground">
-                <ShieldCheck className="size-3.5 shrink-0 text-primary" />
-                记忆只保存在当前浏览器；不记录视频、人脸和健康档案
-              </div>
-            </section>
-
-            <section className="space-y-2">
-              {memoryFacts.map((fact) => {
-                const enabled = !memoryOff.includes(fact.id);
-                return (
-                  <div
-                    key={fact.id}
-                    className={cn(
-                      'rounded-2xl border bg-white p-3.5 transition-opacity',
-                      enabled ? 'border-border' : 'border-border/60 opacity-55',
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="rounded-full bg-[#eef5f3] px-2 py-0.5 text-[11px] font-medium text-primary">
-                        {fact.category}
-                      </span>
-                      <Switch
-                        checked={enabled}
-                        onCheckedChange={() => toggleMemory(fact.id)}
-                        aria-label={`${enabled ? '忘掉' : '记住'}：${fact.title}`}
-                      />
-                    </div>
-                    <p className="mt-2 text-[12px] text-muted-foreground">{fact.title}</p>
-                    <p className="mt-0.5 text-[14px] font-medium leading-snug text-[#294642]">
-                      {enabled ? fact.value : '已忘掉'}
-                    </p>
-                  </div>
-                );
-              })}
-            </section>
-
-            <div className="flex items-center justify-between px-1 text-[12px] text-muted-foreground">
-              <span>
-                已记住 {memoryFacts.length - memoryOff.length}/{memoryFacts.length} 条
-              </span>
-              {memoryOff.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={resetMemory}
-                  className="font-medium text-primary"
-                >
-                  恢复全部记忆
-                </button>
-              ) : null}
-            </div>
           </div>
         ) : null}
 
         {tab === 'me' ? (
           <div className="space-y-4">
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-white p-3.5">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-[18px] font-semibold text-primary">
+            <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3.5">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-[18px] font-semibold text-primary">
                 {currentUser.name.slice(0, 1)}
               </span>
               <div className="min-w-0">
@@ -1757,13 +1609,13 @@ const MobileAgentPage: React.FC = () => {
                       toast.success(`已切换为 ${user.name} · ${user.roleLabel}`);
                     }}
                     className={cn(
-                      'flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors',
+                      'flex w-full items-center gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors',
                       user.id === currentUser.id
-                        ? 'border-primary/40 bg-primary/[0.07]'
-                        : 'border-border bg-white',
+                        ? 'border-primary/40 bg-primary/10'
+                        : 'border-border bg-card',
                     )}
                   >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
                       <UserRound className="size-4" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -1787,71 +1639,21 @@ const MobileAgentPage: React.FC = () => {
             {!isPatrol ? (
               <Button
                 variant="outline"
-                className="h-12 w-full rounded-2xl justify-between px-4 text-[15px]"
-                onClick={() => setTab('memories')}
+                className="h-11 w-full rounded-lg text-[15px]"
+                onClick={() => {
+                  setAuditLogs(loadAgentAuditLogs());
+                  setAuditOpen(true);
+                }}
               >
-                <span className="inline-flex items-center gap-2">
-                  <Brain className="size-4" /> 安盾记住的事
-                </span>
-                <span className="text-[12px] text-muted-foreground">
-                  已记住 {memoryFacts.length - memoryOff.length}/{memoryFacts.length} 条 →
-                </span>
+                <ClipboardList className="size-4" /> 查看执行记录
               </Button>
-            ) : null}
-
-            {!isPatrol ? (
-              <div className="rounded-2xl border border-border bg-white p-3.5">
-                <p className="text-[14px] font-medium text-muted-foreground">
-                  Agent 运行状态
-                </p>
-                <div className="mt-2.5 grid grid-cols-2 gap-2">
-                  <div className="rounded-xl bg-[#f7faf9] p-2.5">
-                    <p className="text-[12px] text-muted-foreground">角色策略</p>
-                    <p className="mt-0.5 text-[14px] font-medium">{roleLabel}</p>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">
-                      {toolSummary.read} 只读 · {toolSummary.write} 写工具
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#f7faf9] p-2.5">
-                    <p className="text-[12px] text-muted-foreground">主动节奏</p>
-                    <p className="mt-0.5 text-[14px] font-medium">早晚报 + 日报 + 周报</p>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">
-                      07:30 / 12:30 / 20:30 / 周一
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#f7faf9] p-2.5">
-                    <p className="text-[12px] text-muted-foreground">长期记忆</p>
-                    <p className="mt-0.5 text-[14px] font-medium">本地可管理</p>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">
-                      可查看 / 可忘掉
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#f7faf9] p-2.5">
-                    <p className="text-[12px] text-muted-foreground">权限闸门</p>
-                    <p className="mt-0.5 text-[14px] font-medium">写操作需确认</p>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">
-                      越权请求直接拦截
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  className="mt-3 h-10 w-full rounded-xl text-[14px]"
-                  onClick={() => {
-                    setAuditLogs(loadAgentAuditLogs());
-                    setAuditOpen(true);
-                  }}
-                >
-                  <ClipboardList className="size-4" /> 查看执行记录
-                </Button>
-              </div>
             ) : null}
 
             <Button
               variant="outline"
               className={cn(
-                'w-full rounded-2xl',
-                isPatrol ? 'h-14 text-[17px]' : 'h-12 text-[15px]',
+                'w-full rounded-lg',
+                isPatrol ? 'h-12 text-[17px]' : 'h-11 text-[15px]',
               )}
               onClick={() => {
                 if (isEmbedded) {
@@ -1871,8 +1673,8 @@ const MobileAgentPage: React.FC = () => {
             <Button
               variant="outline"
               className={cn(
-                'w-full rounded-2xl border-destructive/30 text-destructive',
-                isPatrol ? 'h-14 text-[17px]' : 'h-12 text-[15px]',
+                'w-full rounded-lg border-destructive/30 text-destructive',
+                isPatrol ? 'h-12 text-[17px]' : 'h-11 text-[15px]',
               )}
               onClick={() => {
                 logout();
@@ -1886,12 +1688,12 @@ const MobileAgentPage: React.FC = () => {
       </main>
 
       {tab === 'chat' ? (
-        <div className="shrink-0 border-t border-border bg-white/95 px-4 pb-2 pt-3 backdrop-blur">
-          <div className="flex items-end gap-2 rounded-[24px] border border-border bg-[#f4f7f6] p-2">
+        <div className="shrink-0 border-t border-border bg-card px-4 pb-2 pt-3 backdrop-blur">
+          <div className="flex items-end gap-2 rounded-lg border border-border bg-background p-2">
             <button
               type="button"
               aria-label="语音输入"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-primary shadow-sm"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-primary shadow-sm"
               onClick={() =>
                 toast.info('演示版：语音输入会在识别后转成文字发送', {
                   description: '当前可直接输入，或点快捷指令演示',
@@ -1900,7 +1702,7 @@ const MobileAgentPage: React.FC = () => {
             >
               <Mic className="size-[18px]" />
             </button>
-            <input
+            <Input
               value={input}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
@@ -1911,14 +1713,14 @@ const MobileAgentPage: React.FC = () => {
               }}
               aria-label="给个人助手发消息"
               placeholder="问一句，或说一句…"
-              className="min-h-10 min-w-0 flex-1 bg-transparent px-1 text-[15px] outline-none placeholder:text-muted-foreground"
+              className="h-10 min-w-0 flex-1 border-0 bg-transparent px-1 text-[15px] shadow-none focus-visible:ring-0"
             />
             <button
               type="button"
               aria-label="发送"
               disabled={!input.trim() || thinking}
               onClick={() => sendMessage(input)}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-sm disabled:opacity-40"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm disabled:opacity-40"
             >
               <Send className="size-[18px]" />
             </button>
@@ -1931,7 +1733,7 @@ const MobileAgentPage: React.FC = () => {
 
       <nav
         className={cn(
-          'grid shrink-0 border-t border-border bg-white pb-[env(safe-area-inset-bottom)]',
+          'grid shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]',
           isPatrol ? 'grid-cols-3' : 'grid-cols-4',
         )}
       >
@@ -1963,10 +1765,10 @@ const MobileAgentPage: React.FC = () => {
                   isPatrol ? 'text-[15px]' : 'text-[11px]',
                 )}
               >
-                {item.id === 'tasks' ? (isPatrol ? '待办' : '告警') : item.label}
+                {item.label}
               </span>
               {badge > 0 ? (
-                <span className="absolute right-[calc(50%-20px)] top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-status-l3 px-1 text-[10px] font-medium text-white tnum">
+                <span className="absolute right-[calc(50%-20px)] top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-status-l3 px-1 text-[10px] font-medium text-primary-foreground tnum">
                   {badge}
                 </span>
               ) : null}
@@ -1981,7 +1783,7 @@ const MobileAgentPage: React.FC = () => {
           if (!open) setReportKind(null);
         }}
       >
-        <SheetContent side="bottom" className="mx-auto max-h-[88%] max-w-[430px] rounded-t-3xl p-0">
+        <SheetContent side="bottom" className="mx-auto max-h-[88%] max-w-[430px] rounded-t-lg p-0">
           <SheetHeader className="border-b border-border px-5 py-4 text-left">
             <SheetTitle className="text-[18px]">
               {reportKind === 'weekly' ? weeklyReport.periodTag : '今日安全日报'}
@@ -1992,7 +1794,7 @@ const MobileAgentPage: React.FC = () => {
           </SheetHeader>
           {activeReport ? (
             <div className="space-y-4 overflow-y-auto px-5 py-4">
-              <div className="rounded-2xl bg-[#f1f6f4] p-3.5">
+              <div className="rounded-lg bg-muted p-3.5">
                 <p className="text-[16px] font-semibold leading-snug">{activeReport.title}</p>
                 <p className="mt-1 text-[12px] text-muted-foreground">
                   {currentUser.name} · {roleLabel} · {campusLabel}
@@ -2007,7 +1809,7 @@ const MobileAgentPage: React.FC = () => {
                     {section.lines.map((line) => (
                       <p
                         key={line}
-                        className="flex gap-2 text-[13px] leading-relaxed text-[#294642]"
+                        className="flex gap-2 text-[13px] leading-relaxed text-foreground"
                       >
                         <span className="mt-[7px] size-1 shrink-0 rounded-full bg-primary/60" />
                         <span>{line}</span>
@@ -2016,12 +1818,12 @@ const MobileAgentPage: React.FC = () => {
                   </div>
                 </section>
               ))}
-              <p className="rounded-2xl border border-border bg-[#f7faf9] px-3 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
-                本报告由安盾 Personal Agent 根据当前演示数据自动汇总，不替代人工审核。
+              <p className="rounded-lg border border-border bg-muted px-3 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
+                本报告由个人助手按当前数据实时生成，仅为草稿，需人工审核后再上报。
               </p>
               <div className="flex gap-2 pb-2">
                 <Button
-                  className="h-11 flex-1 rounded-xl text-[14px]"
+                  className="h-11 flex-1 rounded-md text-[15px]"
                   onClick={() =>
                     void copyText(
                       activeReport.fullText,
@@ -2033,7 +1835,7 @@ const MobileAgentPage: React.FC = () => {
                 </Button>
                 <Button
                   variant="outline"
-                  className="h-11 rounded-xl px-4 text-[14px]"
+                  className="h-11 rounded-md px-4 text-[15px]"
                   onClick={() => setReportKind(null)}
                 >
                   关闭
@@ -2045,7 +1847,7 @@ const MobileAgentPage: React.FC = () => {
       </Sheet>
 
       <Sheet open={auditOpen} onOpenChange={setAuditOpen}>
-        <SheetContent side="bottom" className="mx-auto max-h-[85%] max-w-[430px] rounded-t-3xl p-0">
+        <SheetContent side="bottom" className="mx-auto max-h-[85%] max-w-[430px] rounded-t-lg p-0">
           <SheetHeader className="border-b border-border px-5 py-4 text-left">
             <SheetTitle className="text-[18px]">执行记录</SheetTitle>
           </SheetHeader>
@@ -2054,14 +1856,14 @@ const MobileAgentPage: React.FC = () => {
               演示版记录最近 50 条本地工具调用、确认与拦截结果。
             </p>
             {auditLogs.length === 0 ? (
-              <p className="rounded-2xl bg-muted/50 px-3.5 py-3 text-[14px] text-muted-foreground">
+              <p className="rounded-lg bg-muted/50 px-3.5 py-3 text-[14px] text-muted-foreground">
                 还没有执行记录，去问问助手或点一个快捷指令试试。
               </p>
             ) : (
               auditLogs.slice(0, 20).map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-2xl border border-border bg-white px-3.5 py-3"
+                  className="rounded-lg border border-border bg-card px-3.5 py-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-[14px] font-medium">
@@ -2076,7 +1878,7 @@ const MobileAgentPage: React.FC = () => {
                       {AUDIT_STATUS_LABEL[log.status]}
                     </span>
                   </div>
-                  <p className="mt-1 text-[13px] leading-relaxed text-[#294642]">
+                  <p className="mt-1 text-[13px] leading-relaxed text-foreground">
                     {log.summary}
                   </p>
                   <p className="mt-1 text-[12px] text-muted-foreground">
@@ -2094,7 +1896,7 @@ const MobileAgentPage: React.FC = () => {
 
 const AUDIT_STATUS_LABEL: Record<AgentAuditStatus, string> = {
   done: '已执行',
-  proposed: '待确认',
+  proposed: '待你同意',
   blocked: '已拦截',
   cancelled: '已取消',
 };

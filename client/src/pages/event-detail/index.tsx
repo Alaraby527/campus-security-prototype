@@ -7,6 +7,7 @@ import { LevelBadge, StatusBadge, TypeTag } from '@/components/security/badges';
 import { FieldTasks } from '@/components/security/field-tasks';
 import { EmptyState, PageHeader, Panel } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
+import { findScopedEvent } from '@/lib/role-access';
 import { useAppStore } from '@/store/app-store';
 import { TYPE_LABELS } from '@/store/labels';
 
@@ -21,13 +22,13 @@ import { TimelinePanel } from './timeline';
 
 const EventDetailPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
-  const { eventById, state, currentUser } = useAppStore();
+  const { state, currentUser, visibleEvents } = useAppStore();
   const backPath = currentUser?.role === 'patrol' ? '/mobile' : '/alerts';
   const backLabel = currentUser?.role === 'patrol' ? '返回我的任务' : '返回告警中心';
   const location = useLocation();
   const navigate = useNavigate();
   const canGoBack = location.key !== 'default';
-  const event = eventId ? eventById(eventId) : undefined;
+  const event = findScopedEvent(eventId, currentUser, visibleEvents, state.events, state.tasks);
 
   if (!event) {
     return (
@@ -38,8 +39,8 @@ const EventDetailPage: React.FC = () => {
         />
         <Panel>
           <EmptyState
-            title="事件不存在或已归档"
-            description="该事件可能已被重置演示数据删除，请返回告警中心重新选择。"
+            title="事件不存在或不在你的查看范围"
+            description="该事件可能已被重置演示数据删除，或不属于你负责的校区 / 任务，请返回重新选择。"
             icon={<FileQuestion className="size-4" />}
             action={
               <Button asChild size="sm">

@@ -148,7 +148,11 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
             {STATUS_HINT[event.status]}
           </p>
           <p className="rounded-sm border border-border bg-muted/40 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
-            当前为只读视图：事件确认、派单、广播、误报、消警由学校安全负责人操作，本角色仅查看证据与时间线并可升级督办。
+            {role === 'patrol'
+              ? '当前为只读视图：事件确认、派单、广播、误报、消警由学校安全负责人操作。你只需按「我的巡检任务」里的提示到场处置。'
+              : canEscalate
+                ? '当前为只读视图：事件确认、派单、广播、误报、消警由学校安全负责人操作，本角色可查看证据与时间线并升级督办。'
+                : '当前为只读视图：事件确认、派单、广播、误报、消警由学校安全负责人操作，本角色仅查看证据与时间线。'}
           </p>
           {escalationButton}
           {event.status === 'closed' && canViewReports ? (

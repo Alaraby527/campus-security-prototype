@@ -151,7 +151,11 @@ const DutyHomePage: React.FC = () => {
             </summary>
             <div className="space-y-4 border-t border-border p-3">
               <CampusStatusPanel
-                campuses={campuses}
+                campuses={
+                  activeCampus
+                    ? campuses.filter((campus) => campus.id === activeCampus.id)
+                    : campuses
+                }
                 events={visibleEvents}
                 devices={state.devices}
               />

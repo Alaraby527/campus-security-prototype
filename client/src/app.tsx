@@ -43,8 +43,8 @@ const page = (node: React.ReactNode) => (
 );
 
 const MobileRoute: React.FC = () => {
-  const { mode } = useViewMode();
-  return page(mode === 'mobile' ? <MobileTasksPage /> : <MobilePage />);
+  const { isMobileNative } = useViewMode();
+  return page(isMobileNative ? <MobileTasksPage /> : <MobilePage />);
 };
 
 const RoutesComponent = () => {

@@ -305,9 +305,7 @@ export const selectNearestPatrol = (
   event: SecurityEvent,
   members: PatrolMember[],
 ): PatrolMember | undefined =>
-  members.find((item) => item.campusId === event.campusId && item.online) ??
-  members.find((item) => item.online) ??
-  members[0];
+  members.find((item) => item.campusId === event.campusId && item.online);
 
 const campusNameOf = (campuses: Campus[], campusId: string): string =>
   campuses.find((item) => item.id === campusId)?.name ?? campusId;
@@ -395,7 +393,7 @@ export const runAgentTurn = (
     });
   }
 
-  // 主动式 Personal Agent：日报 / 简报查询（与 Today 页自动生成的日报口径一致）
+  // 个人助手：日报 / 简报查询（与「今天」页按当前数据生成的日报口径一致）
   if (/日报|早报|晚报|今日简报|今天.*(简报|摘要|复盘|汇总)/.test(q)) {
     if (role === 'patrol') {
       const done = myTasks.filter((item) => item.status === 'done').length;
@@ -405,7 +403,7 @@ export const runAgentTurn = (
           ? `优先事项：${openTasks[0].title}（${openTasks[0].location}）`
           : '当前无遗留任务';
       return respond({
-        content: `今日值守日报草稿（已自动汇总）：\n· 巡检任务 ${myTasks.length} 项：已完成 ${done} 项，未完成 ${openTasks.length} 项。\n· 设备在线 ${metrics.onlineDeviceCount}/${metrics.totalDeviceCount} 台。\n· ${next}。\n完整版在「今天 → 今日日报」，可以直接复制。`,
+        content: `今日值守日报草稿（按当前数据实时生成）：\n· 巡检任务 ${myTasks.length} 项：已完成 ${done} 项，未完成 ${openTasks.length} 项。\n· 设备在线 ${metrics.onlineDeviceCount}/${metrics.totalDeviceCount} 台。\n· ${next}。`,
         sources: ['任务与设备数据', '今日日报草稿'],
         tool: 'get_metrics',
         summary: '生成保安值守日报',
@@ -413,14 +411,14 @@ export const runAgentTurn = (
     }
     if (role === 'ops') {
       return respond({
-        content: `多校区安全运营日报草稿（已自动汇总）：\n· 覆盖 ${campuses.length} 个校区，当前活跃告警 ${activeEvents.length} 条，其中待确认 ${pendingConfirmCount} 条。\n· 设备在线 ${metrics.onlineDeviceCount}/${metrics.totalDeviceCount} 台。\n· ${topEvent ? `重点关注：${topEvent.buildingName} ${TYPE_LABELS[topEvent.type]}（${topEvent.level}·${STATUS_LABELS[topEvent.status]}）。` : '当前无重点关注事件。'}\n完整版在「今天 → 今日日报」，可以直接复制。`,
+        content: `多校区安全运营日报草稿（按当前数据实时生成）：\n· 覆盖 ${campuses.length} 个校区，当前活跃告警 ${activeEvents.length} 条，其中待确认 ${pendingConfirmCount} 条。\n· 设备在线 ${metrics.onlineDeviceCount}/${metrics.totalDeviceCount} 台。\n· ${topEvent ? `重点关注：${topEvent.buildingName} ${TYPE_LABELS[topEvent.type]}（${topEvent.level}·${STATUS_LABELS[topEvent.status]}）。` : '当前无重点关注事件。'}\n完整版在「报告」页，可以直接复制。`,
         sources: ['全域事件数据', '今日日报草稿'],
         tool: 'get_metrics',
         summary: '生成多校区运营日报',
       });
     }
     return respond({
-      content: `校园安全日报草稿（已自动汇总）：\n· 今日有效告警 ${metrics.todayCount} 条，其中 L3 ${metrics.l3Today} 条；已闭环 ${metrics.closedCount} 条。\n· 当前活跃告警 ${activeEvents.length} 条，待确认 ${pendingConfirmCount} 条。\n· 设备在线 ${metrics.onlineDeviceCount}/${metrics.totalDeviceCount} 台。\n· ${topEvent ? `优先关注：${topEvent.buildingName} ${TYPE_LABELS[topEvent.type]}（${topEvent.level}·${STATUS_LABELS[topEvent.status]}）。` : '当前无活跃告警。'}\n完整版在「今天 → 今日日报」，可以直接复制。`,
+      content: `校园安全日报草稿（按当前数据实时生成）：\n· 今日有效告警 ${metrics.todayCount} 条，其中 L3 ${metrics.l3Today} 条；已闭环 ${metrics.closedCount} 条。\n· 当前活跃告警 ${activeEvents.length} 条，待确认 ${pendingConfirmCount} 条。\n· 设备在线 ${metrics.onlineDeviceCount}/${metrics.totalDeviceCount} 台。\n· ${topEvent ? `优先关注：${topEvent.buildingName} ${TYPE_LABELS[topEvent.type]}（${topEvent.level}·${STATUS_LABELS[topEvent.status]}）。` : '当前无活跃告警。'}\n完整版在「报告」页，可以直接复制。`,
       sources: ['今日指标', '今日日报草稿'],
       tool: 'get_metrics',
       summary: '生成校园安全日报',
@@ -707,10 +705,10 @@ export const runAgentTurn = (
     const target = selectNearestPatrol(topEvent, patrolMembers);
     if (!target) {
       return respond({
-        content: '当前没有在线保安，建议切到「校园地图」查看值班状态。',
+        content: '本校区暂无在线保安，没法派单。建议先电话联系值班室，或切到「校园地图」查看值班状态。',
         sources: ['在线保安列表'],
         tool: 'get_event_detail',
-        summary: '派单校验：无在线保安',
+        summary: '派单校验：本校区无在线保安',
       });
     }
     return respond({
@@ -724,7 +722,7 @@ export const runAgentTurn = (
         kind: 'confirm_dispatch',
         tool: 'dispatch_event',
         title: '确认并派单',
-        description: `${topEvent.buildingName} · ${TYPE_LABELS[topEvent.type]} → ${target.name}（${target.zone}）`,
+        description: `事件 ${topEvent.id} · ${topEvent.buildingName} ${topEvent.areaName} · ${TYPE_LABELS[topEvent.type]} → ${target.name}（${target.zone}）`,
         confirmLabel: '确认派单',
         eventId: topEvent.id,
         patrolId: target.id,
@@ -769,7 +767,7 @@ export const runAgentTurn = (
         kind: 'broadcast',
         tool: 'broadcast_event',
         title: '播报疏散广播',
-        description: `${topEvent.buildingName} · ${topEvent.areaName}`,
+        description: `事件 ${topEvent.id} · ${topEvent.buildingName} ${topEvent.areaName}`,
         confirmLabel: '确认播报',
         eventId: topEvent.id,
       },
@@ -786,7 +784,7 @@ export const runAgentTurn = (
       });
     }
     return respond({
-      content: `准备把「${topEvent.buildingName} · ${TYPE_LABELS[topEvent.type]}」标记为误报。点下方按钮确认后才会写入，原因会记录为「现场核实为误报」。`,
+      content: `准备把「${topEvent.buildingName} · ${TYPE_LABELS[topEvent.type]}」标记为误报。点下方按钮确认后才会写入，原因会记录为「${currentUser.name}在个人助手中标记为误报」。`,
       sources: [`事件 ${topEvent.id}`],
       tool: 'mark_false_alarm',
       summary: '待确认：标记误报',
@@ -796,10 +794,10 @@ export const runAgentTurn = (
         kind: 'mark_false_alarm',
         tool: 'mark_false_alarm',
         title: '标记误报',
-        description: `${topEvent.buildingName} · ${TYPE_LABELS[topEvent.type]}`,
+        description: `事件 ${topEvent.id} · ${topEvent.buildingName} ${topEvent.areaName} · ${TYPE_LABELS[topEvent.type]}`,
         confirmLabel: '确认标记误报',
         eventId: topEvent.id,
-        reason: '现场核实为误报（个人助手发起）',
+        reason: `${currentUser.name}在个人助手中标记为误报`,
       },
     });
   }
@@ -832,7 +830,7 @@ export const runAgentTurn = (
         kind: 'confirm_event',
         tool: 'confirm_event',
         title: '确认告警',
-        description: `${topEvent.buildingName} · ${TYPE_LABELS[topEvent.type]}`,
+        description: `事件 ${topEvent.id} · ${topEvent.buildingName} ${topEvent.areaName} · ${TYPE_LABELS[topEvent.type]}`,
         confirmLabel: '确认告警',
         eventId: topEvent.id,
       },
@@ -859,7 +857,7 @@ export const runAgentTurn = (
         kind: 'clear_event',
         tool: 'clear_event',
         title: '消警归档',
-        description: `${topEvent.buildingName} · ${TYPE_LABELS[topEvent.type]}`,
+        description: `事件 ${topEvent.id} · ${topEvent.buildingName} ${topEvent.areaName} · ${TYPE_LABELS[topEvent.type]}`,
         confirmLabel: '确认消警',
         eventId: topEvent.id,
       },
@@ -962,67 +960,117 @@ export const executeAgentPendingAction = (
     return { ok: true, message: summary, sources };
   };
 
+  // 执行前用最新数据重新核对：确认卡生成后状态可能已被别人处理
+  const reject = (message: string): AgentActionResult => {
+    appendAgentAuditLog({
+      userName: ctx.currentUser.name,
+      role: ctx.role,
+      tool: action.tool,
+      label: AGENT_TOOLS[action.tool].label,
+      status: 'blocked',
+      summary: `执行前核对未通过：${action.title} · ${message}`,
+    });
+    return { ok: false, message };
+  };
+
+  const findEvent = (): SecurityEvent | undefined =>
+    action.eventId
+      ? [...ctx.allEvents, ...ctx.events].find((item) => item.id === action.eventId)
+      : undefined;
+  const findTask = (): PatrolTask | undefined =>
+    action.taskId ? ctx.tasks.find((item) => item.id === action.taskId) : undefined;
+  const isActive = (event: SecurityEvent): boolean =>
+    event.status === 'pending' ||
+    event.status === 'observing' ||
+    event.status === 'dispatched';
+  const changed = (event: SecurityEvent): string =>
+    `这条告警现在是「${STATUS_LABELS[event.status]}」，状态已经变了，没有执行。`;
+
   switch (action.kind) {
     case 'confirm_dispatch': {
       if (!action.eventId || !action.patrolId) {
-        return { ok: false, message: '缺少事件或保安信息，无法派单。' };
+        return reject('缺少事件或保安信息，无法派单。');
       }
-      const event = [...ctx.allEvents, ...ctx.events].find(
-        (item) => item.id === action.eventId,
-      );
-      if (!event) return { ok: false, message: '事件不存在或已不可见。' };
+      const event = findEvent();
+      if (!event) return reject('事件不存在或已不可见。');
+      if (!isActive(event)) return reject(changed(event));
+      if (event.assigneeId) {
+        return reject(
+          `这条告警已经派给 ${patrolNameOf(ctx.patrolMembers, event.assigneeId) ?? '其他保安'}，不用重复派单。`,
+        );
+      }
+      const patrol = ctx.patrolMembers.find((item) => item.id === action.patrolId);
+      if (!patrol || !patrol.online || patrol.campusId !== event.campusId) {
+        return reject('这名保安现在不在线或不在本校区，请重新选择。');
+      }
       if (event.status === 'pending' || event.status === 'observing') {
         handlers.confirmEvent(event.id);
       }
-      handlers.dispatchEvent(event.id, action.patrolId);
-      const targetName =
-        action.patrolName ??
-        ctx.patrolMembers.find((item) => item.id === action.patrolId)?.name ??
-        '值班保安';
-      return logDone(`已确认并派给 ${targetName}`, [`事件 ${event.id}`]);
+      handlers.dispatchEvent(event.id, patrol.id);
+      return logDone(`已确认并派给 ${patrol.name}：${action.description}`, [`事件 ${event.id}`]);
     }
     case 'confirm_event': {
-      if (!action.eventId) return { ok: false, message: '缺少事件信息。' };
-      handlers.confirmEvent(action.eventId);
-      return logDone(`已确认告警 ${action.description}`, [`事件 ${action.eventId}`]);
+      const event = findEvent();
+      if (!event) return reject('事件不存在或已不可见。');
+      if (event.status !== 'pending' && event.status !== 'observing') {
+        return reject(changed(event));
+      }
+      handlers.confirmEvent(event.id);
+      return logDone(`已确认告警：${action.description}`, [`事件 ${event.id}`]);
     }
     case 'broadcast': {
-      if (!action.eventId) return { ok: false, message: '缺少事件信息。' };
-      handlers.broadcastEvent(action.eventId);
-      return logDone(`已播报预置疏散广播：${action.description}`, [
-        `事件 ${action.eventId}`,
-      ]);
+      const event = findEvent();
+      if (!event) return reject('事件不存在或已不可见。');
+      if (!isActive(event)) return reject(changed(event));
+      if (event.broadcastSent) return reject('这条事件的广播已经播过了，没有重复播报。');
+      handlers.broadcastEvent(event.id);
+      return logDone(`已播报预置疏散广播：${action.description}`, [`事件 ${event.id}`]);
     }
     case 'mark_false_alarm': {
-      if (!action.eventId) return { ok: false, message: '缺少事件信息。' };
+      const event = findEvent();
+      if (!event) return reject('事件不存在或已不可见。');
+      if (!isActive(event)) return reject(changed(event));
       handlers.markFalseAlarm(
-        action.eventId,
-        action.reason ?? '现场核实为误报（个人助手发起）',
+        event.id,
+        action.reason ?? `${ctx.currentUser.name}在个人助手中标记为误报`,
       );
-      return logDone(`已标记误报：${action.description}`, [`事件 ${action.eventId}`]);
+      return logDone(`已标记误报：${action.description}`, [`事件 ${event.id}`]);
     }
     case 'clear_event': {
-      if (!action.eventId) return { ok: false, message: '缺少事件信息。' };
-      handlers.clearEvent(action.eventId);
-      return logDone(`已消警归档：${action.description}`, [`事件 ${action.eventId}`]);
+      const event = findEvent();
+      if (!event) return reject('事件不存在或已不可见。');
+      if (!isActive(event)) return reject(changed(event));
+      handlers.clearEvent(event.id);
+      return logDone(`已消警归档：${action.description}`, [`事件 ${event.id}`]);
     }
     case 'guard_respond': {
-      if (!action.reminderId) return { ok: false, message: '缺少在岗提醒信息。' };
-      handlers.guardRespond(action.reminderId);
+      if (!action.reminderId) return reject('缺少在岗提醒信息。');
+      const reminder = ctx.guardReminders.find((item) => item.id === action.reminderId);
+      if (!reminder) return reject('这条在岗提醒已不存在。');
+      if (reminder.status !== 'reminded') {
+        return reject('这条在岗提醒已经处理过了，没有重复确认。');
+      }
+      handlers.guardRespond(reminder.id);
       return logDone(`已确认在岗：${action.description}`, ['在岗提醒数据']);
     }
     case 'accept_task': {
-      if (!action.taskId) return { ok: false, message: '缺少任务信息。' };
-      handlers.acceptTask(action.taskId);
+      const task = findTask();
+      if (!task) return reject('任务不存在。');
+      if (ctx.member && task.patrolId !== ctx.member.id) return reject('这不是你的任务。');
+      if (task.status !== 'pending') return reject('这个任务已经接过了，没有重复接单。');
+      handlers.acceptTask(task.id);
       return logDone(`已接单：${action.description}`, ['任务数据']);
     }
     case 'arrive_task': {
-      if (!action.taskId) return { ok: false, message: '缺少任务信息。' };
-      handlers.arriveTask(action.taskId);
+      const task = findTask();
+      if (!task) return reject('任务不存在。');
+      if (ctx.member && task.patrolId !== ctx.member.id) return reject('这不是你的任务。');
+      if (task.status !== 'accepted') return reject('这个任务现在不能报到场，请先接单或刷新看看。');
+      handlers.arriveTask(task.id);
       return logDone(`已记录到场：${action.description}`, ['任务数据']);
     }
     default:
-      return { ok: false, message: '暂不支持这个动作。' };
+      return reject('暂不支持这个动作。');
   }
 };
 

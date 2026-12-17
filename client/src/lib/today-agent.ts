@@ -67,16 +67,10 @@ export interface DailyReport {
   title: string;
   periodTag: string;
   generatedAt: string;
-  status: 'auto' | 'draft';
+  /** 报告都是按当前数据实时生成的草稿，没有定时推送 */
+  status: 'draft';
   sections: { heading: string; lines: string[] }[];
   fullText: string;
-}
-
-export interface MemoryFact {
-  id: string;
-  category: '身份' | '班次' | '负责区域' | '偏好' | '通知' | '近期关注';
-  title: string;
-  value: string;
 }
 
 const ACTIVE_STATUSES = ['pending', 'observing', 'dispatched'];
@@ -141,12 +135,7 @@ export const buildTodayBrief = (input: TodayInput): TodayBrief => {
   const period = periodOfNow(now);
   const periodLabel =
     period === 'morning' ? '晨间简报' : period === 'midday' ? '午间更新' : '晚间简报';
-  const generatedLabel =
-    period === 'morning'
-      ? '07:30 自动生成'
-      : period === 'midday'
-        ? '12:30 自动刷新'
-        : '20:30 自动生成';
+  const generatedLabel = `${pad(hour)}:${pad(new Date(now).getMinutes())} 按当前数据生成`;
   const greeting = greetingOf(hour);
   const name = user?.name ?? '';
   const activeEvents = input.activeEvents;
@@ -293,7 +282,7 @@ export const buildTodayBrief = (input: TodayInput): TodayBrief => {
         input.topEvent.assigneeId ? '，已有人接单' : '，还没人接单'
       }；${input.topEvent.triggerReason ? `触发依据：${input.topEvent.triggerReason}` : '建议先看现场确认'}。`;
     }
-    return '当前没有活跃告警，常规巡检结果会在早晚报里汇总给你。';
+    return '当前没有活跃告警，常规巡检结果可以在「报告」里随时查看。';
   })();
 
   const agentDid: string[] = (() => {
@@ -310,7 +299,7 @@ export const buildTodayBrief = (input: TodayInput): TodayBrief => {
           `在 ${clockOf(input.activeReminder.createdAt)} 触发在岗提醒，并保留了申诉入口`,
         );
       }
-      list.push(`自动生成「${periodLabel}」和今日值守日报草稿`);
+      list.push(`整理出「${periodLabel}」和今日值守日报草稿`);
       return list;
     }
     if (role === 'ops') {
@@ -324,7 +313,7 @@ export const buildTodayBrief = (input: TodayInput): TodayBrief => {
       list.push(
         `核对了 ${devices.length} 台设备，发现 ${offlineDevices} 台离线并归到对应校区`,
       );
-      list.push(`自动生成跨校区运营日报草稿`);
+      list.push('整理出跨校区运营日报草稿');
       return list;
     }
     list.push(`按等级汇总今天的 ${todayEvents.length} 条有效告警`);
@@ -334,7 +323,7 @@ export const buildTodayBrief = (input: TodayInput): TodayBrief => {
         offlineDevices > 0 ? `，${offlineDevices} 台离线` : ''
       }`,
     );
-    list.push(`自动生成「${periodLabel}」和校园安全日报草稿`);
+    list.push(`整理出「${periodLabel}」和校园安全日报草稿`);
     return list;
   })();
 
@@ -432,16 +421,15 @@ export const buildDailyReport = (input: TodayInput): DailyReport => {
   const { role, user, now, campusLabel } = input;
   const hour = hourOf(now);
   const period = periodOfNow(now);
-  const isNight = hour >= 20 || hour < 5;
-  const status: DailyReport['status'] = isNight ? 'auto' : 'draft';
+  const status: DailyReport['status'] = 'draft';
   const dateLabel = new Intl.DateTimeFormat('zh-CN', {
     month: 'long',
     day: 'numeric',
     weekday: 'short',
   }).format(new Date(now));
   const title = `${reportsSuffix(input)} · ${dateLabel}`;
-  const periodTag = isNight ? '晚间已生成' : '实时草稿';
-  const generatedAt = isNight ? '20:30 自动汇总' : `${pad(hour)}:${pad(new Date(now).getMinutes())} 自动更新`;
+  const periodTag = '实时草稿';
+  const generatedAt = `${pad(hour)}:${pad(new Date(now).getMinutes())} 按当前数据生成`;
   const scopedEvents = input.events;
   const todayEvents = scopedEvents.filter(
     (event) => sameDay(event.createdAt, now) && event.status !== 'false_alarm',
@@ -618,7 +606,7 @@ export const buildDailyReport = (input: TodayInput): DailyReport => {
       ...section.lines.map((line) => `- ${line}`),
       '',
     ]),
-    '本日报由安盾 Personal Agent 根据当前演示数据自动汇总，不替代人工审核。',
+    '本日报由个人助手按当前数据实时生成，仅为草稿，需人工审核后再上报。',
   ].join('\n');
 
   return {
@@ -631,104 +619,6 @@ export const buildDailyReport = (input: TodayInput): DailyReport => {
   };
 };
 
-export const buildMemoryFacts = (input: TodayInput): MemoryFact[] => {
-  const { role, user, now, campusLabel } = input;
-  const duty =
-    input.dutyShifts.find((item) => item.guardName === user?.name) ??
-    (role === 'patrol' ? input.dutyShifts[0] : undefined);
-  const facts: MemoryFact[] = [
-    {
-      id: 'identity-role',
-      category: '身份',
-      title: '我是谁',
-      value: `${user?.name ?? '当前用户'} · ${ROLE_LABELS[role]}`,
-    },
-    {
-      id: 'identity-post',
-      category: '身份',
-      title: '所在校区与岗位',
-      value: `${campusLabel}${user?.title ? ` · ${user.title}` : ''}`,
-    },
-  ];
-
-  if (role === 'patrol') {
-    if (duty) {
-      facts.push({
-        id: 'shift-duty',
-        category: '班次',
-        title: '当前班次',
-        value: `${duty.post} · ${duty.shift} · ${duty.buildingName}`,
-      });
-    }
-    if (input.member?.zone) {
-      facts.push({
-        id: 'zone',
-        category: '负责区域',
-        title: '日常巡检范围',
-        value: input.member.zone,
-      });
-    }
-  } else if (role === 'ops') {
-    facts.push({
-      id: 'scope-region',
-      category: '负责区域',
-      title: '管理范围',
-      value: `${input.campuses.length} 个校区：${input.campuses
-        .map((campus) => campus.shortName)
-        .join('、')}`,
-    });
-  } else {
-    facts.push({
-      id: 'scope-school',
-      category: '负责区域',
-      title: '管理范围',
-      value: `${campusLabel}校园安全与告警处置`,
-    });
-  }
-
-  facts.push(
-    {
-      id: 'pref-style',
-      category: '偏好',
-      title: '回复方式',
-      value: '先给结论和下一步动作，再给依据；不堆术语',
-    },
-    {
-      id: 'pref-confirm',
-      category: '偏好',
-      title: '操作边界',
-      value: '派单、广播、确认等写操作必须我确认后执行',
-    },
-    {
-      id: 'routine-brief',
-      category: '通知',
-      title: '主动提醒节奏',
-      value: '紧急事项立即提醒；常规事项进入 07:30 / 12:30 / 20:30 简报与日报',
-    },
-  );
-
-  const watchValue = (() => {
-    if (role === 'patrol') {
-      if (input.activeReminder) {
-        return `在岗提醒：${input.activeReminder.buildingName} · ${input.activeReminder.areaName}`;
-      }
-      if (input.topTask) return `未完成巡检：${input.topTask.title}（${input.topTask.location}）`;
-      return '今日巡检已全部完成';
-    }
-    if (input.topEvent) {
-      return `${input.topEvent.level} ${input.topEvent.buildingName} ${TYPE_LABELS[input.topEvent.type]}（${STATUS_LABELS[input.topEvent.status]}）`;
-    }
-    return '当前无活跃告警';
-  })();
-  facts.push({
-    id: 'context-focus',
-    category: '近期关注',
-    title: '最近在盯的事',
-    value: watchValue,
-  });
-
-  return facts;
-};
 export const buildWeeklyReport = (input: TodayInput): DailyReport => {
   const { role, user, now, campusLabel } = input;
   const weekAgo = now - 7 * 24 * 3600 * 1000;
@@ -749,7 +639,7 @@ export const buildWeeklyReport = (input: TodayInput): DailyReport => {
         : `${campusLabel}校园安全周报 · ${rangeLabel}`;
   const periodTag =
     role === 'patrol' ? '本周值守小结' : role === 'ops' ? '跨校区周报' : '校园周报';
-  const generatedAt = '每周一 07:30 自动汇总';
+  const generatedAt = `${pad(new Date(now).getHours())}:${pad(new Date(now).getMinutes())} 按当前数据生成`;
   const sections: DailyReport['sections'] = [];
 
   if (role === 'patrol') {
@@ -771,7 +661,7 @@ export const buildWeeklyReport = (input: TodayInput): DailyReport => {
         doneWeek > 0
           ? `已完成 ${doneWeek} 项任务，按时完成情况已记录。`
           : '本周暂无已完成任务记录。',
-        '每天的值守日报已自动汇总，可随时交给队长或下一班。',
+        '值守日报草稿可以在「报告」里复制，交给队长或下一班。',
       ],
     });
   } else if (role === 'ops') {
@@ -870,14 +760,14 @@ export const buildWeeklyReport = (input: TodayInput): DailyReport => {
       ...section.lines.map((line) => `- ${line}`),
       '',
     ]),
-    '本周报由安盾 Personal Agent 根据当前演示数据自动汇总，不替代人工审核。',
+    '本周报由个人助手按当前数据实时生成，仅为草稿，需人工审核后再上报。',
   ].join('\n');
 
   return {
     title,
     periodTag,
     generatedAt,
-    status: 'auto',
+    status: 'draft',
     sections,
     fullText,
   };

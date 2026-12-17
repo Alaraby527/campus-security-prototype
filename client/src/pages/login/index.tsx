@@ -73,7 +73,8 @@ const LoginPage: React.FC = () => {
   const requestedFrom = (location.state as { from?: string } | null)?.from;
   const targetFor = (username: string): string => {
     const role = users.find((user) => user.username === username)?.role ?? 'safety';
-    return requestedFrom && canAccess(role, requestedFrom)
+    const fromPath = requestedFrom?.split('?')[0];
+    return requestedFrom && fromPath && canAccess(role, fromPath)
       ? requestedFrom
       : homeFor(role);
   };
