@@ -48,12 +48,16 @@ const isTabKey = (value: string | null): value is TabKey =>
   value !== null && (TAB_KEYS as readonly string[]).includes(value);
 
 const PreventionPage: React.FC = () => {
-  const { state, activeCampus } = useAppStore();
+  const { state, activeCampus, currentUser } = useAppStore();
   const { events, tasks, drills, plans, activeCampusId } = state;
   const [searchParams, setSearchParams] = useSearchParams();
 
   const tabParam = searchParams.get('tab');
-  const activeTab: TabKey = isTabKey(tabParam) ? tabParam : 'risk';
+  const roleTabs = currentUser?.role === 'ops' ? TABS.filter((tab) => tab.key === 'reports') : TABS;
+  const requestedTab: TabKey = isTabKey(tabParam) ? tabParam : roleTabs[0].key;
+  const activeTab: TabKey = roleTabs.some((tab) => tab.key === requestedTab)
+    ? requestedTab
+    : roleTabs[0].key;
 
   const handleTabChange = (value: string): void => {
     const next: TabKey = isTabKey(value) ? value : 'risk';
@@ -132,7 +136,7 @@ const PreventionPage: React.FC = () => {
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="gap-4">
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-lg border border-border bg-card p-1">
-          {TABS.map((tab) => {
+          {roleTabs.map((tab) => {
             const Icon = tab.icon;
             return (
               <TabsTrigger
