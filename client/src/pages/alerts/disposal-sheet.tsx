@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner';
 
 import { CameraScene } from '@/components/security/camera-scene';
+import { EventSnapshot } from '@/components/security/event-snapshot';
 import { ConfirmAction } from '@/components/security/confirm-action';
 import { FieldTasks } from '@/components/security/field-tasks';
 import { LevelBadge, StatusBadge, TypeTag } from '@/components/security/badges';
@@ -287,9 +288,8 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
               bodyClassName="p-3"
             >
               <div className="space-y-2">
-                <CameraScene
-                  scene={event.scene}
-                  code={event.cameraId ?? 'CAM'}
+                <EventSnapshot
+                  event={event}
                   live
                   timestamp={formatClock(event.createdAt)}
                   detection={{

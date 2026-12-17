@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, FileQuestion } from 'lucide-react';
 
-import { CameraScene } from '@/components/security/camera-scene';
+import { EventSnapshot } from '@/components/security/event-snapshot';
 import { LevelBadge, StatusBadge, TypeTag } from '@/components/security/badges';
 import { FieldTasks } from '@/components/security/field-tasks';
 import { EmptyState, PageHeader, Panel } from '@/components/security/page-header';
@@ -94,9 +94,8 @@ const EventDetailPage: React.FC = () => {
             }
           >
             <div className="p-4">
-              <CameraScene
-                scene={event.scene}
-                code={event.cameraId ?? 'CAM'}
+              <EventSnapshot
+                event={event}
                 detection={detection}
                 timestamp={dateTimeOf(event.updatedAt)}
                 live

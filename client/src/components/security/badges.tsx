@@ -6,6 +6,14 @@ import {
   PersonStanding,
   ShieldAlert,
   Users,
+  Smartphone,
+  Moon,
+  UserX,
+  HeartPulse,
+  Car,
+  Gauge,
+  Swords,
+  CircleHelp,
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -57,13 +65,20 @@ const TYPE_ICONS: Record<EventType, React.FC<{ className?: string }>> = {
   fall: PersonStanding,
   intrusion: ShieldAlert,
   device: CameraOff,
+  guard_phone: Smartphone,
+  guard_sleep: Moon,
+  guard_absent: UserX,
+  health_risk: HeartPulse,
+  vehicle_intrusion: Car,
+  vehicle_speed: Gauge,
+  conflict: Swords,
 };
 
 export const TypeTag: React.FC<{
   type: EventType;
   className?: string;
 }> = ({ type, className }) => {
-  const Icon = TYPE_ICONS[type];
+  const Icon = TYPE_ICONS[type] ?? CircleHelp;
   return (
     <span
       className={cn(
@@ -72,7 +87,7 @@ export const TypeTag: React.FC<{
       )}
     >
       <Icon className="size-3.5" />
-      {TYPE_LABELS[type]}
+      {TYPE_LABELS[type] ?? '其他'}
     </span>
   );
 };
@@ -81,7 +96,7 @@ export const TypeIcon: React.FC<{ type: EventType; className?: string }> = ({
   type,
   className,
 }) => {
-  const Icon = TYPE_ICONS[type];
+  const Icon = TYPE_ICONS[type] ?? CircleHelp;
   return <Icon className={cn('size-4', className)} />;
 };
 

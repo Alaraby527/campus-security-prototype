@@ -4,8 +4,21 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
+import { toast } from 'sonner';
+
+import {
+  BRIDGE_ENABLED,
+  POLL_INTERVAL_MS,
+  fetchEvents,
+  mergeRecognition,
+  postAction,
+  toSecurityEvent,
+  type BridgeAction,
+  type BridgeStatus,
+} from './api-bridge';
 
 import {
   campuses,
@@ -277,6 +290,8 @@ export interface AppStore {
   escalateEvent: (eventId: string) => void;
   resetDemo: () => void;
   eventById: (eventId: string) => SecurityEvent | undefined;
+  /** 识别服务连接状态；未配置 VITE_API_BASE 时为 'off' */
+  bridgeStatus: BridgeStatus;
 }
 
 const StoreContext = createContext<AppStore | null>(null);
@@ -298,6 +313,100 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     () => users.find((user) => user.id === state.currentUserId) ?? null,
     [state.currentUserId],
   );
+
+  // ---- 识别服务接入桥（specs/api-bridge）----
+  const [bridgeStatus, setBridgeStatus] = useState<BridgeStatus>(
+    BRIDGE_ENABLED ? 'connecting' : 'off',
+  );
+  const stateRef = useRef<AppState>(state);
+  stateRef.current = state;
+  const userRef = useRef<AppUser | null>(currentUser);
+  userRef.current = currentUser;
+
+  /** 处置动作回传：仅对来自识别服务的事件生效，失败只提示不回滚 */
+  const reportAction = useCallback(
+    (eventId: string | undefined, action: BridgeAction, note?: string) => {
+      if (!BRIDGE_ENABLED || !eventId) return;
+      const event = stateRef.current.events.find((item) => item.id === eventId);
+      if (!event?.external) return;
+      const user = userRef.current;
+      postAction(eventId, {
+        action,
+        operatorId: user?.username ?? 'unknown',
+        operatorName: user?.name ?? '值班员',
+        note,
+      }).catch(() => {
+        toast.warning('处置结果未能回传识别服务', {
+          description: `${eventId} · ${action}，本地处置已生效`,
+        });
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!BRIDGE_ENABLED) return undefined;
+    let cancelled = false;
+    let since: string | undefined;
+    const knownCampus = new Set(campuses.map((campus) => campus.id));
+    const fallbackCampus = campuses[0]?.id ?? 'c_east';
+
+    const poll = async (): Promise<void> => {
+      try {
+        const rawList = await fetchEvents(since);
+        if (cancelled) return;
+        setBridgeStatus('connected');
+        const incoming = rawList
+          .map((raw) => toSecurityEvent(raw, fallbackCampus))
+          .filter((event): event is SecurityEvent => event !== null)
+          .map((event) =>
+            knownCampus.has(event.campusId) ? event : { ...event, campusId: fallbackCampus },
+          );
+        if (incoming.length === 0) return;
+        incoming.forEach((event) => {
+          if (!since || event.createdAt > since) since = event.createdAt;
+        });
+        setState((prev) => {
+          const byId = new Map(prev.events.map((event) => [event.id, event]));
+          const fresh: SecurityEvent[] = [];
+          incoming.forEach((event) => {
+            const current = byId.get(event.id);
+            if (current) {
+              byId.set(event.id, mergeRecognition(current, event));
+            } else if (!fresh.some((item) => item.id === event.id)) {
+              fresh.push({
+                ...event,
+                assignedPatrolIds: patrolMembers
+                  .filter((member) => member.campusId === event.campusId && member.online)
+                  .slice(0, 2)
+                  .map((member) => member.id),
+                timeline: [
+                  makeNode('触发识别', '识别服务', event.triggerReason),
+                  makeNode('待人工确认', '系统', '等待值班员确认'),
+                ],
+              });
+            }
+          });
+          return {
+            ...prev,
+            events: [
+              ...fresh.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+              ...prev.events.map((event) => byId.get(event.id) ?? event),
+            ],
+          };
+        });
+      } catch {
+        if (!cancelled) setBridgeStatus('disconnected');
+      }
+    };
+
+    void poll();
+    const timer = window.setInterval(() => void poll(), POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   const activeCampus = useMemo(
     () => campuses.find((campus) => campus.id === state.activeCampusId) ?? null,
@@ -418,6 +527,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const confirmEvent = useCallback(
     (eventId: string) => {
       const operator = currentUser?.name ?? '值班员';
+      reportAction(eventId, 'confirm');
       patchEvent(eventId, (event) => ({
         ...event,
         status: 'dispatched',
@@ -434,6 +544,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const broadcastEvent = useCallback(
     (eventId: string) => {
       const operator = currentUser?.name ?? '值班员';
+      reportAction(eventId, 'broadcast');
       patchEvent(eventId, (event) => event.broadcastSent ? event : ({
         ...event,
         broadcastSent: true,
@@ -450,6 +561,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const dispatchEvent = useCallback(
     (eventId: string, patrolId: string) => {
       const operator = currentUser?.name ?? '值班员';
+      reportAction(eventId, 'dispatch', `派单至 ${patrolMembers.find((m) => m.id === patrolId)?.name ?? patrolId}`);
       setState((prev) => {
         const event = prev.events.find((item) => item.id === eventId);
         if (!event) return prev;
@@ -504,6 +616,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const transferToField = useCallback(
     (eventId: string, chosenPatrolId?: string) => {
       const operator = currentUser?.name ?? '值班员';
+      reportAction(eventId, 'dispatch', '转现场核查');
       setState((prev) => {
         const event = prev.events.find((item) => item.id === eventId);
         if (!event) return prev;
@@ -564,6 +677,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const markFalseAlarm = useCallback(
     (eventId: string, reason: string) => {
       const operator = currentUser?.name ?? '值班员';
+      reportAction(eventId, 'false_alarm', reason);
       patchEvent(eventId, (event) => ({
         ...event,
         status: 'false_alarm',
@@ -581,6 +695,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const clearEvent = useCallback(
     (eventId: string) => {
       const operator = currentUser?.name ?? '值班员';
+      reportAction(eventId, 'clear');
       setState((prev) => ({
         ...prev,
         tasks: prev.tasks.map((task) =>
@@ -715,6 +830,11 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const completeTask = useCallback((taskId: string, note?: string) => {
+    const doneTask = stateRef.current.tasks.find((item) => item.id === taskId);
+    const linked = stateRef.current.events.find((item) => item.id === doneTask?.eventId);
+    if (linked?.status === 'dispatched') {
+      reportAction(linked.id, 'clear', note ?? '现场处置完成');
+    }
     setState((prev) => {
       const task = prev.tasks.find((item) => item.id === taskId);
       if (!task) return prev;
@@ -1109,6 +1229,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     escalateEvent,
     resetDemo,
     eventById,
+    bridgeStatus,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

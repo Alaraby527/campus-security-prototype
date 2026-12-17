@@ -221,6 +221,7 @@ export const Layout: React.FC = () => {
     setActiveCampus,
     escalateEvent,
     users,
+    bridgeStatus,
   } = useAppStore();
   const location = useLocation();
   const navigate = useNavigate();
@@ -298,6 +299,36 @@ export const Layout: React.FC = () => {
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            {bridgeStatus !== 'off' ? (
+              <span
+                className={cn(
+                  'hidden items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] md:inline-flex',
+                  bridgeStatus === 'connected'
+                    ? 'border-primary/30 text-primary'
+                    : bridgeStatus === 'connecting'
+                      ? 'border-border text-muted-foreground'
+                      : 'border-status-l3/40 text-status-l3',
+                )}
+                title="识别服务（VITE_API_BASE）连接状态"
+              >
+                <span
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    bridgeStatus === 'connected'
+                      ? 'bg-status-online'
+                      : bridgeStatus === 'connecting'
+                        ? 'bg-muted-foreground'
+                        : 'bg-status-offline',
+                  )}
+                />
+                识别服务：
+                {bridgeStatus === 'connected'
+                  ? '已连接'
+                  : bridgeStatus === 'connecting'
+                    ? '连接中'
+                    : '断开'}
+              </span>
+            ) : null}
             <Select value={state.activeCampusId} onValueChange={setActiveCampus}>
               <SelectTrigger
                 className="h-8 w-[132px] text-xs sm:w-[168px]"

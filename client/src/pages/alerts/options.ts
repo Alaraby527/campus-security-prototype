@@ -9,6 +9,13 @@ export const TYPE_ORDER: EventType[] = [
   'fall',
   'intrusion',
   'device',
+  'guard_phone',
+  'guard_sleep',
+  'guard_absent',
+  'health_risk',
+  'vehicle_intrusion',
+  'vehicle_speed',
+  'conflict',
 ];
 
 export const STATUS_ORDER: EventStatus[] = [
