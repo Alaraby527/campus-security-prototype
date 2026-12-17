@@ -72,9 +72,11 @@ const photoFileFor = (
     if (scene === 'corridor' || scene === 'dorm' || scene === 'stairs') return 'corridor-smoke';
   }
 
-  if (label.includes('闯入') || label.includes('可疑人员')) return 'gate-intrusion';
-
   if (tone === 'vehicle' || label.includes('车辆')) return 'gate-vehicle';
+
+  if (label.includes('可疑人员') || (label.includes('闯入') && !label.includes('车辆'))) {
+    return 'gate-intrusion';
+  }
 
   if (tone === 'crowd' || label.includes('人群')) {
     if (scene === 'stairs') return 'stairs-crowd';
@@ -378,7 +380,7 @@ export const CameraScene: React.FC<CameraSceneProps> = ({
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-md border border-border/70 bg-[#0b1220]',
+        'relative aspect-video overflow-hidden rounded-md border border-border/70 bg-[#0b1220]',
         className,
       )}
     >
