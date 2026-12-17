@@ -6,9 +6,12 @@
 
 ## 文档与链接
 
-- 在线原型：https://ocnoxlehf0e4.doubaoapps.com/app/app_17m4mz23qzu
+- **在线预览**：https://alaraby527.github.io/campus-security-prototype/
 - 产品 PRD：[docs/PRD.md](docs/PRD.md)（同步自飞书文档《校园与园区智能安防系统 PRD（V1.0）》，飞书修订版本 59）
 - 在线 PRD：https://ocnoxlehf0e4.feishu.cn/docx/QvXHdjhvLo0o8vxEybQc9XQXnme
+- 妙搭原型：https://ocnoxlehf0e4.doubaoapps.com/app/app_17m4mz23qzu
+
+> 修改代码并 push 到 `main` 后，GitHub Actions 会自动重新构建并更新在线预览（约 1 分钟）。队友协作可在仓库 Settings → Collaborators 中添加，或 fork 后提 PR。
 
 ## 原型范围
 
