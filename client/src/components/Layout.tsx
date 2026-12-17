@@ -446,6 +446,14 @@ export const Layout: React.FC = () => {
     return <Navigate to={ROLE_HOME[currentUser.role]} replace />;
   }
 
+  if (location.pathname === '/mobile' && isMobileMode && isEmbedded) {
+    return (
+      <div className="h-[100svh] w-full overflow-hidden bg-background">
+        <Outlet />
+      </div>
+    );
+  }
+
   if (location.pathname === '/agent') {
     if (isEmbedded) {
       return (

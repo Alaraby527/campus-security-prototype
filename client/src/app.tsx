@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 
 import { Skeleton } from '@client/src/components/ui/skeleton';
+import { useViewMode } from '@/lib/view-mode';
 import { Layout } from './components/Layout';
 import NotFound from './pages/NotFound/NotFound';
 import HomePage from './pages/home';
@@ -17,6 +18,7 @@ const AssistantPage = lazy(() => import('./pages/assistant'));
 const OperationsPage = lazy(() => import('./pages/operations'));
 const SettingsPage = lazy(() => import('./pages/settings'));
 const MobilePage = lazy(() => import('./pages/mobile'));
+const MobileTasksPage = lazy(() => import('./pages/mobile/tasks-mobile'));
 const MobileAgentPage = lazy(() => import('./pages/mobile-agent'));
 const AttendancePage = lazy(() => import('./pages/attendance'));
 const MapPage = lazy(() => import('./pages/map'));
@@ -40,6 +42,11 @@ const page = (node: React.ReactNode) => (
   <Suspense fallback={<PageFallback />}>{node}</Suspense>
 );
 
+const MobileRoute: React.FC = () => {
+  const { mode } = useViewMode();
+  return page(mode === 'mobile' ? <MobileTasksPage /> : <MobilePage />);
+};
+
 const RoutesComponent = () => {
   return (
     <AppStoreProvider>
@@ -55,7 +62,7 @@ const RoutesComponent = () => {
           <Route path="assistant" element={page(<AssistantPage />)} />
           <Route path="operations" element={page(<OperationsPage />)} />
           <Route path="settings" element={page(<SettingsPage />)} />
-          <Route path="mobile" element={page(<MobilePage />)} />
+          <Route path="mobile" element={<MobileRoute />} />
           <Route path="agent" element={page(<MobileAgentPage />)} />
           <Route path="attendance" element={page(<AttendancePage />)} />
           <Route path="map" element={page(<MapPage />)} />
