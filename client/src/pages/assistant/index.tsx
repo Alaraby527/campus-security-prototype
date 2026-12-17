@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 
 import { LevelBadge } from '@/components/security/badges';
@@ -34,7 +35,10 @@ const AssistantPage: React.FC = () => {
   const { visibleEvents, campuses, state } = useAppStore();
   const { messages, isStreaming, send, stop, retry } = useAssistantChat();
   const [question, setQuestion] = useState('');
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(
+    () => searchParams.get('event'),
+  );
   const [contextOpen, setContextOpen] = useState<boolean>(
     () => typeof window === 'undefined' || window.innerWidth >= 1024,
   );
@@ -52,8 +56,11 @@ const AssistantPage: React.FC = () => {
   );
 
   const selectedEvent = useMemo(
-    () => activeEvents.find((event) => event.id === selectedEventId) ?? null,
-    [activeEvents, selectedEventId],
+    () =>
+      activeEvents.find((event) => event.id === selectedEventId) ??
+      state.events.find((event) => event.id === selectedEventId) ??
+      null,
+    [activeEvents, selectedEventId, state.events],
   );
 
   const recentEvents = useMemo(
@@ -143,7 +150,10 @@ const AssistantPage: React.FC = () => {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">不关联事件</SelectItem>
-            {activeEvents.map((event) => (
+            {(selectedEvent && !activeEvents.includes(selectedEvent)
+              ? [selectedEvent, ...activeEvents]
+              : activeEvents
+            ).map((event) => (
               <SelectItem key={event.id} value={event.id}>
                 <span className="flex items-center gap-2">
                   <LevelBadge level={event.level} compact />

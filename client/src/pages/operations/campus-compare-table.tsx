@@ -1,7 +1,9 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { Panel } from '@/components/security/page-header';
 import { cn } from '@/lib/utils';
+import { useAppStore } from '@/store/app-store';
 import {
   GRADE_LABELS,
   formatDelta,
@@ -43,6 +45,12 @@ export const CampusCompareTable: React.FC<CampusCompareTableProps> = ({
   overall,
 }) => {
   const rows: CampusStat[] = [...stats, overall];
+  const navigate = useNavigate();
+  const { setActiveCampus } = useAppStore();
+  const drillDown = (campusId: string): void => {
+    setActiveCampus(campusId);
+    navigate('/alerts');
+  };
 
   return (
     <Panel
@@ -76,8 +84,10 @@ export const CampusCompareTable: React.FC<CampusCompareTableProps> = ({
             return (
               <tr
                 key={row.campusId}
+                onClick={() => drillDown(row.campusId)}
+                title={`查看${isTotal ? '全部校区' : row.campusName}告警`}
                 className={cn(
-                  'border-t border-border transition-colors hover:bg-accent/40',
+                  'cursor-pointer border-t border-border transition-colors hover:bg-accent/40',
                   isTotal && 'bg-muted/20',
                 )}
               >

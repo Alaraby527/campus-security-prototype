@@ -1,14 +1,17 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import type {
   CallbackDataParams,
   TopLevelFormatterParams,
 } from 'echarts/types/dist/shared';
-import { Inbox } from 'lucide-react';
+import { ClipboardList, Inbox } from 'lucide-react';
 
 import { EmptyState, Panel } from '@/components/security/page-header';
+import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/store/app-store';
+
+import InspectionDialog from './inspection-dialog';
 
 import { buildRiskModel, TIME_BUCKETS } from './risk';
 
@@ -37,6 +40,18 @@ const RiskHeatmapTab: React.FC = () => {
       }),
     [scopedEvents, campuses, activeCampusId, drills, plans],
   );
+
+  const [inspectAt, setInspectAt] = useState<string | null>(null);
+  const topBuildings = useMemo(() => {
+    const totals = new Map<string, number>();
+    model.cells.forEach((cell) => {
+      totals.set(cell.building, (totals.get(cell.building) ?? 0) + cell.score);
+    });
+    return [...totals.entries()]
+      .filter(([, score]) => score > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3);
+  }, [model]);
 
   const option = useMemo<EChartsOption>(() => {
     const cells = model.cells;
@@ -145,6 +160,29 @@ const RiskHeatmapTab: React.FC = () => {
         <span>纵轴：校区楼栋</span>
         <span>色阶：浅蓝 → 青 → 应急绿 → 琥珀 → 告警红</span>
       </div>
+      {topBuildings.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3">
+          <span className="text-[11px] text-muted-foreground">高风险楼栋</span>
+          {topBuildings.map(([building, score]) => (
+            <Button
+              key={building}
+              size="sm"
+              variant="outline"
+              onClick={() => setInspectAt(building)}
+            >
+              <ClipboardList className="size-3.5" />
+              {building} <span className="tnum">{score}</span> · 排巡检
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      <InspectionDialog
+        open={inspectAt !== null}
+        onOpenChange={(open) => {
+          if (!open) setInspectAt(null);
+        }}
+        defaultLocation={inspectAt ?? ''}
+      />
     </Panel>
   );
 };

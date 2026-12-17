@@ -9,12 +9,15 @@ import {
   MapPin,
   Send,
   ShieldCheck,
+  Sparkles,
   Timer,
   Volume2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { CameraScene } from '@/components/security/camera-scene';
+import { ConfirmAction } from '@/components/security/confirm-action';
+import { FieldTasks } from '@/components/security/field-tasks';
 import { LevelBadge, StatusBadge, TypeTag } from '@/components/security/badges';
 import { Panel } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
@@ -30,6 +33,7 @@ import {
 import { useNow } from '@/hooks/use-now';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/app-store';
+import { availableActions } from '@/store/disposal-rules';
 import { ROLE_LABELS, TYPE_LABELS } from '@/store/labels';
 import type { SecurityEvent } from '@/store/types';
 import { FalseAlarmDialog } from './false-alarm-dialog';
@@ -110,6 +114,8 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
   const now = useNow(1000);
   const [selectedPatrolId, setSelectedPatrolId] = useState<string>('');
   const [falseAlarmOpen, setFalseAlarmOpen] = useState<boolean>(false);
+  const [clearOpen, setClearOpen] = useState<boolean>(false);
+  const [reportOpen, setReportOpen] = useState<boolean>(false);
 
   const campusName =
     campuses.find((campus) => campus.id === event.campusId)?.shortName ??
@@ -132,8 +138,7 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
   const remaining = Math.max(0, threshold - elapsed);
   const escalateToLabel = ROLE_LABELS[state.thresholds.escalateTo];
 
-  const canConfirm = event.status === 'pending' || event.status === 'observing';
-  const canAct = event.status === 'dispatched';
+  const actions = availableActions(event);
   const broadcastText = event.broadcastText;
   const lengthWarn = broadcastText.length > 80;
 
@@ -160,9 +165,9 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
   };
 
   const handleTransfer = (): void => {
-    transferToField(event.id);
+    transferToField(event.id, activePatrolId || undefined);
     toast.success('已转现场核查', {
-      description: '已生成高优先级巡检任务，可在巡检移动端查看',
+      description: `高优先级任务已派发至 ${selectedPatrol?.name ?? '同校区保安'}，可在巡检移动端查看`,
     });
   };
 
@@ -188,7 +193,9 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
 
   const handleReport = (): void => {
     generateEventReport(event.id);
-    toast.success('已生成事件报告', { description: '事件已闭环并归档' });
+    toast.success('已生成事件报告', {
+      description: '事件已闭环，报告已归档至预防中心 · 安全报告',
+    });
   };
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -431,6 +438,8 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
               </p>
             </Panel>
 
+            <FieldTasks eventId={event.id} />
+
             <Panel
               title="附近巡检保安"
               subtitle="同校区在线人员"
@@ -492,63 +501,67 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
               </p>
             ) : null}
 
-            {canConfirm ? (
-              <>
-                <Button size="sm" onClick={handleConfirm}>
-                  <Check />
-                  确认
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setFalseAlarmOpen(true)}
-                >
-                  <Ban />
-                  误报
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleTransfer}>
-                  <MapPin />
-                  转现场
-                </Button>
-              </>
+            {actions.confirm ? (
+              <Button size="sm" onClick={handleConfirm}>
+                <Check />
+                确认
+              </Button>
             ) : null}
-
-            {canAct ? (
-              <>
-                <Button
-                  size="sm"
-                  onClick={handleBroadcast}
-                  disabled={event.broadcastSent}
-                >
-                  <Volume2 />
-                  {event.broadcastSent ? '已广播' : '一键广播'}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDispatch}
-                  disabled={!activePatrolId}
-                >
-                  <Send />
-                  派单
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleTransfer}>
-                  <MapPin />
-                  转现场
-                </Button>
-                <Button variant="destructive" size="sm" onClick={handleClear}>
-                  <ShieldCheck />
-                  消警
-                </Button>
-              </>
+            {actions.broadcast ? (
+              <Button size="sm" onClick={handleBroadcast}>
+                <Volume2 />
+                一键广播
+              </Button>
             ) : null}
-
-            {event.status === 'cleared' ? (
-              <Button size="sm" onClick={handleReport}>
+            {actions.dispatch ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDispatch}
+                disabled={!activePatrolId}
+              >
+                <Send />
+                派单
+              </Button>
+            ) : null}
+            {actions.transfer ? (
+              <Button variant="outline" size="sm" onClick={handleTransfer}>
+                <MapPin />
+                转现场
+              </Button>
+            ) : null}
+            {actions.falseAlarm ? (
+              <Button variant="outline" size="sm" onClick={() => setFalseAlarmOpen(true)}>
+                <Ban />
+                误报
+              </Button>
+            ) : null}
+            {actions.clear ? (
+              <Button variant="destructive" size="sm" onClick={() => setClearOpen(true)}>
+                <ShieldCheck />
+                消警
+              </Button>
+            ) : null}
+            {actions.report ? (
+              <Button size="sm" onClick={() => setReportOpen(true)}>
                 <ClipboardList />
                 生成事件报告
               </Button>
             ) : null}
+            {event.status === 'closed' ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/prevention?tab=reports">
+                  <ClipboardList />
+                  查看报告
+                </Link>
+              </Button>
+            ) : null}
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/assistant?event=${event.id}`}>
+                <Sparkles />
+                问助手
+              </Link>
+            </Button>
 
             <Button
               variant="ghost"
@@ -567,6 +580,22 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
         onOpenChange={setFalseAlarmOpen}
         tags={state.falseAlarmTags}
         onConfirm={handleFalseAlarm}
+      />
+      <ConfirmAction
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+        title="确认消警？"
+        description="消警后告警解除，关联现场任务将同步结束，此操作不可撤销。"
+        confirmText="确认消警"
+        onConfirm={handleClear}
+      />
+      <ConfirmAction
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        title="生成事件报告并闭环？"
+        description="报告将归档到预防中心 · 安全报告，事件状态置为已闭环，之后不可再处置。"
+        confirmText="生成并闭环"
+        onConfirm={handleReport}
       />
     </>
   );

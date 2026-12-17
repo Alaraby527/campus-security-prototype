@@ -14,7 +14,7 @@ import {
   seedState,
   users,
 } from './demo-data';
-import { STORAGE_KEY } from './labels';
+import { ROLE_LABELS, STORAGE_KEY, TYPE_LABELS } from './labels';
 import type {
   AppState,
   AppUser,
@@ -252,7 +252,7 @@ export interface AppStore {
   confirmEvent: (eventId: string) => void;
   broadcastEvent: (eventId: string) => void;
   dispatchEvent: (eventId: string, patrolId: string) => void;
-  transferToField: (eventId: string) => void;
+  transferToField: (eventId: string, patrolId?: string) => void;
   markFalseAlarm: (eventId: string, reason: string) => void;
   clearEvent: (eventId: string) => void;
   generateEventReport: (eventId: string) => void;
@@ -261,13 +261,20 @@ export interface AppStore {
   completeTask: (taskId: string, note?: string) => void;
   addTaskPhoto: (taskId: string) => void;
   setVoiceNote: (taskId: string, text: string) => void;
-  triggerSimulation: (type?: EventType) => SecurityEvent;
+  triggerSimulation: (type?: EventType, buildingId?: string) => SecurityEvent;
   startDrill: (campusId: string, type: 'fire' | 'evacuation') => string;
   finishDrill: (drillId: string) => void;
   createReport: (type: 'weekly' | 'monthly' | 'drill') => string;
   updateThresholds: (patch: Partial<ThresholdConfig>) => void;
   createWorkOrder: (deviceId: string) => void;
   resolveWorkOrder: (deviceId: string) => void;
+  createInspectionTask: (input: {
+    campusId: string;
+    patrolId: string;
+    title: string;
+    location: string;
+  }) => string;
+  escalateEvent: (eventId: string) => void;
   resetDemo: () => void;
   eventById: (eventId: string) => SecurityEvent | undefined;
 }
@@ -427,7 +434,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const broadcastEvent = useCallback(
     (eventId: string) => {
       const operator = currentUser?.name ?? '值班员';
-      patchEvent(eventId, (event) => ({
+      patchEvent(eventId, (event) => event.broadcastSent ? event : ({
         ...event,
         broadcastSent: true,
         updatedAt: new Date().toISOString(),
@@ -463,9 +470,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
           createdAt: new Date().toISOString(),
           photos: 0,
         };
+        if (exists) return prev;
         return {
           ...prev,
-          tasks: exists ? prev.tasks : [task, ...prev.tasks],
+          tasks: [task, ...prev.tasks],
           events: prev.events.map((item) =>
             item.id === eventId
               ? {
@@ -494,7 +502,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const transferToField = useCallback(
-    (eventId: string) => {
+    (eventId: string, chosenPatrolId?: string) => {
       const operator = currentUser?.name ?? '值班员';
       setState((prev) => {
         const event = prev.events.find((item) => item.id === eventId);
@@ -504,7 +512,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
           : patrolMembers
               .filter((member) => member.campusId === event.campusId && member.online)
               .map((member) => member.id);
-        const patrolId = candidates[0] ?? patrolMembers[0].id;
+        const patrolId = chosenPatrolId ?? candidates[0] ?? patrolMembers[0].id;
         const member = patrolMembers.find((item) => item.id === patrolId);
         const exists = prev.tasks.some(
           (task) => task.eventId === eventId && task.patrolId === patrolId,
@@ -522,15 +530,19 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
           createdAt: new Date().toISOString(),
           photos: 0,
         };
+        if (exists) return prev;
         return {
           ...prev,
-          tasks: exists ? prev.tasks : [task, ...prev.tasks],
+          tasks: [task, ...prev.tasks],
           events: prev.events.map((item) =>
             item.id === eventId
               ? {
                   ...item,
                   status: 'dispatched',
                   assigneeId: patrolId,
+                  assignedPatrolIds: Array.from(
+                    new Set([...item.assignedPatrolIds, patrolId]),
+                  ),
                   updatedAt: new Date().toISOString(),
                   timeline: [
                     ...item.timeline,
@@ -599,17 +611,15 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       const operator = currentUser?.name ?? '值班员';
       setState((prev) => {
         const event = prev.events.find((item) => item.id === eventId);
-        if (!event) return prev;
+        if (!event || event.status !== 'cleared') return prev;
         const report = {
-          id: `RP-${prev.reports.length + 10}`,
+          id: `RP-${Date.now().toString().slice(-6)}`,
           title: `${event.buildingName}${event.areaName}事件报告`,
           type: 'event' as const,
           campusId: event.campusId,
           period: `${event.timeline[0]?.date ?? todayLabel()} ${event.timeline[0]?.time ?? ''}`,
           createdAt: new Date().toISOString(),
-          summary: `${event.id}：${event.type}告警，判定 ${event.level}，当前状态 ${
-            event.status === 'closed' ? '已闭环' : '处置完成'
-          }。触发原因：${event.triggerReason}。`,
+          summary: `${event.id}：${TYPE_LABELS[event.type]}告警，判定 ${event.level}，已消警闭环。触发原因：${event.triggerReason}。`,
           highlights: [
             `VLM 复核：${event.vlm?.conclusion ?? '未触发复核'}`,
             `处置节点 ${event.timeline.length} 个，广播${
@@ -645,14 +655,33 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const acceptTask = useCallback((taskId: string) => {
-    setState((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((task) =>
-        task.id === taskId
-          ? { ...task, status: 'accepted', acceptAt: new Date().toISOString() }
-          : task,
-      ),
-    }));
+    setState((prev) => {
+      const task = prev.tasks.find((item) => item.id === taskId);
+      if (!task || task.status !== 'pending') return prev;
+      const member = patrolMembers.find((item) => item.id === task.patrolId);
+      return {
+        ...prev,
+        tasks: prev.tasks.map((item) =>
+          item.id === taskId
+            ? { ...item, status: 'accepted', acceptAt: new Date().toISOString() }
+            : item,
+        ),
+        events: task.eventId
+          ? prev.events.map((event) =>
+              event.id === task.eventId
+                ? {
+                    ...event,
+                    updatedAt: new Date().toISOString(),
+                    timeline: [
+                      ...event.timeline,
+                      makeNode('接单', member?.name ?? '巡检保安', '已接单，正在前往现场'),
+                    ],
+                  }
+                : event,
+            )
+          : prev.events,
+      };
+    });
   }, []);
 
   const arriveTask = useCallback((taskId: string) => {
@@ -744,11 +773,12 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const triggerSimulation = useCallback(
-    (type?: EventType) => {
-      const pool = type
-        ? SIMULATIONS.filter((item) => item.type === type)
-        : SIMULATIONS;
-      const spec = pool[state.sequence % pool.length] ?? SIMULATIONS[0];
+    (type?: EventType, buildingId?: string) => {
+      const pool = SIMULATIONS.filter(
+        (item) =>
+          (!type || item.type === type) && (!buildingId || item.buildingId === buildingId),
+      );
+      const spec = pool.length ? pool[state.sequence % pool.length] : SIMULATIONS[0];
       const sequence = state.sequence + 1;
       const createdAt = new Date().toISOString();
       const event: SecurityEvent = {
@@ -872,10 +902,19 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     (type: 'weekly' | 'monthly' | 'drill') => {
       const id = `RP-${Date.now().toString().slice(-5)}`;
       setState((prev) => {
-        const scoped =
+        const windowDays = type === 'monthly' ? 30 : 7;
+        const since = Date.now() - windowDays * 24 * 3600 * 1000;
+        const scoped = prev.events.filter(
+          (event) =>
+            (prev.activeCampusId === 'all' || event.campusId === prev.activeCampusId) &&
+            new Date(event.createdAt).getTime() >= since,
+        );
+        const scopedDevices =
           prev.activeCampusId === 'all'
-            ? prev.events
-            : prev.events.filter((event) => event.campusId === prev.activeCampusId);
+            ? prev.devices
+            : prev.devices.filter((device) => device.campusId === prev.activeCampusId);
+        const l3 = scoped.filter((event) => event.level === 'L3');
+        const l3Linked = l3.filter((event) => event.broadcastSent).length;
         const closed = scoped.filter(
           (event) => event.status === 'closed' || event.status === 'cleared',
         ).length;
@@ -900,13 +939,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
           createdAt: new Date().toISOString(),
           summary: `统计范围共 ${scoped.length} 条告警，闭环 ${closed} 条，闭环率 ${rate}%，误报 ${falseAlarm} 条。`,
           highlights: [
-            `L3 事件 ${scoped.filter((event) => event.level === 'L3').length} 条，均已自动联动`,
+            `L3 事件 ${l3.length} 条，已联动广播 ${l3Linked} 条`,
             `待处置 ${scoped.filter((event) => ACTIVE_STATUSES.includes(event.status)).length} 条`,
             `设备在线率 ${
-              prev.devices.length
+              scopedDevices.length
                 ? Math.round(
-                    (prev.devices.filter((device) => device.status === 'online').length /
-                      prev.devices.length) *
+                    (scopedDevices.filter((device) => device.status === 'online').length /
+                      scopedDevices.length) *
                       100,
                   )
                 : 0
@@ -946,6 +985,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
         device.id === deviceId && device.workOrder
           ? {
               ...device,
+              status: 'online',
+              lastSeen: new Date().toISOString(),
               workOrder: { ...device.workOrder, status: 'done' },
             }
           : device,
@@ -966,7 +1007,65 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {
       // ignore
     }
-    setState(seedState());
+    setState((prev) => ({
+      ...seedState(),
+      currentUserId: prev.currentUserId,
+      activeCampusId: prev.activeCampusId,
+    }));
+  }, []);
+
+  const createInspectionTask = useCallback(
+    (input: { campusId: string; patrolId: string; title: string; location: string }) => {
+      const id = `TK-${Date.now().toString().slice(-6)}`;
+      setState((prev) => ({
+        ...prev,
+        tasks: [
+          {
+            id,
+            kind: 'inspection',
+            campusId: input.campusId,
+            patrolId: input.patrolId,
+            title: input.title,
+            location: input.location,
+            status: 'pending',
+            priority: 'normal',
+            createdAt: new Date().toISOString(),
+            photos: 0,
+          },
+          ...prev.tasks,
+        ],
+      }));
+      return id;
+    },
+    [],
+  );
+
+  const escalateEvent = useCallback((eventId: string) => {
+    setState((prev) => {
+      const event = prev.events.find((item) => item.id === eventId);
+      if (!event || event.status !== 'pending' || event.escalatedAt) return prev;
+      const target = ROLE_LABELS[prev.thresholds.escalateTo] ?? '上级';
+      return {
+        ...prev,
+        events: prev.events.map((item) =>
+          item.id === eventId
+            ? {
+                ...item,
+                escalatedAt: new Date().toISOString(),
+                escalationNotified: true,
+                timeline: [
+                  ...item.timeline,
+                  makeNode(
+                    '超时升级',
+                    '系统',
+                    `超过 ${prev.thresholds.escalateSeconds} 秒未确认，已通知${target}`,
+                  ),
+                ],
+              }
+            : item,
+        ),
+      };
+    });
   }, []);
 
   const eventById = useCallback(
@@ -1006,6 +1105,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     updateThresholds,
     createWorkOrder,
     resolveWorkOrder,
+    createInspectionTask,
+    escalateEvent,
     resetDemo,
     eventById,
   };

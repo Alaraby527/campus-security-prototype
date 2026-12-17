@@ -86,7 +86,7 @@ const CameraTileCard: React.FC<{ tile: CameraTile; timestamp: string }> = ({
         />
         {tile.event ? (
           <Link
-            to={`/alerts/${tile.event.id}`}
+            to={`/alerts?focus=${tile.event.id}`}
             aria-label={`查看 ${tile.buildingName} ${tile.areaName} 告警详情`}
             className="absolute inset-0 z-10 rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           />
@@ -119,7 +119,7 @@ const CameraTileCard: React.FC<{ tile: CameraTile; timestamp: string }> = ({
               </div>
             </div>
             <Link
-              to={`/alerts/${tile.event.id}`}
+              to={`/alerts?focus=${tile.event.id}`}
               className="inline-flex shrink-0 items-center gap-1 text-[11px] text-primary transition-colors hover:text-primary/80"
             >
               进入详情

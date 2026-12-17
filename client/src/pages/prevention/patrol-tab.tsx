@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ClipboardList, Inbox, Smartphone } from 'lucide-react';
+import { ArrowRight, ClipboardList, Inbox, Plus, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { EmptyState, Panel } from '@/components/security/page-header';
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/app-store';
 import type { PatrolTask } from '@/store/types';
 
+import InspectionDialog from './inspection-dialog';
 import { formatDateTime } from './risk';
 
 const TASK_STATUS: Record<
@@ -70,6 +71,7 @@ const PatrolTab: React.FC = () => {
     [tasks, activeCampusId],
   );
 
+  const [inspectionOpen, setInspectionOpen] = useState<boolean>(false);
   const openTasks = scopedTasks.filter((task) => task.status !== 'done');
   const previewTasks = openTasks.slice(0, 2);
 
@@ -99,13 +101,20 @@ const PatrolTab: React.FC = () => {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <InspectionDialog open={inspectionOpen} onOpenChange={setInspectionOpen} />
       <Panel
         title="巡检任务"
         subtitle="告警派单与日常巡检任务，按创建时间倒序"
         extra={
-          <span className="text-[11px] text-muted-foreground tnum">
-            未完成 {openTasks.length} / 全部 {scopedTasks.length}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] text-muted-foreground tnum">
+              未完成 {openTasks.length} / 全部 {scopedTasks.length}
+            </span>
+            <Button size="sm" onClick={() => setInspectionOpen(true)}>
+              <Plus className="size-3.5" />
+              新建巡检
+            </Button>
+          </div>
         }
         bodyClassName="p-0"
       >

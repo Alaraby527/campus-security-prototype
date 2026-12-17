@@ -59,4 +59,12 @@ export const ROLE_HOME_HINT: Record<Role, string> = {
   ops: '多校区看板、响应时效、闭环率',
 };
 
+/** 各角色登录 / 切换后的落地页。 */
+export const ROLE_HOME_PATH: Record<Role, string> = {
+  duty: '/',
+  patrol: '/mobile',
+  safety: '/prevention',
+  ops: '/operations',
+};
+
 export const STORAGE_KEY = 'campus-safety-state-v1';

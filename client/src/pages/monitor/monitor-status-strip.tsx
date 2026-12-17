@@ -115,7 +115,7 @@ export const MonitorStatusStrip: React.FC<MonitorStatusStripProps> = ({
           </p>
         </div>
         <Button asChild size="sm" variant="outline">
-          <Link to={`/alerts/${l3Event.id}`}>
+          <Link to={`/alerts?focus=${l3Event.id}`}>
             进入详情
             <ArrowUpRight />
           </Link>

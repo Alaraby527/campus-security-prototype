@@ -23,7 +23,7 @@ export const L3Banner: React.FC<L3BannerProps> = ({ event }) => {
 
   return (
     <Link
-      to={`/alerts/${event.id}`}
+      to={`/alerts?focus=${event.id}`}
       className="flex items-start gap-2.5 rounded-lg border border-status-l3/40 bg-status-l3/[0.08] p-3 transition-colors hover:border-status-l3/70 hover:bg-status-l3/[0.12]"
     >
       <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-sm border border-status-l3/40 bg-status-l3/15 text-status-l3">

@@ -60,7 +60,11 @@ const MobilePage: React.FC = () => {
     campuses,
     eventById,
     completeTask,
+    switchUser,
+    users,
   } = useAppStore();
+  const readOnly = currentUser?.role !== 'patrol';
+  const patrolUser = users.find((user) => user.role === 'patrol');
 
   const [tab, setTab] = useState<MobileTab>('pending');
   const [pendingComplete, setPendingComplete] = useState<PatrolTask | null>(null);
@@ -73,7 +77,7 @@ const MobilePage: React.FC = () => {
   }, [currentUser?.patrolMemberId, patrolMembers]);
 
   const campusName = useMemo(
-    () => campuses.find((campus) => campus.id === member.campusId)?.shortName ?? '东校区',
+    () => campuses.find((campus) => campus.id === member.campusId)?.shortName ?? member.campusId,
     [campuses, member.campusId],
   );
 
@@ -85,10 +89,18 @@ const MobilePage: React.FC = () => {
     [state.tasks, member.id],
   );
 
-  const todayTasks: PatrolTask[] = useMemo(() => {
-    const todays = memberTasks.filter((task: PatrolTask) => isToday(task.createdAt));
-    return todays.length > 0 ? todays : memberTasks;
-  }, [memberTasks]);
+  const todays: PatrolTask[] = useMemo(
+    () => memberTasks.filter((task: PatrolTask) => isToday(task.createdAt)),
+    [memberTasks],
+  );
+  const showingHistory = todays.length === 0;
+  const todayTasks: PatrolTask[] = useMemo(
+    () =>
+      showingHistory
+        ? memberTasks.filter((task: PatrolTask) => task.status !== 'done')
+        : todays,
+    [showingHistory, memberTasks, todays],
+  );
 
   const counts = useMemo(
     () => ({
@@ -132,6 +144,7 @@ const MobilePage: React.FC = () => {
             event={task.eventId ? eventById(task.eventId) : undefined}
             onComplete={(target: PatrolTask) => setPendingComplete(target)}
             onAccepted={() => setTab('active')}
+            readOnly={readOnly}
           />
         ))}
       </div>
@@ -205,7 +218,9 @@ const MobilePage: React.FC = () => {
               </div>
               <div className="mt-2.5 flex items-center justify-between border-t border-border/70 pt-2 text-[10px] text-muted-foreground tnum">
                 <span>{todayLabel()}</span>
-                <span>今日任务 {todayTasks.length} 条</span>
+                <span>
+                  {showingHistory ? '历史未完成' : '今日任务'} {todayTasks.length} 条
+                </span>
               </div>
             </div>
 
@@ -213,6 +228,22 @@ const MobilePage: React.FC = () => {
               <Radio className="size-3 shrink-0 text-primary" />
               状态与 PC 端告警中心实时同步
             </p>
+
+            {readOnly ? (
+              <div className="space-y-2 rounded-md border border-status-l2/40 bg-status-l2/10 p-2.5 text-[11px] leading-relaxed">
+                <p>当前为只读预览：接单、到场与处置只能由巡检保安本人操作。</p>
+                {patrolUser ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => switchUser(patrolUser.id)}
+                  >
+                    切换为巡检保安 · {patrolUser.name}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
 
             {allDone ? (
               <div className="flex items-start gap-2 rounded-lg border border-status-online/35 bg-status-online/10 p-3">

@@ -19,8 +19,19 @@ const StatBlock: React.FC<{
   hint: string;
   value: number;
   tone: string;
-}> = ({ label, hint, value, tone }) => (
-  <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
+  active?: boolean;
+  onClick?: () => void;
+}> = ({ label, hint, value, tone, active, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={!onClick}
+    aria-pressed={active}
+    className={cn(
+      'flex items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors enabled:hover:bg-muted/40',
+      active ? 'border-primary/50' : 'border-border',
+    )}
+  >
     <div className="min-w-0">
       <p className="truncate text-[11px] text-muted-foreground">{label}</p>
       <p className="mt-0.5 truncate text-[10px] text-muted-foreground/70">{hint}</p>
@@ -28,14 +39,40 @@ const StatBlock: React.FC<{
     <span className={cn('font-mono text-[24px] leading-none tnum', tone)}>
       {value}
     </span>
-  </div>
+  </button>
 );
 
 const AlertsPage: React.FC = () => {
   const { visibleEvents, campuses, state, metrics, setActiveCampus, eventById } =
     useAppStore();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [filters, setFilters] = useState<EventFilters>(DEFAULT_FILTERS);
+  const filters: EventFilters = {
+    level: (searchParams.get('level') as EventFilters['level']) ?? DEFAULT_FILTERS.level,
+    type: (searchParams.get('type') as EventFilters['type']) ?? DEFAULT_FILTERS.type,
+    status: (searchParams.get('status') as EventFilters['status']) ?? DEFAULT_FILTERS.status,
+    keyword: searchParams.get('q') ?? DEFAULT_FILTERS.keyword,
+  };
+  const setFilters = (next: EventFilters): void => {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        const entries: [string, string, string][] = [
+          ['level', next.level, 'all'],
+          ['type', next.type, 'all'],
+          ['status', next.status, 'all'],
+          ['q', next.keyword, ''],
+        ];
+        entries.forEach(([key, value, empty]) => {
+          if (value === empty) params.delete(key);
+          else params.set(key, value);
+        });
+        return params;
+      },
+      { replace: true },
+    );
+  };
+  const toggleStatus = (status: EventFilters['status']): void =>
+    setFilters({ ...filters, status: filters.status === status ? 'all' : status });
   const [simulationOpen, setSimulationOpen] = useState<boolean>(false);
 
   const focusId = searchParams.get('focus');
@@ -45,7 +82,7 @@ const AlertsPage: React.FC = () => {
 
   const filteredEvents = useMemo(
     () => filterEvents(visibleEvents, filters),
-    [visibleEvents, filters],
+    [visibleEvents, filters.level, filters.type, filters.status, filters.keyword],
   );
 
   const campusNames = useMemo(
@@ -111,18 +148,24 @@ const AlertsPage: React.FC = () => {
             hint={`超 ${state.thresholds.escalateSeconds} 秒自动升级`}
             value={stats.pending}
             tone="text-status-pending"
+            active={filters.status === 'pending'}
+            onClick={() => toggleStatus('pending')}
           />
           <StatBlock
             label="观察中"
             hint="低置信仅记录"
             value={stats.observing}
             tone="text-info"
+            active={filters.status === 'observing'}
+            onClick={() => toggleStatus('observing')}
           />
           <StatBlock
             label="处置中"
             hint="现场核查与派单"
             value={stats.dispatched}
             tone="text-destructive"
+            active={filters.status === 'dispatched'}
+            onClick={() => toggleStatus('dispatched')}
           />
           <StatBlock
             label="今日闭环"

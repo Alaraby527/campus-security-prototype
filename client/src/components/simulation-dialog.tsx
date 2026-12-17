@@ -21,6 +21,7 @@ interface SimulationDialogProps {
 
 const SCENARIOS: {
   type: EventType;
+  buildingId: string;
   title: string;
   location: string;
   level: 'L1' | 'L2' | 'L3';
@@ -29,6 +30,7 @@ const SCENARIOS: {
 }[] = [
   {
     type: 'smoke',
+    buildingId: 'b_dorm_a',
     title: '宿舍走廊烟雾',
     location: '宿舍楼 A 栋 4F 走廊',
     level: 'L2',
@@ -37,6 +39,7 @@ const SCENARIOS: {
   },
   {
     type: 'fire',
+    buildingId: 'b_canteen',
     title: '后厨明火',
     location: '食堂 2F 燃气间',
     level: 'L3',
@@ -45,6 +48,7 @@ const SCENARIOS: {
   },
   {
     type: 'crowd',
+    buildingId: 'b_teach_b',
     title: '楼梯口人群聚集',
     location: '教学楼 B 栋 1F 楼梯口',
     level: 'L2',
@@ -53,6 +57,7 @@ const SCENARIOS: {
   },
   {
     type: 'crowd',
+    buildingId: 'b_gate_w',
     title: '校门轻度聚集',
     location: '西校区校门访客通道',
     level: 'L1',
@@ -69,8 +74,8 @@ export const SimulationDialog: React.FC<SimulationDialogProps> = ({
   const navigate = useNavigate();
   const [lastId, setLastId] = useState<string | null>(null);
 
-  const handleTrigger = (type: EventType) => {
-    const event = triggerSimulation(type);
+  const handleTrigger = (type: EventType, buildingId: string) => {
+    const event = triggerSimulation(type, buildingId);
     setLastId(event.id);
     onOpenChange(false);
     toast.success(`已触发模拟告警 ${event.id}`, {
@@ -96,7 +101,7 @@ export const SimulationDialog: React.FC<SimulationDialogProps> = ({
             <button
               key={`${scenario.type}-${scenario.location}`}
               type="button"
-              onClick={() => handleTrigger(scenario.type)}
+              onClick={() => handleTrigger(scenario.type, scenario.buildingId)}
               className="group flex items-center gap-3 rounded-md border border-border bg-muted/30 p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.06]"
             >
               <span className="flex size-9 shrink-0 items-center justify-center rounded-sm border border-border bg-background text-primary">
