@@ -27,9 +27,11 @@ import {
 } from '@/components/security/badges';
 import { EmptyState, PageHeader, Panel } from '@/components/security/page-header';
 import RealCampusMap, {
+  RealSchoolOverviewMap,
   type MapLayerKey as LayerKey,
   type MapSelection as Selection,
   type MapStyleKey,
+  type SchoolOverviewItem,
 } from '@/components/security/real-campus-map';
 import { Button } from '@/components/ui/button';
 import { useNow } from '@/hooks/use-now';
@@ -98,20 +100,45 @@ const MapPage: React.FC = () => {
   const { state, campuses, currentUser, patrolMembers, eventById } =
     useAppStore();
   const role = currentUser?.role ?? 'safety';
-  const canSwitchCampus = role === 'ops' && state.perms.opsCrossCampus;
-  const defaultCampusId =
-    role === 'safety' || role === 'patrol'
-      ? currentUser?.campusId && currentUser.campusId !== 'all'
-        ? currentUser.campusId
-        : state.activeCampusId === 'all'
-          ? 'c_east'
-          : state.activeCampusId
-      : state.activeCampusId === 'all'
-        ? 'c_east'
-        : state.activeCampusId;
+  const ownCampus = campuses.find((item) => item.id === currentUser?.campusId);
+  const ownSchoolId = ownCampus?.schoolId;
+  const canSwitchSchools = role === 'ops' && state.perms.opsCrossCampus;
 
-  const [campusTab, setCampusTab] = useState<string>(defaultCampusId);
-  const campusId = canSwitchCampus ? campusTab : defaultCampusId;
+  // 数据范围：区域安全负责人看全部学校；学校安全负责人只看本校；保安只看本校区
+  const visibleCampuses = useMemo(() => {
+    if (canSwitchSchools) return campuses;
+    if (role === 'ops') {
+      const lockedId =
+        state.activeCampusId !== 'all' ? state.activeCampusId : campuses[0]?.id;
+      return campuses.filter((item) => item.id === lockedId);
+    }
+    if (role === 'safety') {
+      const scoped = ownSchoolId
+        ? campuses.filter((item) => item.schoolId === ownSchoolId)
+        : [];
+      return scoped.length > 0
+        ? scoped
+        : campuses.filter((item) => item.id === currentUser?.campusId);
+    }
+    return campuses.filter((item) => item.id === currentUser?.campusId);
+  }, [
+    campuses,
+    canSwitchSchools,
+    currentUser?.campusId,
+    ownSchoolId,
+    role,
+    state.activeCampusId,
+  ]);
+
+  const defaultViewId = canSwitchSchools
+    ? 'all'
+    : (ownCampus && visibleCampuses.some((item) => item.id === ownCampus.id)
+        ? ownCampus.id
+        : visibleCampuses[0]?.id) ??
+      campuses[0]?.id ??
+      'c_east';
+
+  const [viewTab, setViewTab] = useState<string>(defaultViewId);
   const [selected, setSelected] = useState<Selection>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [mapStyle, setMapStyle] = useState<MapStyleKey>('standard');
@@ -124,6 +151,11 @@ const MapPage: React.FC = () => {
   const now = useNow(1000);
 
   useEffect(() => {
+    setViewTab(defaultViewId);
+    setSelected(null);
+  }, [defaultViewId]);
+
+  useEffect(() => {
     if (!fullscreen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setFullscreen(false);
@@ -132,11 +164,33 @@ const MapPage: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [fullscreen]);
 
-  const campus = campuses.find((item) => item.id === campusId) ?? campuses[0];
+  const scopeAll = canSwitchSchools && viewTab === 'all';
+  const campus =
+    (!scopeAll &&
+      (visibleCampuses.find((item) => item.id === viewTab) ??
+        visibleCampuses.find((item) => item.id === defaultViewId) ??
+        visibleCampuses[0] ??
+        campuses[0])) ||
+    null;
+  const campusId = scopeAll ? '' : (campus?.id ?? '');
+  const scopedCampusIds = useMemo(
+    () =>
+      (scopeAll ? visibleCampuses : campus ? [campus] : visibleCampuses).map(
+        (item) => item.id,
+      ),
+    [campus, scopeAll, visibleCampuses],
+  );
+  const visibleSchoolCount = useMemo(
+    () => new Set(visibleCampuses.map((item) => item.schoolId)).size,
+    [visibleCampuses],
+  );
 
   const campusEvents = useMemo(
-    () => state.events.filter((event) => event.campusId === campusId),
-    [state.events, campusId],
+    () =>
+      state.events.filter((event) =>
+        scopedCampusIds.includes(event.campusId),
+      ),
+    [scopedCampusIds, state.events],
   );
   const activeEvents = useMemo(
     () =>
@@ -146,36 +200,107 @@ const MapPage: React.FC = () => {
     [campusEvents],
   );
   const campusDevices = useMemo(
-    () => state.devices.filter((device) => device.campusId === campusId),
-    [state.devices, campusId],
+    () =>
+      state.devices.filter((device) =>
+        scopedCampusIds.includes(device.campusId),
+      ),
+    [scopedCampusIds, state.devices],
   );
   const campusGuards = useMemo(
-    () => patrolMembers.filter((member) => member.campusId === campusId),
-    [patrolMembers, campusId],
+    () =>
+      patrolMembers.filter((member) =>
+        scopedCampusIds.includes(member.campusId),
+      ),
+    [patrolMembers, scopedCampusIds],
   );
   const campusTracks = useMemo(
     () =>
-      (state.patrolTracks ?? []).filter((track) => track.campusId === campusId),
-    [state.patrolTracks, campusId],
+      (state.patrolTracks ?? []).filter((track) =>
+        scopedCampusIds.includes(track.campusId),
+      ),
+    [scopedCampusIds, state.patrolTracks],
   );
 
   const regionStatuses = useMemo(
     () =>
-      computeRegionStatuses({
-        campusId,
-        buildings: campus?.buildings ?? [],
-        events: activeEvents,
-        devices: campusDevices,
-        guards: campusGuards,
-        tracks: campusTracks,
-      }),
+      campus && !scopeAll
+        ? computeRegionStatuses({
+            campusId: campus.id,
+            buildings: campus.buildings,
+            events: activeEvents,
+            devices: campusDevices,
+            guards: campusGuards,
+            tracks: campusTracks,
+          })
+        : [],
     [
       activeEvents,
-      campus?.buildings,
+      campus,
       campusDevices,
       campusGuards,
-      campusId,
       campusTracks,
+      scopeAll,
+    ],
+  );
+
+  const overviewItems = useMemo<SchoolOverviewItem[]>(
+    () =>
+      visibleCampuses.map((item) => {
+        const itemEvents = state.events.filter(
+          (event) =>
+            event.campusId === item.id &&
+            ACTIVE_EVENT_STATUSES.includes(event.status),
+        );
+        const itemDevices = state.devices.filter(
+          (device) => device.campusId === item.id,
+        );
+        const itemGuards = patrolMembers.filter(
+          (member) => member.campusId === item.id,
+        );
+        const itemTracks = (state.patrolTracks ?? []).filter(
+          (track) => track.campusId === item.id,
+        );
+        const statuses = computeRegionStatuses({
+          campusId: item.id,
+          buildings: item.buildings,
+          events: itemEvents,
+          devices: itemDevices,
+          guards: itemGuards,
+          tracks: itemTracks,
+        });
+        const alertRegions = statuses.filter(
+          (region) => region.status === 'alert',
+        ).length;
+        const watchRegions = statuses.filter(
+          (region) => region.status === 'watch',
+        ).length;
+        const status =
+          alertRegions > 0 ? 'alert' : watchRegions > 0 ? 'watch' : 'normal';
+        return {
+          campusId: item.id,
+          campusName: item.name,
+          schoolName: item.schoolName,
+          shortName: item.shortName,
+          status,
+          statusLabel:
+            status === 'alert' ? '告警中' : status === 'watch' ? '需关注' : '正常',
+          activeEvents: itemEvents.length,
+          alertRegions,
+          watchRegions,
+          onlineDevices: itemDevices.filter(
+            (device) => device.status === 'online',
+          ).length,
+          totalDevices: itemDevices.length,
+          onlineGuards: itemGuards.filter((member) => member.online).length,
+          totalGuards: itemGuards.length,
+        };
+      }),
+    [
+      patrolMembers,
+      state.devices,
+      state.events,
+      state.patrolTracks,
+      visibleCampuses,
     ],
   );
 
@@ -187,12 +312,12 @@ const MapPage: React.FC = () => {
     (total, track) => total + track.points.length,
     0,
   );
-  const alertRegionCount = regionStatuses.filter(
-    (item) => item.status === 'alert',
-  ).length;
-  const watchRegionCount = regionStatuses.filter(
-    (item) => item.status === 'watch',
-  ).length;
+  const alertRegionCount = scopeAll
+    ? overviewItems.reduce((total, item) => total + item.alertRegions, 0)
+    : regionStatuses.filter((item) => item.status === 'alert').length;
+  const watchRegionCount = scopeAll
+    ? overviewItems.reduce((total, item) => total + item.watchRegions, 0)
+    : regionStatuses.filter((item) => item.status === 'watch').length;
 
   const layerCounts: Record<LayerKey, number> = {
     alerts: activeEvents.length,
@@ -208,7 +333,7 @@ const MapPage: React.FC = () => {
       : undefined;
   const selectedBuilding =
     selected?.kind === 'building'
-      ? campus.buildings.find((item) => item.id === selected.buildingId)
+      ? campus?.buildings.find((item) => item.id === selected.buildingId)
       : undefined;
   const selectedGuard =
     selected?.kind === 'guard'
@@ -228,27 +353,43 @@ const MapPage: React.FC = () => {
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const switchCampus = (nextId: string) => {
-    setCampusTab(nextId);
+    setViewTab(nextId);
     setSelected(null);
   };
 
-  const mapElement = (fill = false, dark = false) => (
-    <RealCampusMap
-      campusId={campusId}
-      campusName={campus?.name ?? campusId}
-      buildings={campus?.buildings ?? []}
-      events={activeEvents}
-      devices={campusDevices}
-      guards={campusGuards}
-      tracks={campusTracks}
-      layers={layers}
-      selected={selected}
-      onSelect={setSelected}
-      fill={fill}
-      dark={dark}
-      mapStyle={mapStyle}
-    />
-  );
+  const focusEvent = (eventId: string) => {
+    const event =
+      eventById(eventId) ?? state.events.find((item) => item.id === eventId);
+    if (scopeAll && event) setViewTab(event.campusId);
+    setSelected({ kind: 'event', eventId });
+  };
+
+  const mapElement = (fill = false, dark = false) =>
+    scopeAll ? (
+      <RealSchoolOverviewMap
+        items={overviewItems}
+        onSelectCampus={(nextId) => switchCampus(nextId)}
+        fill={fill}
+        dark={dark}
+        mapStyle={mapStyle}
+      />
+    ) : (
+      <RealCampusMap
+        campusId={campusId}
+        campusName={campus?.name ?? ''}
+        buildings={campus?.buildings ?? []}
+        events={activeEvents}
+        devices={campusDevices}
+        guards={campusGuards}
+        tracks={campusTracks}
+        layers={layers}
+        selected={selected}
+        onSelect={setSelected}
+        fill={fill}
+        dark={dark}
+        mapStyle={mapStyle}
+      />
+    );
 
   const buildingAlerts = selectedBuilding
     ? activeEvents.filter((event) => event.buildingId === selectedBuilding.id)
@@ -687,9 +828,11 @@ const MapPage: React.FC = () => {
         ? '保安详情'
         : selectedTrack
           ? '巡逻线路'
-          : '校区态势';
+          : scopeAll
+            ? '全域态势'
+            : '校区态势';
 
-  if (!campus) {
+  if (!scopeAll && !campus) {
     return (
       <EmptyState
         title="暂无校区数据"
@@ -744,13 +887,32 @@ const MapPage: React.FC = () => {
           : 'border-border bg-card',
       )}
     >
-      {campuses.map((item) => (
+      {canSwitchSchools ? (
         <button
-          key={item.id}
           type="button"
           className={cn(
             'rounded px-2.5 py-1.5 transition-colors',
-            campusId === item.id
+            scopeAll
+              ? dark
+                ? 'bg-cyan-400/20 text-cyan-50'
+                : 'bg-primary text-primary-foreground'
+              : dark
+                ? 'text-cyan-200/65 hover:text-cyan-50'
+                : 'text-muted-foreground hover:text-foreground',
+          )}
+          onClick={() => switchCampus('all')}
+        >
+          全域总览
+        </button>
+      ) : null}
+      {visibleCampuses.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          title={item.name}
+          className={cn(
+            'rounded px-2.5 py-1.5 transition-colors',
+            !scopeAll && campusId === item.id
               ? dark
                 ? 'bg-cyan-400/20 text-cyan-50'
                 : 'bg-primary text-primary-foreground'
@@ -764,6 +926,16 @@ const MapPage: React.FC = () => {
         </button>
       ))}
     </div>
+  );
+
+  const scopeBadge = (
+    <span className="rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground">
+      {role === 'ops'
+        ? `可查看全部 ${visibleSchoolCount} 所学校`
+        : role === 'safety'
+          ? `仅看本校 · ${ownCampus?.schoolName ?? '本校'}`
+          : `本校区 · ${campus?.shortName ?? '所属校区'}`}
+    </span>
   );
 
   const liveClock = (
@@ -783,15 +955,18 @@ const MapPage: React.FC = () => {
     <div className="space-y-5 rise">
       <PageHeader
         title="校园地图"
-        description="接入真实地图底图，叠加区域状态、告警点位、设备、保安和巡逻点位；可一键进入大屏模式查看全域态势。"
+        description={
+          role === 'ops'
+            ? '区域安全负责人视角：一屏查看区域内所有学校实时态势，点击学校可进入校区地图；支持图层、告警联动与大屏模式。'
+            : role === 'safety'
+              ? `学校安全负责人视角：仅查看本校「${ownCampus?.schoolName ?? '本校'}」及所属校区，不展示其他学校数据。`
+              : `保安视角：仅查看本人所属校区「${campus?.shortName ?? '所属校区'}」，不展示其他学校数据。`
+        }
       >
-        {canSwitchCampus ? (
-          campusSwitch(false)
-        ) : (
-          <span className="rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground">
-            {campus.shortName} · 本校区
-          </span>
-        )}
+        {scopeBadge}
+        {canSwitchSchools || visibleCampuses.length > 1
+          ? campusSwitch(false)
+          : null}
         {styleToggle(false)}
         <Button
           variant="outline"
@@ -807,8 +982,16 @@ const MapPage: React.FC = () => {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px] xl:items-start">
         <div className="space-y-4">
           <Panel
-            title={`${campus.name} · 实时态势地图`}
-            subtitle="高德地图底图 · 区域状态随告警、设备、保安与巡逻数据实时变化（演示点位）"
+            title={
+              scopeAll
+                ? `全域总览 · ${visibleSchoolCount} 所学校 / ${visibleCampuses.length} 个校区`
+                : `${campus?.name ?? ''} · 实时态势地图`
+            }
+            subtitle={
+              scopeAll
+                ? '高德地图底图 · 实时展示所有学校范围与状态；点击学校区域或标签进入校区地图'
+                : '高德地图底图 · 区域状态随告警、设备、保安与巡逻数据实时变化（演示点位）'
+            }
             extra={
               selected ? (
                 <button
@@ -821,7 +1004,7 @@ const MapPage: React.FC = () => {
                 </button>
               ) : (
                 <span className="text-[11px] text-muted-foreground">
-                  点击点位看详情
+                  {scopeAll ? '点击学校进入校区地图' : '点击点位看详情'}
                 </span>
               )
             }
@@ -937,60 +1120,167 @@ const MapPage: React.FC = () => {
         </div>
 
         <aside className="space-y-4">
-          <Panel title="地图图层" subtitle="勾选要在地图上显示的点位">
-            <ul className="divide-y divide-border">
-              {LAYER_META.map((meta) => {
-                const on = layers[meta.key];
-                return (
-                  <li key={meta.key}>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={on}
-                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-accent/40"
-                      onClick={() => toggleLayer(meta.key)}
-                    >
-                      <span
-                        className={cn(
-                          'flex size-4 shrink-0 items-center justify-center rounded border transition-colors',
-                          on
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-border bg-background',
-                        )}
-                      >
-                        {on ? <Check className="size-3" /> : null}
-                      </span>
-                      <span className={cn('size-2 rounded-full', meta.color)} />
-                      <span className="flex items-center gap-1.5 text-[13px]">
-                        <meta.icon className="size-3.5 text-muted-foreground" />
-                        {meta.label}
-                      </span>
-                      <span className="ml-auto text-xs text-muted-foreground tnum">
-                        {layerCounts[meta.key]}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="border-t border-border px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
-              <Layers className="mr-1 inline size-3.5 text-primary" />
-              图层开关只影响地图上的点位，不影响告警中心和数据统计。
-            </div>
-          </Panel>
+          {scopeAll ? (
+            <>
+              <Panel
+                title="学校范围"
+                subtitle={`区域安全负责人可查看全部 ${visibleSchoolCount} 所学校`}
+              >
+                <ul className="divide-y divide-border">
+                  {overviewItems.map((item) => {
+                    const style = regionStatusStyle[item.status];
+                    return (
+                      <li key={item.campusId}>
+                        <button
+                          type="button"
+                          className="flex w-full items-center gap-2.5 px-4 py-3 text-left transition-colors hover:bg-accent/40"
+                          onClick={() => switchCampus(item.campusId)}
+                        >
+                          <span
+                            className={cn('size-2 shrink-0 rounded-full', style.dot)}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13px] font-medium">
+                              {item.schoolName}
+                              {item.shortName !== item.schoolName ? (
+                                <span className="font-normal text-muted-foreground">
+                                  {' '}
+                                  · {item.shortName}
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                              告警 {item.activeEvents} · 设备 {item.onlineDevices}/
+                              {item.totalDevices} · 保安 {item.onlineGuards}/
+                              {item.totalGuards}
+                            </span>
+                          </span>
+                          <span className={cn('shrink-0 text-[11px]', style.text)}>
+                            {item.statusLabel}
+                          </span>
+                          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="border-t border-border px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                  <Layers className="mr-1 inline size-3.5 text-primary" />
+                  点击学校进入校区地图查看楼栋、告警、设备、保安与巡逻点位；学校安全负责人仅可查看本校。
+                </div>
+              </Panel>
 
-          <Panel
-            title={detailTitle}
-            extra={
-              selected ? (
-                <span className="text-[11px] text-muted-foreground">
-                  点地图空白处可返回
-                </span>
-              ) : null
-            }
-          >
-            {renderDetail()}
-          </Panel>
+              <Panel
+                title="全域态势"
+                subtitle="所有学校汇总，点击告警可定位到对应学校"
+              >
+                <div className="grid grid-cols-2 gap-2 px-4 pt-4">
+                  <div className="rounded-md border border-border bg-muted/30 px-2.5 py-2">
+                    <p className="text-lg font-semibold tnum text-status-l3">
+                      {activeEvents.length}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">进行中告警</p>
+                  </div>
+                  <div className="rounded-md border border-border bg-muted/30 px-2.5 py-2">
+                    <p className="text-lg font-semibold tnum text-amber-600">
+                      {watchRegionCount}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">需关注区域</p>
+                  </div>
+                </div>
+                <div className="p-4">
+                  <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">
+                    各学校进行中的告警
+                  </p>
+                  {activeEvents.length > 0 ? (
+                    <ul className="space-y-1.5">
+                      {activeEvents.slice(0, 6).map((event) => {
+                        const campusName =
+                          campuses.find((item) => item.id === event.campusId)
+                            ?.shortName ?? event.campusId;
+                        return (
+                          <li key={event.id}>
+                            <button
+                              type="button"
+                              className="flex w-full items-center gap-2 rounded-md border border-border bg-background px-2.5 py-2 text-left text-xs hover:border-primary/40 hover:bg-primary/[0.04]"
+                              onClick={() => focusEvent(event.id)}
+                            >
+                              <LevelBadge level={event.level} compact />
+                              <span className="min-w-0 flex-1 truncate">
+                                {campusName} · {event.buildingName} · {event.areaName}
+                              </span>
+                              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="rounded-md border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">
+                      当前所有学校都没有进行中的告警。
+                    </p>
+                  )}
+                </div>
+              </Panel>
+            </>
+          ) : (
+            <>
+              <Panel title="地图图层" subtitle="勾选要在地图上显示的点位">
+                <ul className="divide-y divide-border">
+                  {LAYER_META.map((meta) => {
+                    const on = layers[meta.key];
+                    return (
+                      <li key={meta.key}>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={on}
+                          className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-accent/40"
+                          onClick={() => toggleLayer(meta.key)}
+                        >
+                          <span
+                            className={cn(
+                              'flex size-4 shrink-0 items-center justify-center rounded border transition-colors',
+                              on
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-border bg-background',
+                            )}
+                          >
+                            {on ? <Check className="size-3" /> : null}
+                          </span>
+                          <span className={cn('size-2 rounded-full', meta.color)} />
+                          <span className="flex items-center gap-1.5 text-[13px]">
+                            <meta.icon className="size-3.5 text-muted-foreground" />
+                            {meta.label}
+                          </span>
+                          <span className="ml-auto text-xs text-muted-foreground tnum">
+                            {layerCounts[meta.key]}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="border-t border-border px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                  <Layers className="mr-1 inline size-3.5 text-primary" />
+                  图层开关只影响地图上的点位，不影响告警中心和数据统计。
+                </div>
+              </Panel>
+
+              <Panel
+                title={detailTitle}
+                extra={
+                  selected ? (
+                    <span className="text-[11px] text-muted-foreground">
+                      点地图空白处可返回
+                    </span>
+                  ) : null
+                }
+              >
+                {renderDetail()}
+              </Panel>
+            </>
+          )}
         </aside>
       </div>
 
@@ -1007,7 +1297,9 @@ const MapPage: React.FC = () => {
                       校园安防智能预警大屏
                     </p>
                     <p className="truncate text-[11px] text-cyan-200/60">
-                      {campus.name} · 区域状态实时联动
+                      {scopeAll
+                        ? `全域总览 · ${visibleSchoolCount} 所学校 / ${visibleCampuses.length} 个校区 · 区域状态实时联动`
+                        : `${campus?.name ?? ''} · 区域状态实时联动`}
                     </p>
                   </div>
                 </div>
@@ -1015,7 +1307,9 @@ const MapPage: React.FC = () => {
                   {liveClock}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  {canSwitchCampus ? campusSwitch(true) : null}
+                  {canSwitchSchools || visibleCampuses.length > 1
+                    ? campusSwitch(true)
+                    : null}
                   {styleToggle(true)}
                   <Button
                     variant="outline"
@@ -1093,7 +1387,7 @@ const MapPage: React.FC = () => {
                   <div className="flex items-center justify-between border-b border-cyan-400/15 px-3 py-2.5">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-cyan-50">
                       <Activity className="size-3.5 text-cyan-300" />
-                      区域实时状态
+                      {scopeAll ? '学校实时状态' : '区域实时状态'}
                     </div>
                     <div className="flex items-center gap-2 text-[10px] text-cyan-200/65">
                       <span className="flex items-center gap-1">
@@ -1110,21 +1404,160 @@ const MapPage: React.FC = () => {
                       </span>
                     </div>
                   </div>
-                  <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
-                    {regionStatuses.map((item) => {
-                      const active =
-                        selected?.kind === 'building' &&
-                        selected.buildingId === item.buildingId;
-                      const style = regionStatusStyle[item.status];
-                      return (
-                        <li key={item.buildingId}>
+                  {scopeAll ? (
+                    <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
+                      {overviewItems.map((item) => {
+                        const style = regionStatusStyle[item.status];
+                        return (
+                          <li key={item.campusId}>
+                            <button
+                              type="button"
+                              className="w-full rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2 text-left transition-colors hover:border-cyan-400/30 hover:bg-cyan-400/[0.06]"
+                              onClick={() => switchCampus(item.campusId)}
+                            >
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={cn(
+                                    'size-2 shrink-0 rounded-full',
+                                    style.dot,
+                                  )}
+                                />
+                                <span className="min-w-0 flex-1 truncate text-xs font-medium text-cyan-50">
+                                  {item.schoolName}
+                                  {item.shortName !== item.schoolName ? (
+                                    <span className="text-cyan-200/60">
+                                      {' '}
+                                      · {item.shortName}
+                                    </span>
+                                  ) : null}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'rounded-full border px-1.5 py-0.5 text-[9px] font-medium',
+                                    style.chip,
+                                  )}
+                                >
+                                  {item.statusLabel}
+                                </span>
+                              </div>
+                              <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-cyan-200/60">
+                                <span>告警 {item.activeEvents}</span>
+                                <span>
+                                  设备 {item.onlineDevices}/{item.totalDevices}
+                                </span>
+                                <span>
+                                  保安 {item.onlineGuards}/{item.totalGuards}
+                                </span>
+                                <span className="text-cyan-300/70">
+                                  点击进入校区
+                                </span>
+                              </div>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
+                      {regionStatuses.map((item) => {
+                        const active =
+                          selected?.kind === 'building' &&
+                          selected.buildingId === item.buildingId;
+                        const style = regionStatusStyle[item.status];
+                        return (
+                          <li key={item.buildingId}>
+                            <button
+                              type="button"
+                              className={cn(
+                                'w-full rounded-lg border px-2.5 py-2 text-left transition-colors',
+                                active
+                                  ? 'border-cyan-400/60 bg-cyan-400/10'
+                                  : 'border-white/[0.06] bg-white/[0.03] hover:border-cyan-400/30 hover:bg-cyan-400/[0.06]',
+                              )}
+                              onClick={() =>
+                                setSelected({
+                                  kind: 'building',
+                                  buildingId: item.buildingId,
+                                })
+                              }
+                            >
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={cn(
+                                    'size-2 shrink-0 rounded-full',
+                                    style.dot,
+                                  )}
+                                />
+                                <span className="min-w-0 flex-1 truncate text-xs font-medium text-cyan-50">
+                                  {item.buildingName}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'rounded-full border px-1.5 py-0.5 text-[9px] font-medium',
+                                    style.chip,
+                                  )}
+                                >
+                                  {item.statusLabel}
+                                </span>
+                              </div>
+                              <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-cyan-200/60">
+                                <span>告警 {item.activeEvents}</span>
+                                <span>
+                                  设备 {item.onlineDevices}/{item.totalDevices}
+                                </span>
+                                <span>
+                                  保安 {item.onlineGuards}/{item.totalGuards}
+                                </span>
+                                {item.missedPoints > 0 ? (
+                                  <span className="text-red-300">
+                                    超时未打卡 {item.missedPoints}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </aside>
+
+                {/* 小屏：区域状态横向条 */}
+                <div className="absolute left-3 right-3 top-[88px] z-10 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+                  {scopeAll
+                    ? overviewItems.map((item) => {
+                        const style = regionStatusStyle[item.status];
+                        return (
                           <button
+                            key={item.campusId}
+                            type="button"
+                            className="flex shrink-0 items-center gap-1.5 rounded-full border border-cyan-400/20 bg-[#071322]/85 px-2.5 py-1 text-[11px] text-cyan-100/85 backdrop-blur-md"
+                            onClick={() => switchCampus(item.campusId)}
+                          >
+                            <span
+                              className={cn('size-1.5 rounded-full', style.dot)}
+                            />
+                            {item.shortName}
+                            <span className={cn('text-[10px]', style.text)}>
+                              {item.statusLabel}
+                            </span>
+                          </button>
+                        );
+                      })
+                    : regionStatuses.map((item) => {
+                        const style = regionStatusStyle[item.status];
+                        const active =
+                          selected?.kind === 'building' &&
+                          selected.buildingId === item.buildingId;
+                        return (
+                          <button
+                            key={item.buildingId}
                             type="button"
                             className={cn(
-                              'w-full rounded-lg border px-2.5 py-2 text-left transition-colors',
+                              'flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] backdrop-blur-md',
                               active
-                                ? 'border-cyan-400/60 bg-cyan-400/10'
-                                : 'border-white/[0.06] bg-white/[0.03] hover:border-cyan-400/30 hover:bg-cyan-400/[0.06]',
+                                ? 'border-cyan-400/60 bg-cyan-400/15 text-cyan-50'
+                                : 'border-cyan-400/20 bg-[#071322]/85 text-cyan-100/85',
                             )}
                             onClick={() =>
                               setSelected({
@@ -1133,80 +1566,16 @@ const MapPage: React.FC = () => {
                               })
                             }
                           >
-                            <div className="flex items-center gap-2">
-                              <span
-                                className={cn(
-                                  'size-2 shrink-0 rounded-full',
-                                  style.dot,
-                                )}
-                              />
-                              <span className="min-w-0 flex-1 truncate text-xs font-medium text-cyan-50">
-                                {item.buildingName}
-                              </span>
-                              <span
-                                className={cn(
-                                  'rounded-full border px-1.5 py-0.5 text-[9px] font-medium',
-                                  style.chip,
-                                )}
-                              >
-                                {item.statusLabel}
-                              </span>
-                            </div>
-                            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-cyan-200/60">
-                              <span>告警 {item.activeEvents}</span>
-                              <span>
-                                设备 {item.onlineDevices}/{item.totalDevices}
-                              </span>
-                              <span>
-                                保安 {item.onlineGuards}/{item.totalGuards}
-                              </span>
-                              {item.missedPoints > 0 ? (
-                                <span className="text-red-300">
-                                  超时未打卡 {item.missedPoints}
-                                </span>
-                              ) : null}
-                            </div>
+                            <span
+                              className={cn('size-1.5 rounded-full', style.dot)}
+                            />
+                            {item.buildingName}
+                            <span className={cn('text-[10px]', style.text)}>
+                              {item.statusLabel}
+                            </span>
                           </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </aside>
-
-                {/* 小屏：区域状态横向条 */}
-                <div className="absolute left-3 right-3 top-[88px] z-10 flex gap-2 overflow-x-auto pb-1 lg:hidden">
-                  {regionStatuses.map((item) => {
-                    const style = regionStatusStyle[item.status];
-                    const active =
-                      selected?.kind === 'building' &&
-                      selected.buildingId === item.buildingId;
-                    return (
-                      <button
-                        key={item.buildingId}
-                        type="button"
-                        className={cn(
-                          'flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] backdrop-blur-md',
-                          active
-                            ? 'border-cyan-400/60 bg-cyan-400/15 text-cyan-50'
-                            : 'border-cyan-400/20 bg-[#071322]/85 text-cyan-100/85',
-                        )}
-                        onClick={() =>
-                          setSelected({
-                            kind: 'building',
-                            buildingId: item.buildingId,
-                          })
-                        }
-                      >
-                        <span
-                          className={cn('size-1.5 rounded-full', style.dot)}
-                        />
-                        {item.buildingName}
-                        <span className={cn('text-[10px]', style.text)}>
-                          {item.statusLabel}
-                        </span>
-                      </button>
-                    );
-                  })}
+                        );
+                      })}
                 </div>
 
                 {/* 右侧：告警 / 详情 */}
@@ -1248,12 +1617,7 @@ const MapPage: React.FC = () => {
                               key={event.id}
                               type="button"
                               className="w-full rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2 text-left transition-colors hover:border-cyan-400/35 hover:bg-cyan-400/[0.06]"
-                              onClick={() =>
-                                setSelected({
-                                  kind: 'event',
-                                  eventId: event.id,
-                                })
-                              }
+                              onClick={() => focusEvent(event.id)}
                             >
                               <div className="flex items-center gap-2">
                                 <span
@@ -1269,11 +1633,17 @@ const MapPage: React.FC = () => {
                                   {event.level}
                                 </span>
                                 <span className="min-w-0 flex-1 truncate text-xs font-medium text-cyan-50">
+                                  {scopeAll
+                                    ? `${campuses.find((item) => item.id === event.campusId)?.shortName ?? ''} · `
+                                    : ''}
                                   {event.buildingName} · {event.areaName}
                                 </span>
                                 <ChevronRight className="size-3.5 shrink-0 text-cyan-200/45" />
                               </div>
                               <p className="mt-1 truncate text-[10px] text-cyan-200/60">
+                                {scopeAll
+                                  ? `${campuses.find((item) => item.id === event.campusId)?.schoolName ?? ''} · `
+                                  : ''}
                                 {TYPE_PLAIN[event.type]} ·{' '}
                                 {new Date(event.createdAt).toLocaleTimeString(
                                   'zh-CN',
@@ -1298,34 +1668,40 @@ const MapPage: React.FC = () => {
                 {/* 底部图层与图例 */}
                 <div className="absolute bottom-3 left-3 right-3 z-10 flex justify-center lg:left-[280px] lg:right-[320px]">
                   <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-cyan-400/20 bg-[#071322]/90 px-2 py-1.5 shadow-2xl backdrop-blur-md">
-                    {LAYER_META.map((meta) => {
-                      const on = layers[meta.key];
-                      return (
-                        <button
-                          key={meta.key}
-                          type="button"
-                          className={cn(
-                            'flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition-colors',
-                            on
-                              ? 'bg-cyan-400/15 text-cyan-50'
-                              : 'text-cyan-200/45 hover:text-cyan-100',
-                          )}
-                          onClick={() => toggleLayer(meta.key)}
-                        >
-                          <span
+                    {scopeAll ? (
+                      <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-cyan-400/10 px-2.5 py-1 text-[11px] text-cyan-100/85">
+                        全域总览 · 点击学校进入校区后可切换点位图层
+                      </span>
+                    ) : (
+                      LAYER_META.map((meta) => {
+                        const on = layers[meta.key];
+                        return (
+                          <button
+                            key={meta.key}
+                            type="button"
                             className={cn(
-                              'size-1.5 rounded-full',
-                              meta.color,
-                              on ? 'opacity-100' : 'opacity-35',
+                              'flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition-colors',
+                              on
+                                ? 'bg-cyan-400/15 text-cyan-50'
+                                : 'text-cyan-200/45 hover:text-cyan-100',
                             )}
-                          />
-                          {meta.label}
-                          <span className="text-[10px] opacity-70 tnum">
-                            {layerCounts[meta.key]}
-                          </span>
-                        </button>
-                      );
-                    })}
+                            onClick={() => toggleLayer(meta.key)}
+                          >
+                            <span
+                              className={cn(
+                                'size-1.5 rounded-full',
+                                meta.color,
+                                on ? 'opacity-100' : 'opacity-35',
+                              )}
+                            />
+                            {meta.label}
+                            <span className="text-[10px] opacity-70 tnum">
+                              {layerCounts[meta.key]}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
                     <span className="mx-1 h-4 w-px shrink-0 bg-cyan-400/20" />
                     <span className="flex shrink-0 items-center gap-1 text-[10px] text-cyan-200/65">
                       <span className="size-1.5 rounded-full bg-emerald-400" />

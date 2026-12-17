@@ -155,6 +155,9 @@ export interface PatrolMember {
 
 export interface Campus {
   id: string;
+  /** 所属学校；区域安全负责人可查看不同学校，学校安全负责人仅可查看本校 */
+  schoolId: string;
+  schoolName: string;
   name: string;
   shortName: string;
   address: string;

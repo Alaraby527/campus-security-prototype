@@ -532,6 +532,216 @@ const RealCampusMap: React.FC<RealCampusMapProps> = ({
   );
 };
 
+export interface SchoolOverviewItem {
+  campusId: string;
+  campusName: string;
+  schoolName: string;
+  shortName: string;
+  status: RegionStatusKey;
+  statusLabel: string;
+  activeEvents: number;
+  alertRegions: number;
+  watchRegions: number;
+  onlineDevices: number;
+  totalDevices: number;
+  onlineGuards: number;
+  totalGuards: number;
+}
+
+interface RealSchoolOverviewMapProps {
+  items: SchoolOverviewItem[];
+  onSelectCampus: (campusId: string) => void;
+  fill?: boolean;
+  dark?: boolean;
+  mapStyle?: MapStyleKey;
+  className?: string;
+}
+
+/** 区域安全负责人「全域总览」：在一张真实地图上同时展示所有学校范围与实时状态。 */
+export const RealSchoolOverviewMap: React.FC<RealSchoolOverviewMapProps> = ({
+  items,
+  onSelectCampus,
+  fill = false,
+  dark = false,
+  mapStyle = 'standard',
+  className,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const tileRef = useRef<L.TileLayer | null>(null);
+  const onSelectRef = useRef(onSelectCampus);
+  onSelectRef.current = onSelectCampus;
+  const itemKey = items.map((item) => item.campusId).join('|');
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const map = L.map(containerRef.current, {
+      attributionControl: false,
+      zoomControl: false,
+      minZoom: 11,
+      maxZoom: 18,
+      preferCanvas: false,
+    });
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+    map.setView(CAMPUS_GEO_FALLBACK, 13);
+    mapRef.current = map;
+
+    const invalidate = () => map.invalidateSize();
+    const observer = new ResizeObserver(invalidate);
+    observer.observe(containerRef.current);
+    const timers = [60, 260, 620].map((delay) =>
+      window.setTimeout(invalidate, delay),
+    );
+
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      observer.disconnect();
+      mapRef.current = null;
+      tileRef.current = null;
+      map.remove();
+    };
+  }, []);
+
+  // 自动缩放到所有学校范围
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !itemKey) return;
+    const bounds = L.latLngBounds([]);
+    items.forEach((item) => {
+      const layouts = CAMPUS_LAYOUTS[item.campusId];
+      if (layouts) bounds.extend(L.latLngBounds(campusBounds(item.campusId, layouts)));
+    });
+    if (!bounds.isValid()) return;
+    const wide = map.getSize().x >= 1024;
+    if (dark && wide) {
+      map.fitBounds(bounds, {
+        paddingTopLeft: [278, 96],
+        paddingBottomRight: [328, 64],
+        maxZoom: 15,
+        animate: false,
+      });
+    } else {
+      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 15, animate: false });
+    }
+    const timer = window.setTimeout(() => map.invalidateSize(), 120);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemKey, dark]);
+
+  // 底图切换
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tileRef.current) {
+      map.removeLayer(tileRef.current);
+      tileRef.current = null;
+    }
+    const tiles = L.tileLayer(tileUrlFor(mapStyle), {
+      subdomains: '1234',
+      minZoom: 11,
+      maxZoom: 19,
+      className: 'campus-map-tile',
+    });
+    tiles.addTo(map);
+    tiles.bringToBack();
+    tileRef.current = tiles;
+    return () => {
+      if (mapRef.current === map && tileRef.current === tiles) {
+        map.removeLayer(tiles);
+        tileRef.current = null;
+      }
+    };
+  }, [mapStyle]);
+
+  // 学校范围与状态标签
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const group = L.layerGroup().addTo(map);
+    const tooltip = () => ({
+      sticky: true,
+      direction: 'top' as const,
+      className: 'campus-map-tooltip',
+      opacity: 0.96,
+    });
+
+    items.forEach((item) => {
+      const layouts = CAMPUS_LAYOUTS[item.campusId];
+      if (!layouts || layouts.length === 0) return;
+      const palette = REGION_PALETTE[item.status];
+      const bounds = campusBounds(item.campusId, layouts);
+      const rectangle = L.rectangle(bounds, {
+        color: palette.stroke,
+        weight: 2.4,
+        opacity: dark ? 0.95 : 0.9,
+        fillColor: palette.fill,
+        fillOpacity: dark
+          ? item.status === 'normal'
+            ? 0.07
+            : 0.16
+          : item.status === 'normal'
+            ? 0.06
+            : 0.13,
+        dashArray: item.status === 'watch' ? '7 6' : undefined,
+        className: 'campus-region-shape',
+      });
+      rectangle.on('click', (event) => {
+        L.DomEvent.stopPropagation(event);
+        onSelectRef.current(item.campusId);
+      });
+      rectangle.bindTooltip(
+        `${escapeHtml(item.schoolName)}${item.shortName && item.shortName !== item.schoolName ? ` · ${escapeHtml(item.shortName)}` : ''} · ${item.statusLabel} · ${item.activeEvents} 条告警`,
+        tooltip(),
+      );
+      rectangle.addTo(group);
+
+      const center = L.latLngBounds(bounds).getCenter();
+      const arrow =
+        item.status === 'alert' ? '▲' : item.status === 'watch' ? '●' : '✓';
+      const icon = L.divIcon({
+        className: 'campus-div-icon',
+        html: `<span class="campus-school-label ${dark ? 'is-dark' : ''} status-${item.status}" style="--region-color:${palette.pill};border-color:${palette.stroke}"><span class="school-head"><span class="arrow">${arrow}</span><span class="name">${escapeHtml(item.schoolName)}</span></span><span class="school-sub">${item.shortName && item.shortName !== item.schoolName ? `${escapeHtml(item.shortName)} · ` : ''}${item.statusLabel}${item.activeEvents > 0 ? ` · 告警 ${item.activeEvents}` : ''}</span></span>`,
+        iconSize: [176, 44],
+        iconAnchor: [88, 22],
+      });
+      const marker = L.marker(center, { icon, zIndexOffset: 800 });
+      marker.on('click', (event) => {
+        L.DomEvent.stopPropagation(event);
+        onSelectRef.current(item.campusId);
+      });
+      marker.addTo(group);
+    });
+
+    return () => {
+      group.clearLayers();
+      if (mapRef.current === map) map.removeLayer(group);
+    };
+  }, [items, dark]);
+
+  return (
+    <div
+      data-map-style={mapStyle}
+      className={cn(
+        'campus-real-map relative isolate w-full overflow-hidden rounded-xl border border-border bg-[#dfe9df] select-none',
+        dark && 'campus-map-dark border-cyan-400/20 bg-[#07111f]',
+        fill ? 'h-full' : 'aspect-[16/10]',
+        className,
+      )}
+    >
+      <div ref={containerRef} className="absolute inset-0 z-0 h-full w-full" />
+      <div className="pointer-events-none absolute bottom-1 right-1 z-[500] rounded bg-black/55 px-1.5 py-0.5 text-[9px] leading-none text-white/85">
+        地图底图 © 高德地图 · 点击学校进入
+      </div>
+      {!dark ? (
+        <div className="pointer-events-none absolute left-3 top-3 z-[500] flex items-center gap-1.5 rounded-md border border-white/70 bg-white/90 px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur">
+          <span className="size-1.5 rounded-full bg-emerald-500" />
+          全域总览 · {items.length} 个校区
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 const CAMPUS_GEO_FALLBACK: [number, number] = [31.2725, 120.7325];
 
 export default RealCampusMap;

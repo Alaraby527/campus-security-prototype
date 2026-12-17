@@ -16,8 +16,8 @@ const PERM_ROWS: { key: keyof RolePerms; title: string; desc: string }[] = [
   },
   {
     key: 'opsCrossCampus',
-    title: '区域安全负责人可跨校区查看',
-    desc: '开启后，罗立成（区域安全负责人）可在顶栏切换东 / 西校区与全部校区；关闭后锁定在所属校区。',
+    title: '区域安全负责人可查看所有学校',
+    desc: '开启后，罗立成（区域安全负责人）可在地图上查看全部学校与校区；关闭后仅查看东校区。学校安全负责人始终只能查看本校（明德实验学校）。',
   },
 ];
 
@@ -158,7 +158,7 @@ export const UsersTab: React.FC = () => {
           })}
         </div>
         <p className="border-t border-border px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">
-          数据权限：保安、学校安全负责人固定只能查看所属校区；保安只能看本校任务与校园地图。区域安全负责人可切换查看全部校区。越权访问页面会看到「403 · 无权访问」提示并可回到角色首页。
+          数据权限：区域安全负责人可查看全部学校（明德实验学校东 / 西校区、启明中学）；学校安全负责人仅可查看本校（明德实验学校及所属校区）；保安仅可查看本人所属校区。越权访问页面会看到「403 · 无权访问」提示并可回到角色首页。
         </p>
       </Panel>
     </div>

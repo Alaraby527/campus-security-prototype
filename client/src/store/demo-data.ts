@@ -54,6 +54,8 @@ export const DUTY_PHONE = '0571-8800 1101';
 export const campuses: Campus[] = [
   {
     id: 'c_east',
+    schoolId: 's_mingde',
+    schoolName: '明德实验学校',
     name: '明德实验学校 · 东校区',
     shortName: '东校区',
     address: '明德路 88 号',
@@ -70,6 +72,8 @@ export const campuses: Campus[] = [
   },
   {
     id: 'c_west',
+    schoolId: 's_mingde',
+    schoolName: '明德实验学校',
     name: '明德实验学校 · 西校区',
     shortName: '西校区',
     address: '明德路 128 号',
@@ -80,6 +84,21 @@ export const campuses: Campus[] = [
       { id: 'b_canteen_w', name: '食堂', floors: 2 },
       { id: 'b_gate_w', name: '校门', floors: 1 },
       { id: 'b_periph_w', name: '校园外围', floors: 1 },
+    ],
+  },
+  {
+    id: 'c_qiming',
+    schoolId: 's_qiming',
+    schoolName: '启明中学',
+    name: '启明中学',
+    shortName: '启明中学',
+    address: '星湖街 66 号',
+    buildings: [
+      { id: 'b_q_teach', name: '教学楼', floors: 5 },
+      { id: 'b_q_dorm', name: '宿舍楼', floors: 6 },
+      { id: 'b_q_canteen', name: '食堂', floors: 2 },
+      { id: 'b_q_playground', name: '操场', floors: 1 },
+      { id: 'b_q_gate', name: '校门', floors: 1 },
     ],
   },
 ];
@@ -124,6 +143,8 @@ export const patrolMembers: PatrolMember[] = [
   { id: 'p_sun', name: '孙立', campusId: 'c_east', phone: '137****8891', online: true, zone: '食堂 / 校门' },
   { id: 'p_zhao', name: '赵海峰', campusId: 'c_west', phone: '136****6620', online: true, zone: '教学楼 C 栋 / 体育馆' },
   { id: 'p_zheng', name: '郑凯', campusId: 'c_west', phone: '135****1037', online: false, zone: '宿舍楼 D 栋' },
+  { id: 'p_chen', name: '陈志强', campusId: 'c_qiming', phone: '137****5520', online: true, zone: '教学楼 / 校门' },
+  { id: 'p_lin', name: '林海', campusId: 'c_qiming', phone: '136****7742', online: false, zone: '宿舍楼 / 食堂' },
 ];
 
 export const events: SecurityEvent[] = [
@@ -994,6 +1015,38 @@ export const events: SecurityEvent[] = [
     broadcastSent: false,
     isDemo: true,
   },
+  {
+    id: 'EV-20261217-0045',
+    campusId: 'c_qiming',
+    buildingId: 'b_q_gate',
+    buildingName: '校门',
+    areaName: '校门外主路',
+    floor: '1F',
+    type: 'vehicle_speed',
+    level: 'L2',
+    status: 'pending',
+    confidence: 0.88,
+    triggerReason: '校门口车辆卡口识别到一辆白色轿车超速驶入，车速约 38km/h',
+    source: '摄像头 CAM-QG-01-01',
+    cameraId: 'CAM-QG-01-01',
+    scene: 'gate',
+    createdAt: iso(6),
+    updatedAt: iso(6),
+    vlm: {
+      conclusion: '确认车辆超速接近校门，建议门岗拦截并提醒减速',
+      confidence: 0.88,
+      basis: ['连续 3 帧测速均超过 30km/h', '车辆行驶方向正对校门', '周边有学生通行'],
+    },
+    sensors: { smoke: 'normal', temp: 'normal', tempValue: 22, manual: 'idle' },
+    timeline: timeline(iso(6), [
+      ['触发识别', '车辆识别引擎', 0, '校门口车辆超速 38km/h，置信度 0.88'],
+      ['待人工确认', '系统', 3, '等待学校安全负责人确认'],
+    ]),
+    assignedPatrolIds: ['p_chen'],
+    broadcastText: '',
+    broadcastSent: false,
+    isDemo: true,
+  },
 ];
 
 export const devices: SecurityDevice[] = [
@@ -1037,6 +1090,11 @@ export const devices: SecurityDevice[] = [
   { id: 'd38', code: 'CAM-PH-01', campusId: 'c_east', buildingId: 'b_periph', areaName: '东北角垃圾站', type: 'camera', name: '校园外围东北角垃圾站', status: 'online', lastSeen: iso(0), scene: 'perimeter', channel: 'CH-63' },
   { id: 'd39', code: 'IR-PH-01', campusId: 'c_east', buildingId: 'b_periph', areaName: '东北角垃圾站', type: 'ir', name: '校园外围东北角红外测温', status: 'online', lastSeen: iso(0) },
   { id: 'd40', code: 'CAM-KK-01', campusId: 'c_east', buildingId: 'b_gate', areaName: '校门外主路', type: 'camera', name: '东校门口车辆卡口', status: 'online', lastSeen: iso(0), scene: 'gate', channel: 'CH-53' },
+  { id: 'd41', code: 'CAM-QT-01-01', campusId: 'c_qiming', buildingId: 'b_q_teach', areaName: '一层门厅', type: 'camera', name: '启明中学教学楼门厅', status: 'online', lastSeen: iso(0), scene: 'corridor', channel: 'CH-101' },
+  { id: 'd42', code: 'CAM-QD-02-01', campusId: 'c_qiming', buildingId: 'b_q_dorm', areaName: '二层走廊', type: 'camera', name: '启明中学宿舍楼二层走廊', status: 'occluded', lastSeen: iso(12), scene: 'corridor', channel: 'CH-102' },
+  { id: 'd43', code: 'CAM-QG-01-01', campusId: 'c_qiming', buildingId: 'b_q_gate', areaName: '校门口主路', type: 'camera', name: '启明中学校门口卡口', status: 'online', lastSeen: iso(0), scene: 'gate', channel: 'CH-103' },
+  { id: 'd44', code: 'S-QC-01', campusId: 'c_qiming', buildingId: 'b_q_canteen', areaName: '后厨', type: 'smoke', name: '启明中学食堂后厨烟感', status: 'online', lastSeen: iso(0) },
+  { id: 'd45', code: 'BC-QM-01', campusId: 'c_qiming', buildingId: 'b_q_gate', areaName: '校门', type: 'broadcast', name: '启明中学校门广播', status: 'offline', lastSeen: iso(90) },
 ];
 
 export const tasks: PatrolTask[] = [
@@ -1605,6 +1663,8 @@ export const dutyShifts: DutyShift[] = [
   { id: 'DS-06', campusId: 'c_east', post: '门厅值班岗', buildingName: '教学楼 B 栋', areaName: '一层门厅值班岗', guardName: '刘伟', shift: '08:00 - 20:00', phone: '135****9031', status: 'offline' },
   { id: 'DS-07', campusId: 'c_west', post: '门卫室值班岗', buildingName: '校门', areaName: '门卫室值班岗', guardName: '郑凯', shift: '14:00 - 22:00', phone: '135****1037', status: 'online' },
   { id: 'DS-08', campusId: 'c_west', post: '体育馆值班岗', buildingName: '体育馆', areaName: '体育馆值班岗', guardName: '赵海峰', shift: '14:00 - 22:00', phone: '136****6620', status: 'online' },
+  { id: 'DS-09', campusId: 'c_qiming', post: '门卫室值班岗', buildingName: '校门', areaName: '门卫室值班岗', guardName: '陈志强', shift: '14:00 - 22:00', phone: '137****5520', status: 'online' },
+  { id: 'DS-10', campusId: 'c_qiming', post: '宿舍值班岗', buildingName: '宿舍楼', areaName: '一层门厅值班岗', guardName: '林海', shift: '14:00 - 22:00', phone: '136****7742', status: 'offline' },
 ];
 
 export const patrolTracks: PatrolTrack[] = [
@@ -1673,6 +1733,20 @@ export const patrolTracks: PatrolTrack[] = [
       { id: 'pp-51', time: '15:45', label: '体育馆', status: 'done' },
       { id: 'pp-52', time: '16:00', label: '教学楼 C 栋', status: 'done' },
       { id: 'pp-53', time: '16:20', label: '宿舍楼 D 栋', status: 'done' },
+    ],
+  },
+  {
+    id: 'PT-06',
+    campusId: 'c_qiming',
+    patrolName: '陈志强',
+    zone: '启明中学巡检组 · 教学楼 / 校门',
+    status: 'on_patrol',
+    lastSeen: '16:58 · 校门',
+    points: [
+      { id: 'pp-61', time: '16:10', label: '教学楼', status: 'done' },
+      { id: 'pp-62', time: '16:30', label: '宿舍楼', status: 'done' },
+      { id: 'pp-63', time: '待打卡', label: '校门', status: 'pending' },
+      { id: 'pp-64', time: '超时未打卡', label: '操场', status: 'missed' },
     ],
   },
 ];

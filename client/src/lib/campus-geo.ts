@@ -44,6 +44,13 @@ export const CAMPUS_LAYOUTS: Record<string, BuildingLayout[]> = {
     { id: 'b_gate_w', x: 66, y: 88, w: 26, h: 8, kind: 'gate' },
     { id: 'b_periph_w', x: 130, y: 80, w: 22, h: 14, kind: 'small' },
   ],
+  c_qiming: [
+    { id: 'b_q_teach', x: 10, y: 10, w: 46, h: 24, kind: 'building' },
+    { id: 'b_q_dorm', x: 96, y: 10, w: 40, h: 28, kind: 'building' },
+    { id: 'b_q_canteen', x: 12, y: 52, w: 38, h: 20, kind: 'building' },
+    { id: 'b_q_playground', x: 84, y: 50, w: 48, h: 30, kind: 'track' },
+    { id: 'b_q_gate', x: 66, y: 88, w: 26, h: 8, kind: 'gate' },
+  ],
 };
 
 /** 演示校区在真实地图上的落点（苏州工业园区），仅用于原型展示。 */
@@ -53,6 +60,7 @@ export const CAMPUS_GEO: Record<
 > = {
   c_east: { center: [31.2725, 120.7325], spanLat: 0.0036, spanLng: 0.0058 },
   c_west: { center: [31.2762, 120.7242], spanLat: 0.0036, spanLng: 0.0058 },
+  c_qiming: { center: [31.2585, 120.7520], spanLat: 0.0032, spanLng: 0.0048 },
 };
 
 export const GUARD_POINTS: Record<string, MapPoint> = {
@@ -61,6 +69,8 @@ export const GUARD_POINTS: Record<string, MapPoint> = {
   p_sun: { x: 98, y: 86 },
   p_zhao: { x: 35, y: 40 },
   p_zheng: { x: 32, y: 81 },
+  p_chen: { x: 70, y: 80 },
+  p_lin: { x: 106, y: 36 },
 };
 
 export const centerOf = (layout: BuildingLayout): MapPoint => ({
