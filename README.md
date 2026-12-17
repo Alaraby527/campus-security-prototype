@@ -141,7 +141,24 @@ npm run build    # 产物在 dist/
 npm run preview
 ```
 
-如需联调识别服务，可运行 `VITE_API_BASE=http://127.0.0.1:8000 npm run dev`，并先启动 `python3 tools/mock_ai_server.py`；详见 `docs/api-bridge.md`。
+如需联调识别服务，可运行 `VITE_API_BASE=http://127.0.0.1:8000 npm run dev`，并先启动 `python3 tools/mock_ai_server.py`；详见 `docs/api-bridge.md`。真实识别服务在 8003 端口，见下节。
+
+### 识别服务（可选，含模型权重）
+
+仓库内 `backend/` 是配套的识别服务，已包含五个公开预训练权重（约 134 MB）：`best.pt`（烟火）、`yolo11s.pt`（人员/车辆）、`yolo11n-pose.pt`（姿态关键点）、`fall_best.pt`（倒地）、`fight_best.pt`（打架）。
+
+```bash
+cd backend/safety_v3
+python server.py                                # 识别服务，端口 8003
+python -m http.server 8080 -d ../client_dist    # 前端已构建产物
+```
+
+Windows 也可直接双击 `backend/safety_v3/start_all.cmd`，一条命令拉起 8003 + 8080 并打开浏览器。
+
+- **前端联调**：`VITE_API_BASE=http://127.0.0.1:8003 npm run dev`（识别服务端口为 8003；`tools/mock_ai_server.py` 的 8000 端口仅用于纯前端联调）
+- **演示数据**：`backend/safety_v3/runs/security.db` 含 26 条演示事件与现场快照，`flow.db` 含 42 天模拟客流基线；删除 `runs/*.db` 会清空演示内容
+- **能力边界**：`backend/safety_v3/LIMITS.md` 逐项列出各权重来源、实测结果与已知误报条件；完整运行与配置说明见 `backend/safety_v3/README.md`
+- **线上差异**：GitHub Pages 部署的是纯前端演示，不请求识别服务；自动派单、客流基线与拥堵预测等模块在该环境显示为空态
 
 14 个页面：登录、校园安全工作台、校园地图、实时监控、告警中心、事件详情、在岗与巡逻、预防中心、个人助手（`/agent`，手机端默认入口）、我的任务、设备管理、多校区运营、智能助手、系统管理。
 
