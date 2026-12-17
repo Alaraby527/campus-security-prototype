@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -13,6 +14,7 @@ interface MetricCardProps {
   trendGood?: boolean;
   icon: React.ReactNode;
   accent?: boolean;
+  to?: string;
 }
 
 export const MetricCard: React.FC<MetricCardProps> = ({
@@ -25,13 +27,14 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   trendGood = true,
   icon,
   accent = false,
+  to,
 }) => {
   const TrendIcon =
     trend === 'up' ? ArrowUpRight : trend === 'down' ? ArrowDownRight : Minus;
-  return (
+  const card = (
     <div
       className={cn(
-        'relative overflow-hidden rounded-xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
+        'relative h-full overflow-hidden rounded-xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
         accent
           ? 'border-primary/30 bg-gradient-to-br from-primary/[0.09] via-card to-info/[0.07] hover:border-primary/50'
           : 'border-border bg-card hover:border-primary/30',
@@ -79,4 +82,16 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       </div>
     </div>
   );
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={`${label} ${value}${unit ?? ''}，点击查看`}
+      >
+        {card}
+      </Link>
+    );
+  }
+  return card;
 };

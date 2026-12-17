@@ -85,6 +85,7 @@ const DutyHomePage: React.FC = () => {
         data-ai-section-type="card-stat"
       >
         <MetricCard
+          to="/alerts"
           label="今日告警"
           value={metrics.todayCount}
           unit="条"
@@ -92,18 +93,20 @@ const DutyHomePage: React.FC = () => {
           icon={<Siren className="size-3.5" />}
         />
         <MetricCard
+          to="/alerts?status=active"
           label="待处置"
           value={metrics.pendingCount}
           unit="条"
-          hint="还没处理完的，点开就能处理"
+          hint="还没处理完的，点开看列表"
           accent
           icon={<TriangleAlert className="size-3.5" />}
         />
         <MetricCard
+          to="/alerts?closed_today=1"
           label="已处理完"
           value={metrics.closedCount}
           unit="条"
-          hint="今天已经处理好的"
+          hint="今天已经处理好的，点开看"
           icon={<CircleCheck className="size-3.5" />}
         />
         <MetricCard
