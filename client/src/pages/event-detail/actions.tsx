@@ -23,7 +23,7 @@ import type { EventStatus, PatrolMember, SecurityEvent } from '@/store/types';
 import { FalseAlarmDialog } from './false-alarm-dialog';
 
 const STATUS_HINT: Record<EventStatus, string> = {
-  pending: '等待值班员确认，超时未签收将升级通知安全负责人',
+  pending: '等待学校安全负责人确认，超时未签收将升级通知区域安全负责人',
   observing: '观察中：持续采集证据，暂不打扰现场',
   dispatched: '处置中：已广播或已派单，等待现场人员回传',
   cleared: '已消警：现场处置完成，可生成事件报告完成闭环',
@@ -114,24 +114,24 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
 
   const handleEscalate = () => {
     escalateEvent(event.id, true);
-    toast.success('已升级督办', { description: '已通知项目经理跟进' });
+    toast.success('已升级督办', { description: '已通知区域安全负责人跟进' });
   };
 
-  const role = currentUser?.role ?? 'duty';
+  const role = currentUser?.role ?? 'safety';
   const isSafety = role === 'safety';
-  // 安全负责人可选处置权限（系统管理 · 角色权限里由项目经理开关）
-  const canOperate = role === 'duty' || (isSafety && state.perms.safetyOperate);
+  // 学校安全负责人负责本校告警处置；区域安全负责人统筹督办
+  const canOperate = isSafety;
   const canEscalate =
-    (isSafety && state.perms.safetyEscalate) || role === 'duty';
+    (isSafety && state.perms.safetyEscalate) || role === 'ops';
   const alreadyEscalated = event.timeline.some(
     (node) => node.title === '升级督办',
   );
-  const canViewReports = canAccess(currentUser?.role ?? 'duty', '/prevention');
-  const canAskAssistant = canAccess(currentUser?.role ?? 'duty', '/assistant');
+  const canViewReports = canAccess(currentUser?.role ?? 'safety', '/prevention');
+  const canAskAssistant = canAccess(currentUser?.role ?? 'safety', '/assistant');
   const escalationButton = canEscalate && isActive && !alreadyEscalated ? (
     <Button variant="outline" className="w-full" onClick={handleEscalate}>
       <Send className="size-4" />
-      升级督办至项目经理
+      升级督办至区域安全负责人
     </Button>
   ) : null;
   if (!canOperate) {
@@ -148,7 +148,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
             {STATUS_HINT[event.status]}
           </p>
           <p className="rounded-sm border border-border bg-muted/40 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
-            当前为只读视图：事件确认、派单、广播、误报、消警由监控中心值班员操作，本角色仅查看证据与时间线。
+            当前为只读视图：事件确认、派单、广播、误报、消警由学校安全负责人操作，本角色仅查看证据与时间线并可升级督办。
           </p>
           {escalationButton}
           {event.status === 'closed' && canViewReports ? (
@@ -211,9 +211,9 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
                 <Select value={patrolValue} onValueChange={setPickedPatrol}>
                   <SelectTrigger
                     className="h-9 min-w-0 flex-1 text-xs"
-                    aria-label="选择巡检保安"
+                    aria-label="选择保安"
                   >
-                    <SelectValue placeholder="选择巡检保安" />
+                    <SelectValue placeholder="选择保安" />
                   </SelectTrigger>
                   <SelectContent>
                     {candidates.map((member) => (
@@ -235,7 +235,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
               </div>
             ) : (
               <p className="mt-1.5 text-[11px] text-muted-foreground">
-                当前校区无在线巡检保安，请确认班组接岗情况。
+                当前校区无在线保安，请确认班组接岗情况。
               </p>
             )}
           </div>

@@ -28,15 +28,15 @@ import type { EventType, PatrolTask, SecurityEvent } from '@/store/types';
 const FIELD_GUIDE: Record<EventType, string> = {
   fire: '先确认有没有人受伤；火小用灭火器扑救，火大立刻撤到安全处并回报，不要坐电梯。',
   smoke: '先找到哪里在冒烟；是蒸汽或灰尘就拍照说明，看到明火立刻回报并撤离。',
-  crowd: '先疏导人群、让出通道；有人倒地马上大喊停下，并打电话给值班员。',
+  crowd: '先疏导人群、让出通道；有人倒地马上大喊停下，并打电话给学校安全负责人。',
   fall: '先看伤者有没有意识、能不能呼吸；不要随意搬动，需要时打 120 并叫校医。',
   intrusion: '保持距离，先问清身份和来意；对方不配合立刻回报，不要单独和人冲突。',
   device: '看看设备是不是断电、被挡住或坏了，拍照回传，配合运维处理。',
-  guard_phone: '提醒值班员收起手机、面向通道值守，拍照回传即可。',
+  guard_phone: '提醒当班保安收起手机、面向通道值守，拍照回传即可。',
   guard_sleep: '先把人叫醒，问清有没有不舒服、能不能正常回答；异常马上回报并叫校医。',
   guard_absent: '先问是不是有人替班或临时去卫生间；超过 10 分钟没回岗立刻回报。',
-  health_risk: '马上到场看意识和呼吸；叫不醒或没呼吸，立刻打 120、做心肺复苏，同时回报值班员。',
-  vehicle_intrusion: '不要站在车前拦！记住车牌和车型，立刻回报值班员，并通知门岗落下道闸。',
+  health_risk: '马上到场看意识和呼吸；叫不醒或没呼吸，立刻打 120、做心肺复苏，同时回报学校安全负责人。',
+  vehicle_intrusion: '不要站在车前拦！记住车牌和车型，立刻回报学校安全负责人，并通知门岗落下道闸。',
   vehicle_speed: '记下车牌、车型和时间，通知门岗提醒司机减速，自己站到路边安全处。',
   conflict: '先大声喝止并叫支援，不要空手拉架；有人受伤或拿器械，立刻打 110 并回报。',
 };
@@ -219,7 +219,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             >
               <a href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}>
                 <Phone />
-                打给值班员 {DUTY_PHONE}
+                打给学校安全负责人 {DUTY_PHONE}
               </a>
             </Button>
           ) : null}

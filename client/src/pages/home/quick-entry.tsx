@@ -21,24 +21,17 @@ interface QuickEntry {
 }
 
 const ENTRIES: Record<Role, QuickEntry[]> = {
-  duty: [
-    { to: '/monitor', label: '实时监控', hint: '看摄像头画面', icon: Cctv },
-    { to: '/alerts', label: '告警中心', hint: '处理报警', icon: Siren },
-    { to: '/assistant', label: '智能助手', hint: '不会处理就问它', icon: Sparkles },
-  ],
   safety: [
+    { to: '/map', label: '校园地图', hint: '点位 / 设备 / 保安', icon: Building2 },
+    { to: '/monitor', label: '实时监控', hint: '看摄像头画面', icon: Cctv },
+    { to: '/alerts', label: '告警中心', hint: '确认 / 派单 / 消警', icon: Siren },
     { to: '/prevention', label: '预防中心', hint: '风险 / 演练 / 预案', icon: ShieldCheck },
-    {
-      to: '/prevention?tab=reports',
-      label: '安全报告',
-      hint: '周报 / 月报 / 复盘',
-      icon: FileText,
-    },
-    { to: '/alerts', label: '告警中心', hint: '事件复盘', icon: Siren },
-    { to: '/assistant', label: '智能助手', hint: 'AI 分析建议', icon: Sparkles },
+    { to: '/attendance', label: '在岗与巡逻', hint: '在岗复核 / 排班轨迹', icon: ShieldCheck },
+    { to: '/assistant', label: '智能助手', hint: '不会处理就问它', icon: Sparkles },
   ],
   ops: [
     { to: '/operations', label: '多校区运营', hint: '校区对比 / 时效', icon: Building2 },
+    { to: '/map', label: '校园地图', hint: '两校区态势总览', icon: Building2 },
     { to: '/devices', label: '设备管理', hint: '在线率 / 工单', icon: Cctv },
     {
       to: '/prevention?tab=reports',
@@ -46,6 +39,7 @@ const ENTRIES: Record<Role, QuickEntry[]> = {
       hint: '月度服务报告',
       icon: FileText,
     },
+    { to: '/alerts', label: '告警中心', hint: '跨校区督办', icon: Siren },
     { to: '/assistant', label: '智能助手', hint: 'AI 运营分析', icon: Sparkles },
   ],
   patrol: [],
@@ -53,7 +47,7 @@ const ENTRIES: Record<Role, QuickEntry[]> = {
 
 export const QuickEntryPanel: React.FC = () => {
   const { currentUser } = useAppStore();
-  const entries = ENTRIES[currentUser?.role ?? 'duty'];
+  const entries = ENTRIES[currentUser?.role ?? 'safety'];
 
   return (
     <Panel title="常用功能" subtitle="点一下就能去">

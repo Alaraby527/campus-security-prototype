@@ -18,6 +18,7 @@ const OperationsPage = lazy(() => import('./pages/operations'));
 const SettingsPage = lazy(() => import('./pages/settings'));
 const MobilePage = lazy(() => import('./pages/mobile'));
 const AttendancePage = lazy(() => import('./pages/attendance'));
+const MapPage = lazy(() => import('./pages/map'));
 
 const PageFallback: React.FC = () => (
   <div className="space-y-5">
@@ -55,6 +56,7 @@ const RoutesComponent = () => {
           <Route path="settings" element={page(<SettingsPage />)} />
           <Route path="mobile" element={page(<MobilePage />)} />
           <Route path="attendance" element={page(<AttendancePage />)} />
+          <Route path="map" element={page(<MapPage />)} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Routes>

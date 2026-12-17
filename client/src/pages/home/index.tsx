@@ -21,7 +21,6 @@ import { L3Banner, OnlinePatrolPanel, TodayTasksPanel } from './duty-rail';
 import { isActiveEvent } from './helpers';
 import { LiveAlertsPanel } from './live-alerts-panel';
 import { QuickEntryPanel } from './quick-entry';
-import { SafetyHomePage } from './safety-home';
 import { TrendChartPanel } from './trend-chart';
 
 const DutyHomePage: React.FC = () => {
@@ -58,9 +57,9 @@ const DutyHomePage: React.FC = () => {
   return (
     <div className="space-y-5 rise">
       <PageHeader
-        title="值班工作台"
-        description={`${currentUser?.name ?? '值班员'} · ${
-          currentUser?.roleLabel ?? '监控中心值班员'
+        title="校园安全工作台"
+        description={`${currentUser?.name ?? '学校安全负责人'} · ${
+          currentUser?.roleLabel ?? '学校安全负责人'
         }｜${activeCampus?.name ?? '全部校区'} · 今天 ${metrics.todayCount} 条告警，还有 ${
           metrics.pendingCount
         } 条没处理完`}
@@ -163,7 +162,7 @@ const DutyHomePage: React.FC = () => {
           <TodayTasksPanel tasks={openTasks} patrolMembers={patrolMembers} />
           <OnlinePatrolPanel patrolMembers={patrolMembers} />
           <p className="flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
-            <span>在线巡检保安 {onlineCount} 人待命</span>
+            <span>在线保安 {onlineCount} 人待命</span>
           </p>
         </aside>
       </div>
@@ -171,12 +170,6 @@ const DutyHomePage: React.FC = () => {
   );
 };
 
-const HomePage: React.FC = () => {
-  const { currentUser } = useAppStore();
-  if (currentUser?.role === 'safety') {
-    return <SafetyHomePage />;
-  }
-  return <DutyHomePage />;
-};
+const HomePage: React.FC = () => <DutyHomePage />;
 
 export default HomePage;

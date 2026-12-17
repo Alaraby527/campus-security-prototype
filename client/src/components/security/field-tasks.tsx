@@ -33,7 +33,7 @@ export const FieldTasks: React.FC<{ eventId: string }> = ({ eventId }) => {
     >
       {tasks.length === 0 ? (
         <p className="px-1 py-2 text-[12px] text-muted-foreground">
-          尚未派单。确认事件后选择巡检保安派单，现场回传会显示在这里。
+          尚未派单。确认事件后选择保安派单，现场回传会显示在这里。
         </p>
       ) : (
         <ul className="space-y-2">

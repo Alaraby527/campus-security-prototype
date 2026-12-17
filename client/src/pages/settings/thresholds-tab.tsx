@@ -45,7 +45,7 @@ export const ThresholdsTab: React.FC<ThresholdsTabProps> = ({
           <ThresholdField
             id="threshold-l1"
             label="L1 置信度上限"
-            hint="低于该置信度仅记录为 L1，不打扰值班员。"
+            hint="低于该置信度仅记录为 L1，不打扰负责人。"
             unit="%"
             value={draft.l1Max}
             min={0}

@@ -5,6 +5,7 @@ import {
   BellRing,
   CheckCircle2,
   ClipboardList,
+  Map as MapIcon,
   Phone,
   Siren,
   UserRound,
@@ -209,16 +210,24 @@ const MobilePage: React.FC = () => {
             ? `${member.name} · ${campusName} · ${
                 openCount > 0 ? `还有 ${openCount} 条没做完` : '今天要做的都做完了'
               }`
-            : '巡检保安要做的任务都在这里，电脑上也能看、能操作。'
+            : '保安要做的任务都在这里，电脑上也能看、能操作。'
         }
       >
         {isPatrol ? (
-          <Button asChild variant="outline" size="sm">
-            <a href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}>
-              <Phone />
-              打给值班室
-            </a>
-          </Button>
+          <>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/map">
+                <MapIcon />
+                校园地图
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <a href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}>
+                <Phone />
+                打给值班室
+              </a>
+            </Button>
+          </>
         ) : (
           <>
             <Button asChild variant="outline" size="sm">
@@ -298,7 +307,7 @@ const MobilePage: React.FC = () => {
 
           {readOnly ? (
             <div className="space-y-2 rounded-lg border border-status-l2/40 bg-status-l2/10 p-3 text-[14px] leading-relaxed">
-              <p>现在是查看状态。开始处理、到场打卡、完成这些操作，要切到巡检保安本人。</p>
+              <p>现在是查看状态。开始处理、到场打卡、完成这些操作，要切到保安本人。</p>
               {patrolUser ? (
                 <Button
                   size="sm"
@@ -306,7 +315,7 @@ const MobilePage: React.FC = () => {
                   className="h-10 w-full text-[15px]"
                   onClick={() => switchUser(patrolUser.id)}
                 >
-                  切换为巡检保安 · {patrolUser.name}
+                  切换为保安 · {patrolUser?.name ?? '李卫东'}
                 </Button>
               ) : null}
             </div>
@@ -429,7 +438,7 @@ const MobilePage: React.FC = () => {
           <DialogHeader>
             <DialogTitle className="text-[19px]">申请异议</DialogTitle>
             <DialogDescription className="text-[14px]">
-              选一个原因，补充说明可不填。提交后由保安队长复核，复核前不上报。
+              选一个原因，补充说明可不填。提交后由学校安全负责人复核，复核前不上报。
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -471,7 +480,7 @@ const MobilePage: React.FC = () => {
                   appealNote.trim() || undefined,
                 );
                 setAppealTarget(null);
-                toast.success('已提交异议，等保安队长复核');
+                toast.success('已提交异议，等学校安全负责人复核');
               }}
             >
               提交异议

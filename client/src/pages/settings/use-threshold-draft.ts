@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { useAppStore } from '@/store/app-store';
 import type { Role, ThresholdConfig } from '@/store/types';
 
-export const ROLE_OPTIONS: Role[] = ['duty', 'patrol', 'safety', 'ops'];
+export const ROLE_OPTIONS: Role[] = ['safety', 'ops', 'patrol'];
 
 export interface ThresholdDraft {
   l1Max: string;

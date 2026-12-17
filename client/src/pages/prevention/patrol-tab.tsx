@@ -125,15 +125,15 @@ const PatrolTab: React.FC = () => {
           <EmptyState
             title="暂无任务"
             description={
-              currentUser?.role === 'duty'
-                ? '告警确认后可在告警中心向巡检保安派单，派单会立即出现在这里与移动端。'
+              currentUser?.role === 'safety'
+                ? '告警确认后可在告警中心向保安派单，派单会立即出现在这里与移动端。'
                 : '当前暂无进行中的巡检任务，可前往告警中心查看事件处置进度。'
             }
             icon={<Inbox className="size-4" />}
             action={
               <Button asChild variant="outline" size="sm">
                 <Link to="/alerts">
-                  {currentUser?.role === 'duty' ? '去告警中心派单' : '去告警中心查看'}
+                  {currentUser?.role === 'safety' ? '去告警中心派单' : '去告警中心查看'}
                   <ArrowRight className="size-3.5" />
                 </Link>
               </Button>
@@ -193,7 +193,7 @@ const PatrolTab: React.FC = () => {
 
       <Panel
         title="移动端预览"
-        subtitle="巡检保安手机端前 2 条未完成任务"
+        subtitle="保安手机端前 2 条未完成任务"
         bodyClassName="p-4"
       >
         <div className="mx-auto w-full max-w-[300px] rounded-[26px] border border-border bg-background p-2">

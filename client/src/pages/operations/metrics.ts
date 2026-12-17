@@ -485,7 +485,7 @@ export const buildCampusSuggestions = (stats: CampusStat[]): string[] => {
     }
     if (stat.activeCount > 0) {
       suggestions.push(
-        `${stat.shortName}仍有 ${stat.activeCount} 条事件待处置，请值班员跟进确认。`,
+        `${stat.shortName}仍有 ${stat.activeCount} 条事件待处置，请学校安全负责人跟进确认。`,
       );
     }
   });

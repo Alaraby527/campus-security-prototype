@@ -95,7 +95,7 @@ const InfoItem: React.FC<{ label: string; value: React.ReactNode }> = ({
   </div>
 );
 
-/** 一句话指引：用大白话告诉老年值班员“现在该做什么”。 */
+/** 一句话指引：用大白话告诉值班的学校安全负责人“现在该做什么”。 */
 const plainGuide = (
   event: SecurityEvent,
 ): { tone: string; title: string; detail: string } => {
@@ -175,9 +175,7 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
     generateEventReport,
   } = useAppStore();
   const now = useNow(1000);
-  const canOperate =
-    currentUser?.role === 'duty' ||
-    (currentUser?.role === 'safety' && state.perms.safetyOperate);
+  const canOperate = currentUser?.role === 'safety';
   const [selectedPatrolId, setSelectedPatrolId] = useState<string>('');
   const [falseAlarmOpen, setFalseAlarmOpen] = useState<boolean>(false);
   const [clearOpen, setClearOpen] = useState<boolean>(false);
@@ -406,7 +404,7 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
               bodyClassName="p-4"
             >
               <div className="rounded-md border border-border bg-muted/25 p-3 text-[14px] leading-relaxed">
-                {broadcastText || '暂无预置广播词，请值班员现场口播。'}
+                {broadcastText || '暂无预置广播词，请学校安全负责人现场口播。'}
               </div>
               <p
                 className={cn(
@@ -431,14 +429,14 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
             >
               {nearby.length === 0 ? (
                 <p className="px-1 py-2 text-[14px] text-muted-foreground">
-                  本校区暂无在线巡检保安，请通过电话联系值班组长。
+                  本校区暂无在线保安，请通过电话联系值班组长。
                 </p>
               ) : (
                 <RadioGroup
                   value={activePatrolId}
                   onValueChange={setSelectedPatrolId}
                   className="grid gap-2 sm:grid-cols-2"
-                  aria-label="选择附近巡检保安"
+                  aria-label="选择附近保安"
                 >
                   {nearby.map((member) => (
                     <label
@@ -654,7 +652,7 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
             ) : (
               <p className="w-full rounded-md border border-border bg-muted/40 px-2.5 py-2 text-[13px] leading-relaxed text-muted-foreground">
                 <span className="block">
-                  当前为只读视图：事件确认、派单、广播、误报、消警由监控中心值班员操作；安全负责人可在系统管理 · 用户与角色中获授处置权限。
+                  当前为只读视图：事件确认、派单、广播、误报、消警由学校安全负责人操作，本角色仅查看证据与进度。
                 </span>
                 {event.status === 'closed' ? (
                   <Link

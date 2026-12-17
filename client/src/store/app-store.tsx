@@ -144,12 +144,26 @@ const loadState = (): AppState => {
         Array.isArray(parsed?.patrolTracks);
       if (parsed && hasV1Coverage && parsed.thresholds) {
         // 旧存档补上角色权限默认值
+        const validRoles = ['patrol', 'safety', 'ops'];
+        const notifyRoles = (parsed.thresholds.notifyRoles ?? []).filter(
+          (role) => validRoles.includes(role),
+        );
+        const escalateTo = validRoles.includes(parsed.thresholds.escalateTo)
+          ? parsed.thresholds.escalateTo
+          : 'ops';
         const withPerms: AppState = {
           ...parsed,
-          perms: parsed.perms ?? {
-            safetyOperate: false,
-            safetyEscalate: true,
-            opsCrossCampus: true,
+          currentUserId:
+            parsed.currentUserId === 'u_duty' ? null : parsed.currentUserId,
+          perms: {
+            safetyOperate: true,
+            safetyEscalate: parsed.perms?.safetyEscalate ?? true,
+            opsCrossCampus: parsed.perms?.opsCrossCampus ?? true,
+          },
+          thresholds: {
+            ...parsed.thresholds,
+            notifyRoles: notifyRoles.length ? notifyRoles : ['safety', 'ops'],
+            escalateTo,
           },
         };
         return reanchorDemo(withPerms);
@@ -328,7 +342,7 @@ const SIMULATIONS: SimulationSpec[] = [
     cameraId: 'CAM-GT-02-01',
     scene: 'guard',
     vlm: {
-      conclusion: '值班岗位无人，疑似脱岗，建议立即联系值班员并就近派人核查',
+      conclusion: '值班岗位无人，疑似脱岗，建议立即联系当班保安并就近派人核查',
       confidence: 0.86,
       basis: ['连续 8 分钟画面内无人员出现', '无离岗登记与报备记录', '门卫室电话无人接听'],
     },
@@ -529,7 +543,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       postAction(eventId, {
         action,
         operatorId: user?.username ?? 'unknown',
-        operatorName: user?.name ?? '值班员',
+        operatorName: user?.name ?? '学校安全负责人',
         note,
       }).catch(() => {
         toast.warning('处置结果未能回传识别服务', {
@@ -578,7 +592,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
                   .map((member) => member.id),
                 timeline: [
                   makeNode('触发识别', '识别服务', event.triggerReason),
-                  makeNode('待人工确认', '系统', '等待值班员确认'),
+                  makeNode('待人工确认', '系统', '等待学校安全负责人确认'),
                 ],
               });
             }
@@ -742,7 +756,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const confirmEvent = useCallback(
     (eventId: string) => {
-      const operator = currentUser?.name ?? '值班员';
+      const operator = currentUser?.name ?? '学校安全负责人';
       reportAction(eventId, 'confirm');
       patchEvent(eventId, (event) => ({
         ...event,
@@ -759,7 +773,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const broadcastEvent = useCallback(
     (eventId: string) => {
-      const operator = currentUser?.name ?? '值班员';
+      const operator = currentUser?.name ?? '学校安全负责人';
       reportAction(eventId, 'broadcast');
       patchEvent(eventId, (event) => event.broadcastSent ? event : ({
         ...event,
@@ -776,7 +790,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const dispatchEvent = useCallback(
     (eventId: string, patrolId: string) => {
-      const operator = currentUser?.name ?? '值班员';
+      const operator = currentUser?.name ?? '学校安全负责人';
       reportAction(eventId, 'dispatch', `派单至 ${patrolMembers.find((m) => m.id === patrolId)?.name ?? patrolId}`);
       setState((prev) => {
         const event = prev.events.find((item) => item.id === eventId);
@@ -831,7 +845,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const transferToField = useCallback(
     (eventId: string, chosenPatrolId?: string) => {
-      const operator = currentUser?.name ?? '值班员';
+      const operator = currentUser?.name ?? '学校安全负责人';
       reportAction(eventId, 'dispatch', '转现场核查');
       setState((prev) => {
         const event = prev.events.find((item) => item.id === eventId);
@@ -892,7 +906,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const markFalseAlarm = useCallback(
     (eventId: string, reason: string) => {
-      const operator = currentUser?.name ?? '值班员';
+      const operator = currentUser?.name ?? '学校安全负责人';
       reportAction(eventId, 'false_alarm', reason);
       patchEvent(eventId, (event) => ({
         ...event,
@@ -910,7 +924,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const clearEvent = useCallback(
     (eventId: string) => {
-      const operator = currentUser?.name ?? '值班员';
+      const operator = currentUser?.name ?? '学校安全负责人';
       reportAction(eventId, 'clear');
       setState((prev) => ({
         ...prev,
@@ -939,7 +953,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const generateEventReport = useCallback(
     (eventId: string) => {
-      const operator = currentUser?.name ?? '值班员';
+      const operator = currentUser?.name ?? '学校安全负责人';
       setState((prev) => {
         const event = prev.events.find((item) => item.id === eventId);
         if (!event || event.status !== 'cleared') return prev;
@@ -1005,7 +1019,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
                     updatedAt: new Date().toISOString(),
                     timeline: [
                       ...event.timeline,
-                      makeNode('开始处理', member?.name ?? '巡检保安', '已开始处理，正在前往现场'),
+                      makeNode('开始处理', member?.name ?? '保安', '已开始处理，正在前往现场'),
                     ],
                   }
                 : event,
@@ -1035,7 +1049,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
                     updatedAt: new Date().toISOString(),
                     timeline: [
                       ...event.timeline,
-                      makeNode('到场', member?.name ?? '巡检保安', '已到场打卡'),
+                      makeNode('到场', member?.name ?? '保安', '已到场打卡'),
                     ],
                   }
                 : event,
@@ -1078,7 +1092,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
                       ...event.timeline,
                       makeNode(
                         '现场处置完成',
-                        member?.name ?? '巡检保安',
+                        member?.name ?? '保安',
                         note ?? '处置完成，风险已排除',
                       ),
                     ],
@@ -1157,7 +1171,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
           makeNode(
             '系统现场提醒',
             '系统',
-            `检测到${textMap[type]}，先向值班保安本人发出提醒，10 分钟内可申请异议`,
+            `检测到${textMap[type]}，先向当班保安本人发出提醒，10 分钟内可申请异议`,
           ),
         ],
       };
@@ -1194,7 +1208,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
               closedAt: new Date().toISOString(),
               timeline: [
                 ...item.timeline,
-                makeNode('本人在岗应答', '值班保安', '已点「我在岗」，提醒关闭，不计考核'),
+                makeNode('本人在岗应答', '当班保安', '已点「我在岗」，提醒关闭，不计考核'),
               ],
             },
       );
@@ -1219,7 +1233,11 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
                   item.guardName,
                   `异议原因：${reason}${note ? `；补充说明：${note}` : ''}`,
                 ),
-                makeNode('转队长复核', '系统', '已转保安队长复核，复核期间暂不上报'),
+                makeNode(
+                  '转学校安全负责人复核',
+                  '系统',
+                  '已转学校安全负责人复核，复核期间暂不上报',
+                ),
               ],
             },
       );
@@ -1240,8 +1258,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
               timeline: [
                 ...item.timeline,
                 makeNode(
-                  '队长采信异议',
-                  '保安队长',
+                  '学校安全负责人采信异议',
+                  '学校安全负责人',
                   '复核片段与排班后采信，标记提醒误报，不计考核',
                 ),
               ],
@@ -1252,11 +1270,15 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
               escalatedAt: nowIso,
               timeline: [
                 ...item.timeline,
-                makeNode('队长不采信异议', '保安队长', '复核后不采信，提醒成立'),
+                makeNode(
+                  '学校安全负责人不采信异议',
+                  '学校安全负责人',
+                  '复核后不采信，提醒成立',
+                ),
                 makeNode(
                   '一级上报',
                   '系统',
-                  '主送保安队长跟进整改，同步值班员做岗位空缺提示',
+                  '主送学校安全负责人，安排顶岗并跟进整改',
                 ),
               ],
             };
@@ -1279,7 +1301,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
               makeNode(
                 '超时未恢复，一级上报',
                 '系统',
-                '主送保安队长核实，同步值班员做岗位空缺提示',
+                '主送学校安全负责人核实，安排顶岗并跟进整改',
               ),
             ],
           };
@@ -1294,7 +1316,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
               makeNode(
                 '仍未整改，二级上报',
                 '系统',
-                '上报学校安全负责人 + 项目经理，计入月报考核',
+                '上报学校安全负责人 + 区域安全负责人，计入月报考核',
               ),
             ],
           };
@@ -1358,7 +1380,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
       event.timeline.push(
-        makeNode('待人工确认', '系统', '等待值班员确认'),
+        makeNode('待人工确认', '系统', '等待学校安全负责人确认'),
       );
       setState((prev) => ({
         ...prev,
@@ -1593,14 +1615,14 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       const user = users.find((item) => item.id === prev.currentUserId);
 
       if (manual) {
-        // 人工「升级督办」：安全负责人（需权限）或值班员可把进行中的事件升级给项目经理
-        const allowedRole = user?.role === 'safety' || user?.role === 'duty';
+        // 人工「升级督办」：学校安全负责人或区域安全负责人可把进行中的事件升级督办
+        const allowedRole = user?.role === 'safety' || user?.role === 'ops';
         if (!user || !allowedRole) return prev;
         if (user.role === 'safety' && !prev.perms.safetyEscalate) return prev;
         const activeStatus = ['pending', 'observing', 'dispatched'];
         if (!activeStatus.includes(event.status)) return prev;
         if (event.timeline.some((node) => node.title === '升级督办')) return prev;
-        const target = ROLE_LABELS.ops ?? '项目经理';
+        const target = ROLE_LABELS.ops ?? '区域安全负责人';
         return {
           ...prev,
           events: prev.events.map((item) =>

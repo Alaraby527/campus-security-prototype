@@ -56,7 +56,7 @@ const InspectionDialog: React.FC<InspectionDialogProps> = ({
   const handleSubmit = (): void => {
     const member = candidates.find((item) => item.id === patrolId);
     if (!member) {
-      setError('请选择在线巡检保安');
+      setError('请选择在线保安');
       return;
     }
     if (!location.trim()) {
@@ -84,11 +84,11 @@ const InspectionDialog: React.FC<InspectionDialogProps> = ({
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">巡检保安</Label>
+            <Label className="text-[11px] text-muted-foreground">保安</Label>
             {candidates.length > 0 ? (
               <Select value={patrolId} onValueChange={setPatrolId}>
-                <SelectTrigger aria-label="选择巡检保安">
-                  <SelectValue placeholder="选择巡检保安" />
+                <SelectTrigger aria-label="选择保安">
+                  <SelectValue placeholder="选择保安" />
                 </SelectTrigger>
                 <SelectContent>
                   {candidates.map((member) => (
@@ -100,7 +100,7 @@ const InspectionDialog: React.FC<InspectionDialogProps> = ({
               </Select>
             ) : (
               <p className="text-[11px] text-muted-foreground">
-                当前校区无在线巡检保安，请先确认班组接岗情况。
+                当前校区无在线保安，请先确认班组接岗情况。
               </p>
             )}
           </div>

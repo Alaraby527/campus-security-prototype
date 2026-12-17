@@ -17,9 +17,9 @@ interface LiveAlertsPanelProps {
 
 export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
   const { currentUser } = useAppStore();
-  const role = currentUser?.role ?? 'duty';
+  const role = currentUser?.role ?? 'safety';
   const canMonitor = canAccess(role, '/monitor');
-  const canOperate = role === 'duty';
+  const canOperate = role === 'safety';
   const activeEvents = events.filter((event) => isActiveEvent(event.status));
 
   return (
