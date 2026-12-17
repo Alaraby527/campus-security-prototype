@@ -1,9 +1,19 @@
-import React from 'react';
-import { MapPin, ScrollText, ScanEye } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Clock,
+  MapPin,
+  Phone,
+  ScanEye,
+  ScrollText,
+  TrendingUp,
+  Users,
+} from 'lucide-react';
 
 import { EmptyState, Panel } from '@/components/security/page-header';
 import { cn } from '@/lib/utils';
 import { formatDateTime, matchPlan } from '@/pages/alerts/utils';
+import { fetchDispatch, type DispatchResult } from '@/store/api-bridge';
 import { TYPE_LABELS } from '@/store/labels';
 import type {
   EmergencyPlan,
@@ -226,6 +236,245 @@ export const PlanPanel: React.FC<PlanPanelProps> = ({ event, plans }) => {
           icon={<ScrollText className="size-4" />}
         />
       )}
+    </Panel>
+  );
+};
+export const CrowdBaselinePanel: React.FC<{ event: SecurityEvent }> = ({ event }) => {
+  const context = event.crowdContext;
+  if (!context) return null;
+
+  const baseline = context.baseline;
+  const samples = baseline?.samples ?? 0;
+  const warming = !baseline || samples < 12 || baseline.scope === 'warming';
+  const rows = [
+    {
+      label: '当前人数',
+      value: typeof context.count === 'number' ? `${context.count} 人` : '—',
+    },
+    {
+      label: '时段阈值',
+      value: typeof context.limit === 'number' ? `${context.limit} 人` : '—',
+    },
+    {
+      label: '历史中位 P50',
+      value: typeof baseline?.p50 === 'number' ? `${baseline.p50} 人` : '积累中',
+    },
+    {
+      label: '历史高位 P90',
+      value: typeof baseline?.p90 === 'number' ? `${baseline.p90} 人` : '积累中',
+    },
+  ];
+
+  return (
+    <Panel
+      title="人群基线与预测"
+      subtitle={context.period ? `${context.period} · 该点位历史同时段` : '该点位历史同时段'}
+    >
+      {warming ? (
+        <EmptyState
+          title="历史样本积累中"
+          description={`已记录 ${samples} 条同期样本，满 12 条后启用基线对比，当前按固定时段阈值判断。`}
+          icon={<Users className="size-4" />}
+        />
+      ) : (
+        <div className="space-y-3 p-4">
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-[11px]">
+            {rows.map((row) => (
+              <div key={row.label}>
+                <dt className="text-muted-foreground">{row.label}</dt>
+                <dd className="mt-0.5 text-[12px] tnum">{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="border-t border-border/60 pt-2.5 text-[11px] leading-relaxed text-muted-foreground">
+            {context.reason ?? '未触发人群规则'}
+          </p>
+          <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
+            <TrendingUp className="mt-0.5 size-3.5 shrink-0 text-primary" />
+            {typeof context.forecast?.eta_s === 'number'
+              ? `按当前增长趋势，预计 ${Math.round(context.forecast.eta_s)} 秒后达到提醒线。`
+              : '当前无持续增长趋势，暂不预测越线时间。'}
+          </p>
+          <p className="text-[10px] text-muted-foreground">
+            基线口径：
+            {baseline?.scope === 'weekday' ? '按星期分组' : '按时段合并'}，近 {samples} 条同期样本
+          </p>
+        </div>
+      )}
+    </Panel>
+  );
+};
+
+export const DispatchPanel: React.FC<{ event: SecurityEvent }> = ({ event }) => {
+  const [data, setData] = useState<DispatchResult | null>(null);
+
+  useEffect(() => {
+    if (!event.external) return;
+    let alive = true;
+    const load = async () => {
+      const result = await fetchDispatch(event.id);
+      if (alive) setData(result);
+    };
+    void load();
+    const timer = window.setInterval(load, 10000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [event.id, event.external]);
+
+  if (!event.external) {
+    return (
+      <Panel title="处置可达性" subtitle="手环定位与到场时间">
+        <EmptyState
+          title="未接入手环定位"
+          description="该事件来自本地演示数据，没有保安位置上报，无法评估到场时间。"
+          icon={<MapPin className="size-4" />}
+        />
+      </Panel>
+    );
+  }
+
+  if (!data) {
+    return (
+      <Panel title="处置可达性" subtitle="手环定位与到场时间">
+        <EmptyState
+          title="正在获取保安位置"
+          description="识别服务未返回可达性数据，请确认 8003 服务与 guards.json 已就绪。"
+          icon={<MapPin className="size-4" />}
+        />
+      </Panel>
+    );
+  }
+
+  const best = data.best;
+  const numbers = (event.contacts ?? []).map((contact) => contact.number);
+  return (
+    <Panel
+      title="处置可达性"
+      subtitle={`${data.level} 到场时限 ${data.slaSeconds || '不限'} 秒 · 确认时限 ${data.ackTimeoutSeconds || '不限'} 秒`}
+    >
+      <div className="space-y-3 p-4">
+        {best ? (
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="text-[10px] text-muted-foreground">
+                已自动通知最近在岗保安
+              </p>
+              <p className="mt-1 text-[15px] font-medium">{best.name}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-[12px] tnum">{best.distanceM} 米</p>
+              <p
+                className={cn(
+                  'text-[11px] tnum',
+                  best.withinSla ? 'text-status-l1' : 'text-status-l3',
+                )}
+              >
+                预计 {Math.round(best.etaSeconds)} 秒到场
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p className="text-[11px] text-muted-foreground">该校区暂无上报位置的保安。</p>
+        )}
+
+        {data.guards.length > 1 ? (
+          <div className="space-y-1.5 border-t border-border/60 pt-2.5">
+            <p className="text-[10px] text-muted-foreground">其他在岗保安</p>
+            {data.guards.slice(1, 3).map((guard) => (
+              <div
+                key={guard.guardId}
+                className="flex items-center justify-between text-[11px]"
+              >
+                <span
+                  className={cn(
+                    'flex items-center gap-1.5',
+                    guard.withinSla ? 'text-foreground' : 'text-status-l3',
+                  )}
+                >
+                  <Clock className="size-3" />
+                  {guard.name}
+                </span>
+                <span className="tnum text-muted-foreground">
+                  {guard.distanceM} 米 · {Math.round(guard.etaSeconds)} 秒
+                  {guard.withinSla ? '' : ' · 超时'}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {typeof data.ageSeconds === 'number' ? (
+          <p className="text-[11px] text-muted-foreground tnum">
+            {data.acknowledged ? '已确认处置' : `已等待 ${Math.round(data.ageSeconds)} 秒`}
+          </p>
+        ) : null}
+
+        {data.escalate ? (
+          <div className="rounded-sm border border-status-l3/40 bg-status-l3/[0.08] p-2.5">
+            <p className="flex items-center gap-1.5 text-[11px] font-medium text-status-l3">
+              <AlertTriangle className="size-3.5" />
+              {data.allTooFar ? '所有在岗保安均赶不到，已升级' : '保安无法按时到场，已升级'}
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+              {data.reasons.join('；')}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              上报对象：{data.reportTo.join('、')}
+            </p>
+            {numbers.length ? (
+              <p className="mt-1 text-[11px] text-status-l3 tnum">
+                准备拨打：{numbers.join('、')}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <p className="flex items-center gap-1.5 text-[11px] text-status-l1">
+            <Clock className="size-3.5" />
+            保安可在时限内到场，已通知其前往处置
+          </p>
+        )}
+      </div>
+    </Panel>
+  );
+};
+
+export const ContactsPanel: React.FC<{ event: SecurityEvent }> = ({ event }) => {
+  const list = event.contacts ?? [];
+  if (!list.length) return null;
+
+  return (
+    <Panel
+      title="联动号码"
+      subtitle={
+        list.length > 1
+          ? `${list.length} 个号码同时上报，本次险情涉及多种类型`
+          : '按事件类型匹配的报警号码'
+      }
+    >
+      <div className="space-y-1.5 p-4">
+        {list.map((contact) => (
+          <div
+            key={contact.number}
+            className="flex items-center justify-between text-[11px]"
+          >
+            <span className="flex items-center gap-1.5">
+              <Phone className="size-3 text-primary" />
+              {contact.service}
+            </span>
+            <span className="tnum">
+              {contact.number}
+              {contact.simulated ? (
+                <span className="ml-1 text-[10px] text-muted-foreground">模拟</span>
+              ) : null}
+            </span>
+          </div>
+        ))}
+        <p className="border-t border-border/60 pt-2 text-[10px] leading-relaxed text-muted-foreground">
+          演示环境不自动拨号；同一次事件涉及多种险情时，号码会合并到同一张工单。
+        </p>
+      </div>
     </Panel>
   );
 };

@@ -77,8 +77,7 @@ const pick = <T extends string>(value: unknown, allowed: readonly T[]): T | unde
     : undefined;
 
 /** 相对地址（如 /evidence/x.jpg）拼上识别服务根地址 */
-export const resolveMediaUrl = (url?: string): string | undefined => {
-  if (!url) return undefined;
+export const resolveMediaUrl = (url?: string): string | undefined => {  if (!url) return undefined;
   if (/^(https?:|data:|blob:)/i.test(url)) return url;
   if (!API_BASE) return url;
   return `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
@@ -120,6 +119,15 @@ export const toSecurityEvent = (raw: Raw, fallbackCampusId: string): SecurityEve
   const triggerReason = knownType ? reasonBase : `[${rawType}] ${reasonBase}`;
   const evidenceRaw = (raw.evidence && typeof raw.evidence === 'object' ? raw.evidence : {}) as Raw;
   const vlmRaw = (raw.vlm && typeof raw.vlm === 'object' ? raw.vlm : null) as Raw | null;
+  const crowdRaw = (raw.crowdContext && typeof raw.crowdContext === 'object'
+    ? raw.crowdContext
+    : null) as Raw | null;
+  const baselineRaw = (crowdRaw?.baseline && typeof crowdRaw.baseline === 'object'
+    ? crowdRaw.baseline
+    : null) as Raw | null;
+  const forecastRaw = (crowdRaw?.forecast && typeof crowdRaw.forecast === 'object'
+    ? crowdRaw.forecast
+    : null) as Raw | null;
 
   return {
     id,
@@ -156,6 +164,35 @@ export const toSecurityEvent = (raw: Raw, fallbackCampusId: string): SecurityEve
       snapshotUrl: str(evidenceRaw.snapshotUrl) || undefined,
       clipUrl: str(evidenceRaw.clipUrl) || undefined,
     },
+    crowdContext: crowdRaw      ? {
+          period: str(crowdRaw.period) || undefined,
+          localTime: str(crowdRaw.localTime) || undefined,
+          limit: num(crowdRaw.limit),
+          count: num(crowdRaw.count),
+          reason: str(crowdRaw.reason) || undefined,
+          baseline: baselineRaw
+            ? {
+                samples: num(baselineRaw.samples) ?? 0,
+                p50: num(baselineRaw.p50),
+                p90: num(baselineRaw.p90),
+                max: num(baselineRaw.max),
+                scope: str(baselineRaw.scope) || undefined,
+              }
+            : undefined,
+          forecast: forecastRaw
+            ? { slope: num(forecastRaw.slope), eta_s: num(forecastRaw.eta_s) }
+            : undefined,
+        }
+      : undefined,
+    contacts: Array.isArray(raw.contacts)
+      ? (raw.contacts as Raw[])
+          .map((item) => ({
+            number: str(item.number) ?? '',
+            service: str(item.service) ?? '',
+            simulated: item.simulated === true,
+          }))
+          .filter((item) => item.number)
+      : undefined,
   };
 };
 
@@ -169,6 +206,8 @@ export const mergeRecognition = (
   triggerReason: incoming.triggerReason,
   sensors: incoming.sensors,
   density: incoming.density,
+  crowdContext: incoming.crowdContext ?? current.crowdContext,
+  contacts: incoming.contacts ?? current.contacts,
   vlm: incoming.vlm ?? current.vlm,
   evidence: {
     snapshotUrl: incoming.evidence?.snapshotUrl ?? current.evidence?.snapshotUrl,
@@ -203,4 +242,54 @@ export const postAction = async (eventId: string, body: BridgeActionBody): Promi
     },
   );
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
+};
+
+export interface DispatchGuard {
+  guardId: string;
+  name: string;
+  distanceM: number;
+  etaSeconds: number;
+  withinSla: boolean;
+}
+
+export interface DispatchAssignment {
+  eventId: string;
+  guardId: string;
+  name: string;
+  distanceM: number;
+  etaSeconds: number;
+  level: string;
+  assignedAt: string;
+  status: string;
+}
+
+export interface DispatchResult {
+  eventId: string;
+  level: string;
+  areaName?: string;
+  slaSeconds: number;
+  ackTimeoutSeconds: number;
+  ageSeconds?: number;
+  acknowledged: boolean;
+  guards: DispatchGuard[];
+  best?: DispatchGuard;
+  allTooFar: boolean;
+  assignment?: DispatchAssignment;
+  escalate: boolean;
+  reasons: string[];
+  reportTo: string[];
+}
+
+/** GET /api/security/dispatch：最近保安、到场预估与是否已升级 */
+export const fetchDispatch = async (eventId: string): Promise<DispatchResult | null> => {
+  if (!BRIDGE_ENABLED) return null;
+  try {
+    const response = await fetch(
+      `${API_BASE}/api/security/dispatch?eventId=${encodeURIComponent(eventId)}`,
+    );
+    if (!response.ok) return null;
+    return (await response.json()) as DispatchResult;
+  } catch {
+    return null;
+  }
 };

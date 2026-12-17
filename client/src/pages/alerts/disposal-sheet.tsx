@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { fetchDispatch, type DispatchResult } from '@/store/api-bridge';
 import { CameraScene } from '@/components/security/camera-scene';
 import { EventSnapshot } from '@/components/security/event-snapshot';
 import { ConfirmAction } from '@/components/security/confirm-action';
@@ -24,7 +25,6 @@ import { FieldTasks } from '@/components/security/field-tasks';
 import { LevelBadge, StatusBadge, TypeTag } from '@/components/security/badges';
 import { Panel } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   Sheet,
   SheetContent,
@@ -190,6 +190,19 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
     event.campusId;
   const plan = matchPlan(state.plans, event);
   const frames = keyFrames(event);
+  const [dispatchInfo, setDispatchInfo] = useState<DispatchResult | null>(null);
+
+  useEffect(() => {
+    if (!event.external) return;
+    let alive = true;
+    void fetchDispatch(event.id).then((result) => {
+      if (alive) setDispatchInfo(result);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [event.id, event.external]);
+
   const nearby = useMemo(
     () =>
       patrolMembers.filter(
@@ -197,7 +210,12 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
       ),
     [patrolMembers, event.campusId],
   );
-  const activePatrolId = selectedPatrolId || nearby[0]?.id || '';
+  const nearestByBackend = nearby.find(
+    (member) => member.name === dispatchInfo?.best?.name,
+  );
+  const activePatrolId = selectedPatrolId || nearestByBackend?.id || nearby[0]?.id || '';
+  const emergencyNumbers =
+    (event.contacts ?? []).map((contact) => contact.number).join('、') || '110 / 119 / 120';
   const selectedPatrol = nearby.find((member) => member.id === activePatrolId);
 
   const elapsed = elapsedSeconds(event.createdAt, now);
@@ -491,55 +509,74 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
             </Panel>
 
             <Panel
-              title="派给谁"
-              subtitle="同校区在线保安，默认选最近一位"
+              title="自动派单"
+              subtitle="按距离直接通知最近的在岗保安，无需手动选择"
               extra={
                 <span className="text-[12px] text-muted-foreground tnum">
-                  {nearby.length} 人在线
+                  {dispatchInfo?.best
+                    ? `${dispatchInfo.best.distanceM} 米 · ${Math.round(dispatchInfo.best.etaSeconds)} 秒`
+                    : `${nearby.length} 人在线`}
                 </span>
               }
               bodyClassName="p-3"
             >
               {nearby.length === 0 ? (
                 <p className="px-1 py-2 text-[14px] text-muted-foreground">
-                  本校区暂无在线保安，请通过电话联系值班组长。
+                  本校区暂无在线保安，已升级至值班组长，并准备电话联系。
                 </p>
               ) : (
-                <RadioGroup
-                  value={activePatrolId}
-                  onValueChange={setSelectedPatrolId}
-                  className="grid gap-2 sm:grid-cols-2"
-                  aria-label="选择附近保安"
-                >
-                  {nearby.map((member) => (
-                    <label
-                      key={member.id}
-                      className={cn(
-                        'flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 transition-colors',
-                        member.id === activePatrolId
-                          ? 'border-primary/50 bg-primary/[0.08]'
-                          : 'border-border bg-muted/25 hover:bg-muted/50',
-                      )}
-                    >
-                      <RadioGroupItem
-                        value={member.id}
-                        aria-label={`选择 ${member.name}`}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2 text-[15px]">
-                          {member.name}
-                          <span className="text-[12px] text-status-online">在线</span>
+                <div className="space-y-2">
+                  {nearby
+                    .filter((member) => member.id === activePatrolId)
+                    .map((member) => (
+                      <div
+                        key={member.id}
+                        className="flex items-center gap-2.5 rounded-md border border-primary/50 bg-primary/[0.08] px-3 py-2.5"
+                      >
+                        <ShieldCheck className="size-4 shrink-0 text-primary" />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2 text-[15px]">
+                            {member.name}
+                            <span className="text-[12px] text-status-online">已通知</span>
+                          </span>
+                          <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+                            {member.zone}
+                          </span>
                         </span>
-                        <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
-                          {member.zone}
+                        <span className="shrink-0 text-[13px] text-muted-foreground tnum">
+                          {member.phone}
                         </span>
-                      </span>
-                      <span className="shrink-0 text-[13px] text-muted-foreground tnum">
-                        {member.phone}
-                      </span>
-                    </label>
-                  ))}
-                </RadioGroup>
+                      </div>
+                    ))}
+                  {nearby.length > 1 ? (
+                    <details className="rounded-md border border-border/60 bg-muted/20 px-3 py-2">
+                      <summary className="cursor-pointer text-[12px] text-muted-foreground">
+                        其他 {nearby.length - 1} 位在线保安（备选）
+                      </summary>
+                      <div className="mt-2 space-y-1">
+                        {nearby
+                          .filter((member) => member.id !== activePatrolId)
+                          .map((member) => (
+                            <p
+                              key={member.id}
+                              className="flex justify-between text-[12px] text-muted-foreground"
+                            >
+                              <span>
+                                {member.name} · {member.zone}
+                              </span>
+                              <span className="tnum">{member.phone}</span>
+                            </p>
+                          ))}
+                      </div>
+                    </details>
+                  ) : null}
+                  {dispatchInfo?.allTooFar ? (
+                    <p className="rounded-md border border-status-l3/40 bg-status-l3/[0.08] px-3 py-2 text-[12px] leading-relaxed text-status-l3">
+                      全部在岗保安均无法按时到场，已升级至校方值班领导，并准备拨打{' '}
+                      {emergencyNumbers}
+                    </p>
+                  ) : null}
+                </div>
               )}
             </Panel>
 

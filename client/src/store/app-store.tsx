@@ -473,7 +473,7 @@ const SIMULATIONS: SimulationSpec[] = [
     triggerReason: '红外测温 68℃ 超阈值 + 烟雾识别命中，垃圾站出现阴燃',
     source: '摄像头 CAM-PH-01 / 红外测温 IR-PH-01',
     cameraId: 'CAM-PH-01',
-    scene: 'playground',
+    scene: 'perimeter',
     vlm: {
       conclusion: '垃圾站杂物阴燃，火势较小，需现场扑灭并清理',
       confidence: 0.87,

@@ -69,6 +69,40 @@ export interface SensorState {
   manual: 'idle' | 'pressed' | 'offline';
 }
 
+/** 事件联动的外部报警号码（110 / 119 / 120） */
+export interface EmergencyContact {
+  number: string;
+  service: string;
+  simulated?: boolean;
+}
+
+/** 该点位历史客流基线：按摄像头 + 星期 + 时段统计 */
+export interface CrowdBaseline {
+  samples: number;
+  p50?: number;
+  p90?: number;
+  max?: number;
+  /** weekday：按星期分组；slot：仅按时段；warming：样本不足未启用 */
+  scope?: string;
+}
+
+/** 短时拥堵预测：按最近采样斜率外推到提醒线 */
+export interface CrowdForecast {
+  slope?: number;
+  eta_s?: number;
+}
+
+/** 识别服务返回的人群上下文，用于说明「为什么这个人数算异常」 */
+export interface CrowdContext {
+  period?: string;
+  localTime?: string;
+  limit?: number;
+  count?: number;
+  reason?: string;
+  baseline?: CrowdBaseline;
+  forecast?: CrowdForecast;
+}
+
 export interface SecurityEvent {
   id: string;
   campusId: string;
@@ -102,6 +136,10 @@ export interface SecurityEvent {
   /** 来自识别服务（api-bridge），处置动作需回传 */
   external?: boolean;
   evidence?: EventEvidence;
+  /** 人群点位的历史基线与短时预测，仅识别服务上报的事件带 */
+  crowdContext?: CrowdContext;
+  /** 需联动的外部号码（110/119/120），simulated 表示演示环境未实际拨打 */
+  contacts?: EmergencyContact[];
   simulation?: boolean;
   /** 命中临时静音时记录静音规则 id：事件仍留档，但不弹窗、不自动广播 */
   silencedBy?: string;

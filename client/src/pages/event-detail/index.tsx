@@ -16,7 +16,14 @@ import { EmergencyCallCard } from './emergency-call-card';
 import { EvidencePanel } from './evidence';
 import { RecognitionTracePanel } from './recognition-trace';
 import { dateTimeOf, detectionToneOf } from './helpers';
-import { PlanPanel, SensorPanel, VlmPanel } from './side-panels';
+import {
+  ContactsPanel,
+  CrowdBaselinePanel,
+  DispatchPanel,
+  PlanPanel,
+  SensorPanel,
+  VlmPanel,
+} from './side-panels';
 import { StatusFlowPanel } from './status-flow';
 import { TimelinePanel } from './timeline';
 
@@ -180,6 +187,9 @@ const EventDetailPage: React.FC = () => {
           />
           <StatusFlowPanel status={event.status} />
           <ActionsPanel event={event} />
+          <DispatchPanel event={event} />
+          <ContactsPanel event={event} />
+          <CrowdBaselinePanel event={event} />
           <SensorPanel sensors={event.sensors} />
           <VlmPanel event={event} />
           <PlanPanel event={event} plans={state.plans} />

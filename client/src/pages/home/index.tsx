@@ -17,6 +17,7 @@ import { useAppStore } from '@/store/app-store';
 import type { SecurityEvent } from '@/store/types';
 
 import { CampusStatusPanel } from './campus-status-panel';
+import { CrowdBaselineCard } from './crowd-baseline-panel';
 import { L3Banner, OnlinePatrolPanel, TodayTasksPanel } from './duty-rail';
 import { isActiveEvent } from './helpers';
 import { LiveAlertsPanel } from './live-alerts-panel';
@@ -176,6 +177,9 @@ const DutyHomePage: React.FC = () => {
           </div>
           <div className="shrink-0">
             <QuickEntryPanel />
+          </div>
+          <div className="shrink-0">
+            <CrowdBaselineCard />
           </div>
           <div
             className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-muted/30 p-0.5"
