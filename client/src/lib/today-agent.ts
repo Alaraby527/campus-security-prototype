@@ -729,3 +729,156 @@ export const buildMemoryFacts = (input: TodayInput): MemoryFact[] => {
 
   return facts;
 };
+export const buildWeeklyReport = (input: TodayInput): DailyReport => {
+  const { role, user, now, campusLabel } = input;
+  const weekAgo = now - 7 * 24 * 3600 * 1000;
+  const inWeek = (value: string | number): boolean => {
+    const t = new Date(value).getTime();
+    return t >= weekAgo && t <= now;
+  };
+  const formatRange = new Intl.DateTimeFormat('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+  });
+  const rangeLabel = `${formatRange.format(new Date(weekAgo))} - ${formatRange.format(new Date(now))}`;
+  const title =
+    role === 'patrol'
+      ? `${campusLabel}保安值守周报 · ${rangeLabel}`
+      : role === 'ops'
+        ? `多校区安全运营周报 · ${rangeLabel}`
+        : `${campusLabel}校园安全周报 · ${rangeLabel}`;
+  const periodTag =
+    role === 'patrol' ? '本周值守小结' : role === 'ops' ? '跨校区周报' : '校园周报';
+  const generatedAt = '每周一 07:30 自动汇总';
+  const sections: DailyReport['sections'] = [];
+
+  if (role === 'patrol') {
+    const weekTasks = input.myTasks.filter((task) => inWeek(task.createdAt));
+    const doneWeek = weekTasks.filter((task) => task.status === 'done').length;
+    const reminders = input.guardReminders.filter((item) => inWeek(item.createdAt));
+    sections.push({
+      heading: '本周值守',
+      lines: [
+        `本周共接到 ${weekTasks.length} 项任务，已完成 ${doneWeek} 项，未完成 ${Math.max(0, weekTasks.length - doneWeek)} 项。`,
+        reminders.length > 0
+          ? `本周在岗提醒 ${reminders.length} 次，其中待确认 / 申诉 ${reminders.filter((item) => item.status === 'reminded' || item.status === 'appealed').length} 次。`
+          : '本周没有在岗提醒。',
+      ],
+    });
+    sections.push({
+      heading: '工作亮点',
+      lines: [
+        doneWeek > 0
+          ? `已完成 ${doneWeek} 项任务，按时完成情况已记录。`
+          : '本周暂无已完成任务记录。',
+        '每天的值守日报已自动汇总，可随时交给队长或下一班。',
+      ],
+    });
+  } else if (role === 'ops') {
+    const allEvents = input.allEvents.length > 0 ? input.allEvents : input.events;
+    const weekEvents = allEvents.filter(
+      (event) => inWeek(event.createdAt) && event.status !== 'false_alarm',
+    );
+    const weekClosed = weekEvents.filter(
+      (event) => event.status === 'closed' || event.status === 'cleared',
+    ).length;
+    const campusLines = input.campuses.map((campus) => {
+      const campusEvents = weekEvents.filter((event) => event.campusId === campus.id);
+      const campusActive = activeOf(allEvents).filter((event) => event.campusId === campus.id);
+      const campusDevices = input.allDevices.filter((device) => device.campusId === campus.id);
+      const campusOffline = campusDevices.filter((device) => device.status !== 'online').length;
+      return `${campus.shortName}：本周新增 ${campusEvents.length} 条，当前活跃 ${campusActive.length} 条，设备离线 ${campusOffline} 台。`;
+    });
+    sections.push({
+      heading: '本周全域概况',
+      lines: [
+        `覆盖 ${input.campuses.length} 个校区，本周新增有效告警 ${weekEvents.length} 条，其中 L3 ${weekEvents.filter((event) => event.level === 'L3').length} 条，已闭环 ${weekClosed} 条。`,
+        `当前仍有活跃告警 ${activeOf(allEvents).length} 条，待确认 ${input.pendingConfirmCount} 条。`,
+      ],
+    });
+    sections.push({ heading: '各校区本周情况', lines: campusLines });
+    sections.push({
+      heading: '下周建议',
+      lines: [
+        input.topEvent
+          ? `继续盯守${campusShort(input.campuses, input.topEvent.campusId)}的重点事件，直到闭环。`
+          : '本周无跨校区重点事件，保持例行巡检。',
+        '按校区分布优先补齐离线设备和值班薄弱时间段。',
+      ],
+    });
+  } else {
+    const weekEvents = input.events.filter(
+      (event) => inWeek(event.createdAt) && event.status !== 'false_alarm',
+    );
+    const weekClosed = weekEvents.filter(
+      (event) => event.status === 'closed' || event.status === 'cleared',
+    ).length;
+    const weekL3 = weekEvents.filter((event) => event.level === 'L3').length;
+    const devices = input.devices;
+    const offlineWeek = devices.filter((device) => device.status !== 'online').length;
+    const duty = dutyOnline(input.dutyShifts);
+    sections.push({
+      heading: '本周安全概况',
+      lines: [
+        `本周有效告警 ${weekEvents.length} 条，其中 L3 ${weekL3} 条，已闭环 ${weekClosed} 条。`,
+        `平均首次处置用时 ${input.metrics.avgFirstActionMinutes ?? '—'} 分钟；当前活跃告警 ${input.activeEvents.length} 条。`,
+      ],
+    });
+    sections.push({
+      heading: '本周重点与高频场景',
+      lines:
+        weekEvents.length > 0
+          ? Array.from(
+              weekEvents.reduce((map, event) => {
+                const label = TYPE_LABELS[event.type];
+                map.set(label, (map.get(label) ?? 0) + 1);
+                return map;
+              }, new Map<string, number>()),
+            )
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 3)
+              .map(([label, count]) => `${label} ${count} 条`)
+          : ['本周没有新增有效告警。'],
+    });
+    sections.push({
+      heading: '设备与在岗',
+      lines: [
+        `当前设备在线 ${devices.filter((device) => device.status === 'online').length}/${devices.length} 台，离线 ${offlineWeek} 台。`,
+        `值班岗位在线 ${duty.online}/${duty.total} 个。`,
+      ],
+    });
+    sections.push({
+      heading: '下周建议',
+      lines: [
+        input.topEvent
+          ? `优先跟进 ${input.topEvent.level} ${input.topEvent.buildingName} ${TYPE_LABELS[input.topEvent.type]}，确保按时闭环。`
+          : '本周无活跃重点事件，保持例行巡检。',
+        offlineWeek > 0
+          ? `安排运维核查 ${offlineWeek} 台离线设备，减少漏报风险。`
+          : '设备在线率正常，继续保持每日核对。',
+      ],
+    });
+  }
+
+  const fullText = [
+    title,
+    `${user?.name ?? ''} · ${ROLE_LABELS[role]} · ${campusLabel}`,
+    `统计周期：${rangeLabel}（${generatedAt}）`,
+    '',
+    ...sections.flatMap((section, index) => [
+      `${index + 1}. ${section.heading}`,
+      ...section.lines.map((line) => `- ${line}`),
+      '',
+    ]),
+    '本周报由安盾 Personal Agent 根据当前演示数据自动汇总，不替代人工审核。',
+  ].join('\n');
+
+  return {
+    title,
+    periodTag,
+    generatedAt,
+    status: 'auto',
+    sections,
+    fullText,
+  };
+};
