@@ -14,9 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CameraScene } from '@/components/security/camera-scene';
 import { useAppStore } from '@/store/app-store';
-import { canAccess, ROLE_HOME } from '@/lib/role-access';
-import { users } from '@/store/demo-data';
 import { COMPANY_NAME } from '@/store/demo-data';
+import { ROLE_HOME_PATH } from '@/store/labels';
 
 const DEMO_ACCOUNTS = [
   {
@@ -54,15 +53,14 @@ const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   if (currentUser) {
-    return <Navigate to={ROLE_HOME[currentUser.role]} replace />;
+    return <Navigate to={ROLE_HOME_PATH[currentUser.role]} replace />;
   }
 
-  const requestedFrom = (location.state as { from?: string } | null)?.from;
-  const targetFor = (username: string): string => {
-    const role = users.find((user) => user.username === username)?.role ?? 'duty';
-    return requestedFrom && canAccess(role, requestedFrom)
-      ? requestedFrom
-      : ROLE_HOME[role];
+  const from = (location.state as { from?: string } | null)?.from;
+  const landingFor = (account: string) => {
+    if (from && from !== '/') return from;
+    const user = users.find((item) => item.username === account.trim());
+    return user ? ROLE_HOME_PATH[user.role] : '/';
   };
 
   const handleSubmit = (event: React.FormEvent) => {
@@ -73,7 +71,7 @@ const LoginPage: React.FC = () => {
       return;
     }
     setError(null);
-    navigate(targetFor(username), { replace: true });
+    navigate(landingFor(username), { replace: true });
   };
 
   const handleQuickLogin = (account: string) => {
@@ -82,7 +80,7 @@ const LoginPage: React.FC = () => {
       setError('演示账号登录失败');
       return;
     }
-    navigate(targetFor(account), { replace: true });
+    navigate(landingFor(account), { replace: true });
   };
 
   return (

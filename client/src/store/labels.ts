@@ -71,7 +71,7 @@ export const ROLE_HOME_PATH: Record<Role, string> = {
   duty: '/',
   patrol: '/mobile',
   safety: '/',
-  ops: '/operations',
+  ops: '/',
 };
 
 export const STORAGE_KEY = 'campus-safety-state-v1';

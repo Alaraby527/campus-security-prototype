@@ -102,7 +102,6 @@ interface DisposalSheetProps {
 export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) => {
   const {
     state,
-    currentUser,
     campuses,
     patrolMembers,
     confirmEvent,
@@ -118,8 +117,6 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
   const [falseAlarmOpen, setFalseAlarmOpen] = useState<boolean>(false);
   const [clearOpen, setClearOpen] = useState<boolean>(false);
   const [reportOpen, setReportOpen] = useState<boolean>(false);
-
-  const canOperate = currentUser?.role === 'duty';
 
   const campusName =
     campuses.find((campus) => campus.id === event.campusId)?.shortName ??
@@ -504,8 +501,6 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
               </p>
             ) : null}
 
-            {canOperate ? (
-              <>
             {actions.confirm ? (
               <Button size="sm" onClick={handleConfirm}>
                 <Check />
@@ -561,18 +556,6 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
                 </Link>
               </Button>
             ) : null}
-              </>
-            ) : (
-              <p className="w-full rounded-md border border-border bg-muted/40 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                <span className="block">当前为只读视图：事件确认、派单、广播、误报、消警由监控中心值班员操作。</span>
-                {event.status === 'closed' ? (
-                  <Link to="/prevention?tab=reports" className="mt-1 inline-flex items-center gap-1 text-primary hover:underline">
-                    <ClipboardList className="size-3.5" />
-                    查看事件报告
-                  </Link>
-                ) : null}
-              </p>
-            )}
             <Button variant="outline" size="sm" asChild>
               <Link to={`/assistant?event=${event.id}`}>
                 <Sparkles />
