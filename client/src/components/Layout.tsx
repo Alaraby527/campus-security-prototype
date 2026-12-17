@@ -90,7 +90,6 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
         {
           label: '一线执勤',
           items: [
-            { to: '/agent', label: '个人助手', icon: Sparkles },
             { to: '/mobile', label: '我的任务', icon: ClipboardList, end: true },
             { to: '/map', label: '校园地图', icon: MapIcon },
           ],
@@ -103,7 +102,6 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
           label: '区域运营',
           items: [
             { to: '/operations', label: '多校区运营', icon: Building2 },
-            { to: '/agent', label: '个人助手', icon: Sparkles },
             { to: '/map', label: '校园地图', icon: MapIcon },
             { to: '/devices', label: '设备管理', icon: Cctv },
             {
@@ -157,7 +155,6 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
       {
         label: '协同与配置',
         items: [
-          { to: '/agent', label: '个人助手', icon: Sparkles },
           { to: '/assistant', label: '智能助手', icon: Sparkles },
           {
             to: '/settings?tab=thresholds',
@@ -444,6 +441,10 @@ export const Layout: React.FC = () => {
       return <Navigate to="/agent" replace />;
     }
   } else if (!canAccess(currentUser.role, location.pathname)) {
+    return <Navigate to={ROLE_HOME[currentUser.role]} replace />;
+  }
+
+  if (!isMobileMode && location.pathname === '/agent') {
     return <Navigate to={ROLE_HOME[currentUser.role]} replace />;
   }
 
