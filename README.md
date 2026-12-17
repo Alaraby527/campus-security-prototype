@@ -4,6 +4,12 @@
 
 **状态识别 → 介入报警 → 预防**
 
+## 文档与链接
+
+- 在线原型：https://ocnoxlehf0e4.doubaoapps.com/app/app_17m4mz23qzu
+- 产品 PRD：[docs/PRD.md](docs/PRD.md)（同步自飞书文档《校园与园区智能安防系统 PRD（V1.0）》，飞书修订版本 59）
+- 在线 PRD：https://ocnoxlehf0e4.feishu.cn/docx/QvXHdjhvLo0o8vxEybQc9XQXnme
+
 ## 原型范围
 
 - 纯前端可交互原型：演示数据 + `localStorage` 持久化，无后端业务接口。
