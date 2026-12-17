@@ -1,0 +1,43 @@
+name: Import prototype source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-source.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download and unpack prototype source
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o /tmp/app-source.zip 'https://dataloom-gbuxytqk.feishucdn.com/1859688898/bucket_aadlenddw4yas/1884792941030551.zip?sign=1800070671-618c9806c2-b4e4eca797dd4dd181619d1d26398113-fd8544941e37f9899d0877b7242ddd7d'
+          mkdir -p /tmp/app-source
+          unzip -q /tmp/app-source.zip -d /tmp/app-source -x '.agent-memory/*' '.spark/*' '.spark_project'
+          cp -a /tmp/app-source/. .
+          rm -rf .agent-memory .spark .spark_project
+
+      - name: Tidy metadata and commit
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path('package.json')
+          data = json.loads(p.read_text(encoding='utf-8'))
+          data['name'] = 'campus-security-prototype'
+          p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+          PY
+          git rm -f .github/workflows/import-source.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'chore: import complete prototype source'
+          git push
