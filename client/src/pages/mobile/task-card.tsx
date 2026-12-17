@@ -5,18 +5,41 @@ import {
   ChevronRight,
   ClipboardList,
   Clock,
+  Lightbulb,
   MapPin,
   Mic,
+  Phone,
   Siren,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { EventSnapshot } from '@/components/security/event-snapshot';
 import { LevelBadge } from '@/components/security/badges';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { detectionTone, formatClock } from '@/pages/alerts/utils';
 import { useAppStore } from '@/store/app-store';
-import type { PatrolTask, SecurityEvent } from '@/store/types';
+import { DUTY_PHONE } from '@/store/demo-data';
+import { TYPE_LABELS } from '@/store/labels';
+import type { EventType, PatrolTask, SecurityEvent } from '@/store/types';
+
+/** 到现场后一句话怎么做——面向老年保安的大白话指引。 */
+const FIELD_GUIDE: Record<EventType, string> = {
+  fire: '先确认有没有人受伤；火小用灭火器扑救，火大立刻撤到安全处并回报，不要坐电梯。',
+  smoke: '先找到哪里在冒烟；是蒸汽或灰尘就拍照说明，看到明火立刻回报并撤离。',
+  crowd: '先疏导人群、让出通道；有人倒地马上大喊停下，并打电话给值班员。',
+  fall: '先看伤者有没有意识、能不能呼吸；不要随意搬动，需要时打 120 并叫校医。',
+  intrusion: '保持距离，先问清身份和来意；对方不配合立刻回报，不要单独和人冲突。',
+  device: '看看设备是不是断电、被挡住或坏了，拍照回传，配合运维处理。',
+  guard_phone: '提醒值班员收起手机、面向通道值守，拍照回传即可。',
+  guard_sleep: '先把人叫醒，问清有没有不舒服、能不能正常回答；异常马上回报并叫校医。',
+  guard_absent: '先问是不是有人替班或临时去卫生间；超过 10 分钟没回岗立刻回报。',
+  health_risk: '马上到场看意识和呼吸；叫不醒或没呼吸，立刻打 120、做心肺复苏，同时回报值班员。',
+  vehicle_intrusion: '不要站在车前拦！记住车牌和车型，立刻回报值班员，并通知门岗落下道闸。',
+  vehicle_speed: '记下车牌、车型和时间，通知门岗提醒司机减速，自己站到路边安全处。',
+  conflict: '先大声喝止并叫支援，不要空手拉架；有人受伤或拿器械，立刻打 110 并回报。',
+};
 
 const TASK_STATUS_LABELS: Record<PatrolTask['status'], string> = {
   pending: '待处理',
@@ -128,7 +151,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         </span>
       </div>
 
-      <h3 className="mt-1.5 text-[13px] font-medium leading-snug break-words">
+      <h3 className="mt-1.5 text-[16px] font-semibold leading-snug break-words">
         {task.title}
       </h3>
 
@@ -153,24 +176,59 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       </div>
 
       {event ? (
-        <div className="mt-2 flex items-center gap-2 rounded-md border border-border/70 bg-background/50 px-2 py-1.5">
-          <LevelBadge level={event.level} compact className="shrink-0" />
-          <span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground tnum">
-            {event.id}
-          </span>
-          <Link
-            to={`/alerts/${event.id}`}
-            className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-primary transition-colors hover:text-primary/75"
-          >
-            查看事件
-            <ChevronRight className="size-3" />
-          </Link>
-        </div>
+        <>
+          <div className="mt-2 overflow-hidden rounded-md border border-border">
+            <EventSnapshot
+              event={event}
+              timestamp={formatClock(event.createdAt)}
+              detection={{
+                label: TYPE_LABELS[event.type],
+                tone: detectionTone(event.type),
+                confidence: event.confidence,
+              }}
+              className="h-[112px] w-full"
+            />
+          </div>
+          <div className="mt-2 rounded-md border border-status-l2/40 bg-status-l2/[0.07] px-2.5 py-2">
+            <p className="flex items-center gap-1.5 text-[13px] font-medium text-status-l2">
+              <Lightbulb className="size-3.5" />
+              到现场这样做
+            </p>
+            <p className="mt-1 text-[14px] leading-relaxed text-foreground/90">
+              {FIELD_GUIDE[event.type]}
+            </p>
+          </div>
+          <div className="mt-2 flex items-center gap-2 rounded-md border border-border/70 bg-background/50 px-2 py-1.5">
+            <LevelBadge level={event.level} compact className="shrink-0" />
+            <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground tnum">
+              {event.id}
+            </span>
+            <Link
+              to={`/alerts/${event.id}`}
+              className="inline-flex shrink-0 items-center gap-0.5 text-[12px] text-primary transition-colors hover:text-primary/75"
+            >
+              查看事件
+              <ChevronRight className="size-3" />
+            </Link>
+          </div>
+          {!isDone ? (
+            <Button
+              asChild
+              variant="outline"
+              className="mt-2 h-10 w-full text-[15px]"
+            >
+              <a href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}>
+                <Phone />
+                打给值班员（{DUTY_PHONE}）
+              </a>
+            </Button>
+          ) : null}
+        </>
       ) : null}
 
       {task.status === 'pending' && !readOnly ? (
         <div className="mt-2.5 space-y-1.5">
-          <Button size="sm" className="w-full" onClick={handleAccept}>
+          <Button className="h-11 w-full text-[16px] font-medium" onClick={handleAccept}>
             开始处理
           </Button>
         </div>
@@ -182,7 +240,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             <span>开始处理 {clockOf(task.acceptAt)}</span>
             <span>待到场</span>
           </div>
-          <Button size="sm" className="w-full" onClick={handleArrive}>
+          <Button className="h-11 w-full text-[16px] font-medium" onClick={handleArrive}>
             <MapPin />
             到场打卡
           </Button>
@@ -293,7 +351,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           ) : null}
 
           {task.status === 'arrived' ? (
-            <Button size="sm" className="w-full" onClick={() => onComplete(task)}>
+            <Button className="h-11 w-full text-[16px] font-medium" onClick={() => onComplete(task)}>
               处置完成
             </Button>
           ) : null}

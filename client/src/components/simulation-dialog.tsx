@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Flame, CloudFog, Users, Radio, ArrowRight } from 'lucide-react';
+import { Flame, CloudFog, Users, Radio, ArrowRight, Moon, Car, Swords, Thermometer } from 'lucide-react';
 import { toast } from 'sonner';
 
 import {
@@ -64,6 +64,42 @@ const SCENARIOS: {
     description: '低置信仅记录，可观察处理',
     icon: <Radio className="size-4" />,
   },
+  {
+    type: 'guard_sleep',
+    buildingId: 'b_gate',
+    title: '门卫室睡岗',
+    location: '东校区 校门 门卫室值班岗',
+    level: 'L2',
+    description: '姿态识别持续无动作，广播点名核实',
+    icon: <Moon className="size-4" />,
+  },
+  {
+    type: 'vehicle_intrusion',
+    buildingId: 'b_gate',
+    title: '车辆强行闯入',
+    location: '东校区 校门 人车混行通道',
+    level: 'L3',
+    description: '道闸声光 + 广播，联动门岗拦截',
+    icon: <Car className="size-4" />,
+  },
+  {
+    type: 'conflict',
+    buildingId: 'b_canteen',
+    title: '食堂疑似冲突',
+    location: '东校区 食堂 一层打餐区',
+    level: 'L2',
+    description: '行为识别推搡，广播劝离并派单',
+    icon: <Swords className="size-4" />,
+  },
+  {
+    type: 'smoke',
+    buildingId: 'b_periph',
+    title: '围墙外垃圾站冒烟',
+    location: '东校区 校园外围 东北角垃圾站',
+    level: 'L2',
+    description: '红外测温 68℃ + 烟雾识别，防火情蔓延',
+    icon: <Thermometer className="size-4" />,
+  },
 ];
 
 export const SimulationDialog: React.FC<SimulationDialogProps> = ({
@@ -96,7 +132,7 @@ export const SimulationDialog: React.FC<SimulationDialogProps> = ({
             ) : null}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-2">
+        <div className="grid gap-2 sm:grid-cols-2">
           {SCENARIOS.map((scenario) => (
             <button
               key={`${scenario.type}-${scenario.location}`}

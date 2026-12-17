@@ -30,7 +30,7 @@ export type EventStatus =
   | 'cleared'
   | 'false_alarm';
 
-export type DeviceType = 'camera' | 'smoke' | 'temp' | 'broadcast' | 'manual';
+export type DeviceType = 'camera' | 'smoke' | 'temp' | 'ir' | 'broadcast' | 'manual';
 
 export type DeviceStatus = 'online' | 'offline' | 'occluded';
 
@@ -183,7 +183,7 @@ export interface EmergencyPlan {
 export interface DrillRecord {
   id: string;
   campusId: string;
-  type: 'fire' | 'evacuation';
+  type: 'fire' | 'evacuation' | 'defense';
   name: string;
   startedAt: string;
   durationSec: number;

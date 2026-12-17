@@ -24,3 +24,7 @@ export const availableActions = (event: SecurityEvent): DisposalActions => {
     report: event.status === 'cleared',
   };
 };
+
+/** 种子演示事件不参与 30 秒超时计时；值班员注入的模拟事件正常计时升级。 */
+export const isTimedEscalation = (event: SecurityEvent): boolean =>
+  !event.isDemo || Boolean(event.simulation);

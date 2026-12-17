@@ -1,5 +1,4 @@
 import React from 'react';
-import { MapPin } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -51,7 +50,7 @@ export const MonitorFilters: React.FC<MonitorFiltersProps> = ({
             variant={active ? 'default' : 'ghost'}
             aria-pressed={active}
             className={cn(
-              'text-[12px]',
+              'text-[13px]',
               active ? '' : 'text-muted-foreground hover:text-foreground',
             )}
             onClick={() => onCampusChange(option.id)}
@@ -63,7 +62,7 @@ export const MonitorFilters: React.FC<MonitorFiltersProps> = ({
     </div>
 
     <Select value={buildingId} onValueChange={onBuildingChange}>
-      <SelectTrigger size="sm" className="w-[190px]" aria-label="选择楼栋">
+      <SelectTrigger size="sm" className="w-[190px] text-[13px]" aria-label="选择楼栋">
         <SelectValue placeholder="全部楼栋" />
       </SelectTrigger>
       <SelectContent>
@@ -76,50 +75,24 @@ export const MonitorFilters: React.FC<MonitorFiltersProps> = ({
       </SelectContent>
     </Select>
 
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-        <MapPin className="size-3.5" />
-        区域
-      </span>
-      <AreaChip
-        label="全部区域"
-        active={areaName === 'all'}
-        onClick={() => onAreaChange('all')}
-      />
-      {areaOptions.map((name: string) => (
-        <AreaChip
-          key={name}
-          label={name}
-          active={areaName === name}
-          onClick={() => onAreaChange(name)}
-        />
-      ))}
-    </div>
+    <Select value={areaName} onValueChange={onAreaChange}>
+      <SelectTrigger size="sm" className="w-[190px] text-[13px]" aria-label="选择区域">
+        <SelectValue placeholder="全部区域" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">全部区域</SelectItem>
+        {areaOptions.map((name: string) => (
+          <SelectItem key={name} value={name}>
+            {name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
 
-    <div className="ml-auto flex items-center gap-3 text-[11px] text-muted-foreground">
+    <div className="ml-auto flex items-center gap-3 text-[12px] text-muted-foreground">
       <span className="tnum">摄像头 {visibleCameras}</span>
       <span className="h-3 w-px bg-border" aria-hidden />
       <span className="tnum">设备 {visibleDevices}</span>
     </div>
   </Panel>
-);
-
-const AreaChip: React.FC<{
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}> = ({ label, active, onClick }) => (
-  <button
-    type="button"
-    aria-pressed={active}
-    onClick={onClick}
-    className={cn(
-      'rounded-full border px-2.5 py-0.5 text-[11px] transition-colors',
-      active
-        ? 'border-primary/50 bg-primary/12 text-primary'
-        : 'border-border bg-card text-muted-foreground hover:border-primary/35 hover:bg-muted/60 hover:text-foreground',
-    )}
-  >
-    {label}
-  </button>
 );

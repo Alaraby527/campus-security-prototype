@@ -40,6 +40,7 @@ const DEVICE_ICONS: Record<DeviceType, React.FC<{ className?: string }>> = {
   camera: Cctv,
   smoke: CloudFog,
   temp: Thermometer,
+  ir: Thermometer,
   broadcast: Volume2,
   manual: BellRing,
 };

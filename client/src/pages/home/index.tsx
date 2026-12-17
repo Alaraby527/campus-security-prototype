@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  ChevronRight,
   CircleCheck,
   Cctv,
   Siren,
@@ -60,9 +61,9 @@ const DutyHomePage: React.FC = () => {
         title="安全值守工作台"
         description={`${currentUser?.name ?? '值班员'} · ${
           currentUser?.roleLabel ?? '监控中心值班员'
-        }｜${activeCampus?.name ?? '全部校区'} · 今日 ${metrics.todayCount} 条有效告警，${
+        }｜${activeCampus?.name ?? '全部校区'} · 今天 ${metrics.todayCount} 条告警，还有 ${
           metrics.pendingCount
-        } 条待处置`}
+        } 条没处理完`}
       >
         <span className="hidden items-center gap-1.5 rounded-sm border border-border/70 bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-status-online" />
@@ -76,6 +77,9 @@ const DutyHomePage: React.FC = () => {
         </Button>
       </PageHeader>
 
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_336px]">
+        <div className="space-y-4">
+          <LiveAlertsPanel events={visibleEvents} />
       <div
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
         data-ai-section-type="card-stat"
@@ -117,22 +121,37 @@ const DutyHomePage: React.FC = () => {
         />
         <MetricCard
           label="平均首次干预"
-          value={metrics.avgFirstActionMinutes ?? '—'}
-          unit="分钟"
+          value={
+            metrics.avgFirstActionMinutes != null &&
+            metrics.avgFirstActionMinutes < 1
+              ? Math.round(metrics.avgFirstActionMinutes * 60)
+              : (metrics.avgFirstActionMinutes ?? '—')
+          }
+          unit={
+            metrics.avgFirstActionMinutes != null &&
+            metrics.avgFirstActionMinutes < 1
+              ? '秒'
+              : '分钟'
+          }
           hint="从触发到首次处置动作"
           icon={<Timer className="size-3.5" />}
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_336px]">
-        <div className="space-y-4">
-          <LiveAlertsPanel events={visibleEvents} />
-          <CampusStatusPanel
-            campuses={campuses}
-            events={visibleEvents}
-            devices={state.devices}
-          />
-          <TrendChartPanel events={visibleEvents} />
+          <details className="fold-panel rounded-lg border border-border bg-card">
+            <summary className="flex items-center gap-2 px-4 py-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
+              <ChevronRight className="fold-chevron size-4 shrink-0 transition-transform" />
+              更多统计：各校区状态 · 7 日告警趋势
+            </summary>
+            <div className="space-y-4 border-t border-border p-3">
+              <CampusStatusPanel
+                campuses={campuses}
+                events={visibleEvents}
+                devices={state.devices}
+              />
+              <TrendChartPanel events={visibleEvents} />
+            </div>
+          </details>
         </div>
 
         <aside className="space-y-4">
@@ -140,7 +159,7 @@ const DutyHomePage: React.FC = () => {
           <QuickEntryPanel />
           <TodayTasksPanel tasks={openTasks} patrolMembers={patrolMembers} />
           <OnlinePatrolPanel patrolMembers={patrolMembers} />
-          <p className="flex items-center justify-between gap-2 px-1 text-[10px] text-muted-foreground">
+          <p className="flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
             <span>在线巡检保安 {onlineCount} 人待命</span>
           </p>
         </aside>

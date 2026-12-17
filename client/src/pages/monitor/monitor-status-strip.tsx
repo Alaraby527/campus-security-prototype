@@ -5,7 +5,7 @@ import { ArrowUpRight, Flame } from 'lucide-react';
 import { LevelBadge } from '@/components/security/badges';
 import { Panel } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
-import { LEVEL_LABELS, TYPE_LABELS } from '@/store/labels';
+import { TYPE_LABELS } from '@/store/labels';
 import type { AlarmLevel, SecurityEvent } from '@/store/types';
 
 const StatusCell: React.FC<{
@@ -85,7 +85,7 @@ export const MonitorStatusStrip: React.FC<MonitorStatusStripProps> = ({
         </StatusCell>
         <StatusCell
           label="最高等级"
-          hint={topLevel ? LEVEL_LABELS[topLevel] : '当前无活动告警'}
+          hint={topLevel ? '当前有活动告警' : '当前无活动告警'}
         >
           {topLevel ? (
             <LevelBadge level={topLevel} />

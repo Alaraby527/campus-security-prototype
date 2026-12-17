@@ -134,6 +134,7 @@ const MonitorPage: React.FC = () => {
         (device: SecurityDevice) =>
           device.type === 'smoke' ||
           device.type === 'temp' ||
+          device.type === 'ir' ||
           device.type === 'manual',
       ),
     [scopedDevices],

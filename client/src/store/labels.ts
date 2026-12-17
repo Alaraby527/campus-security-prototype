@@ -1,9 +1,9 @@
 import type { AlarmLevel, EventStatus, EventType, Role } from './types';
 
 export const LEVEL_LABELS: Record<AlarmLevel, string> = {
-  L1: 'L1 记录',
-  L2: 'L2 待确认',
-  L3: 'L3 自动处置',
+  L1: 'L1 蓝色 · 仅记录',
+  L2: 'L2 黄色 · 待确认',
+  L3: 'L3 红色 · 立即处置',
 };
 
 export const LEVEL_RULES: Record<AlarmLevel, string> = {
@@ -19,12 +19,12 @@ export const LEVEL_STYLES: Record<AlarmLevel, string> = {
 };
 
 export const STATUS_LABELS: Record<EventStatus, string> = {
-  pending: '待确认',
-  observing: '观察中',
-  dispatched: '处置中',
+  pending: '待处理',
+  observing: '仅记录观察',
+  dispatched: '处理中',
   cleared: '已消警',
   closed: '已闭环',
-  false_alarm: '已标记误报',
+  false_alarm: '误报',
 };
 
 export const STATUS_STYLES: Record<EventStatus, string> = {
@@ -71,7 +71,7 @@ export const ROLE_HOME_PATH: Record<Role, string> = {
   duty: '/',
   patrol: '/mobile',
   safety: '/',
-  ops: '/',
+  ops: '/operations',
 };
 
 export const STORAGE_KEY = 'campus-safety-state-v1';
