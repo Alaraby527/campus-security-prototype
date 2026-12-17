@@ -1,6 +1,6 @@
 # 校园安防智能预警平台
 
-面向 K12 学校与承接校园安保的保安公司，覆盖火灾（烟雾 / 明火）与踩踏（人群密度 / 跌倒）两类场景，核心链路：状态识别 → 介入报警 → 预防。支持多校区、多角色。
+面向 K12 学校与承接校园安保的保安公司，覆盖四类 V1 场景：保安在岗与健康（睡岗 / 玩手机 / 脱岗 / 健康风险）、火灾（校内烟火 + 校园外围火情与红外测温）、人员密集与暴力冲突、异常车辆（超速 / 闯入）。核心链路：状态识别 → 介入报警 → 预防。支持多校区、多角色。
 
 ## 运行形态（重要）
 
@@ -14,7 +14,7 @@
 - `client/src/store/types.ts` — 全部领域类型
 - `client/src/store/app-store.tsx` — Context、action 实现
 - `client/src/store/demo-data.ts` — 种子数据；`COMPANY_NAME`、`campuses`、`patrolMembers`、`users`
-- `client/src/store/labels.ts` — 等级 / 状态 / 类型 / 角色标签与样式映射
+- `client/src/store/labels.ts` — 等级 / 状态 / 类型 / 角色标签与样式映射；`TYPE_PLAIN` 为每个告警类型的大白话说明（列表 / 监控卡 / 模拟弹窗统一使用），等级标签带完整中文（`L2 黄色 · 待确认`），状态用口语（`先记下` / `已处理完`）
 
 `useAppStore()` 暴露：
 
@@ -36,8 +36,8 @@ markFalseAlarm(eventId, reason)
 clearEvent(eventId)        // 消警 → cleared，并结束关联任务
 generateEventReport(eventId) // 生成事件报告 → closed
 acceptTask / arriveTask / completeTask(taskId, note?) / addTaskPhoto / setVoiceNote
-triggerSimulation(type?) => SecurityEvent  // 手动注入模拟告警
-startDrill(campusId, 'fire' | 'evacuation') => drillId
+triggerSimulation(type?) => SecurityEvent  // 手动注入模拟告警（8 种预设：smoke / fire / crowd / crowd_l1 / guard_sleep / vehicle_intrusion / conflict / smoke_periph）
+startDrill(campusId, 'fire' | 'evacuation' | 'defense') => drillId
 finishDrill(drillId)
 createReport('weekly' | 'monthly' | 'drill') => reportId
 updateThresholds(patch)
@@ -48,6 +48,8 @@ resetDemo()
 关键字段：`SecurityEvent` 含 `level(L1|L2|L3)`、`status`、`confidence`、`triggerReason`、`vlm{conclusion,confidence,basis[]}`、`sensors{smoke,temp,tempValue,manual}`、`timeline[]`、`assignedPatrolIds`、`broadcastText`、`broadcastSent`、`falseAlarmReason`、`density`、`createdAt`、`scene`。
 
 `begin` 级约束：`status` 仅 `pending | observing | dispatched | closed | cleared | false_alarm`；`task.status` 仅 `pending | accepted | arrived | done`。
+
+角色路由：`ROLE_HOME_PATH.ops = '/operations'`；学校安全负责人可访问 `/settings`，但仅显示「阈值」「通知」两个页签（用户 / 校区 / DangerZone 仅项目经理可见）；巡检保安走统一 `Layout`（侧栏仅「我的巡检任务」），无专属手机框。
 
 ## 共享组件（已实现，直接复用，不要重写）
 
@@ -64,9 +66,9 @@ resetDemo()
 
 - 产品定位：安保公司监控中心值班员在 7×24 值守台上接警处置，用起来像消防主机面板与监视墙拼成的一张值班台，而不是又一个通用后台。
 - 应用类型：业务工具；理由：多人协作、数据长期累积、需要批量处置与高频操作。
-- 使用者与场合：监控中心值班员（大屏 / 工位长时间盯屏）、巡检保安（手机）、校区安全负责人与项目经理（报表阅读）。界面只服务这四类人完成任务。
+- 使用者与场合：监控中心值班员（大屏 / 工位长时间盯屏）、巡检保安（手机 / 电脑同一页面）、校区安全负责人与项目经理（报表阅读）。界面只服务这四类人完成任务；值班员与巡检保安年龄偏大、文化水平不高，界面按适老化简化（见下）。
 - 视觉主角：**实时告警列表与处置状态**；监控墙次之。
-- 信息密度：高，一屏多看数据，靠层级与留白分区。
+- 信息密度：中等。值班员与巡检保安界面只留当前最重要的信息和 1 个主操作，次要指标 / 技术细节折叠（`details.fold-panel`）。
 - 页面结构：全局侧栏（已实现于 `Layout.tsx`）；选择理由：并列业务模块多、需持续切换与告警入口。
 - 工作面板：无。
 - 用户风格原话：无。
@@ -91,6 +93,16 @@ resetDemo()
 | 字号阶梯 | 10 / 11 / 12 / 13 / 14 / 18 / 24 / 32 | 微型标签 / 辅助 / 表格 / 正文 / 小标题 / 弹窗标题 / 页标题 / 指标数字 |
 | 点睛样式 | `.scanlines` 扫描线、`.tech-grid` 网格、`.sweep-line` 扫描动画、`.live-dot` 脉冲 | 仅用于监控画面与登录页背景，不穿过文字 |
 | 动效 | 入场 `.rise`；面板 / 弹窗淡入位移动效；悬停改边框与底色 | 遵守 `prefers-reduced-motion` |
+
+### 适老化与低学习成本（值班员 / 巡检保安，覆盖上方部分视觉约定）
+
+- 字号：`index.css` 末尾统一放大旧字号（9→11、10→12、11→13、12→14、13→15px），正文不小于 14px；主操作按钮 `h-11`、`text-[15px]` 以上。
+- 文案：用口语和大白话，界面不出现「置信度」「VLM」「设备编号」「楼层」等技术字段；告警类型说明统一用 `TYPE_PLAIN`，状态用 `先记下 / 已处理完 / 已消警 / 误报`。
+- 等级：`LevelBadge` 默认完整展示 `L1 蓝色 · 仅记录 / L2 黄色 · 待确认 / L3 红色 · 立即处置`，不再只显示 `L2`；列表同时用颜色 + 文字。
+- 处置卡：顺序固定为「一句话状态提示 → 现场画面 → 先做这几步 → 应急广播词 → 派给谁 → 现场任务」，AI 依据 / 传感器 / 关键帧等收进折叠区；不要恢复原 7 区块直铺。
+- 巡检任务 `/mobile`：不使用手机外框（`PhoneFrame` 已删除），与其他页面同一 `Layout`：左侧保安信息与任务统计，右侧待处理 / 进行中 / 已完成卡片网格，卡片含现场画面、到现场指引、一键拨打值班室。
+- 筛选与监控：告警中心默认只显示搜索 + 状态，其余筛选进入折叠区；监控墙区域用下拉选择，不用 chip 墙。
+- 模拟演示：弹窗说明也用大白话，不暴露置信度 / 温度阈值等细节。
 
 ### 间距
 
@@ -123,7 +135,7 @@ resetDemo()
 |---|---|---|
 | `/login` | 登录 | 已完成 |
 | `/` | 工作台 | 已完成 |
-| `/monitor` | 实时监控 IOC | 已完成 |
+| `/monitor` | 实时监控 | 已完成 |
 | `/alerts` | 告警中心 | 已完成 |
 | `/alerts/:eventId` | 事件详情 | 已完成 |
 | `/prevention` | 预防中心 | 已完成 |
@@ -131,4 +143,4 @@ resetDemo()
 | `/assistant` | 智能助手 | 已完成 |
 | `/operations` | 多校区运营 | 已完成 |
 | `/settings` | 系统管理 | 已完成 |
-| `/mobile` | 巡检移动端 | 已完成 |
+| `/mobile` | 巡检任务（原巡检移动端，统一页面布局） | 已完成 |
