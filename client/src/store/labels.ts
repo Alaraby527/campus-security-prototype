@@ -20,10 +20,10 @@ export const LEVEL_STYLES: Record<AlarmLevel, string> = {
 
 export const STATUS_LABELS: Record<EventStatus, string> = {
   pending: '待处理',
-  observing: '仅记录观察',
+  observing: '先记下',
   dispatched: '处理中',
   cleared: '已消警',
-  closed: '已闭环',
+  closed: '已处理完',
   false_alarm: '误报',
 };
 
@@ -50,6 +50,23 @@ export const TYPE_LABELS: Record<EventType, string> = {
   vehicle_intrusion: '车辆闯入',
   vehicle_speed: '车辆超速',
   conflict: '疑似冲突',
+};
+
+/** 值班员看得懂的大白话说明：每个告警类型发生了什么。 */
+export const TYPE_PLAIN: Record<EventType, string> = {
+  fire: '看到明火了，要马上处理',
+  smoke: '看到冒烟，先确认是不是真着火',
+  crowd: '人太多太挤，小心踩踏',
+  fall: '有人摔倒了，快去看看',
+  intrusion: '有人闯进不该进的地方',
+  device: '设备好像坏了或被挡住了',
+  guard_phone: '值班保安在看手机',
+  guard_sleep: '值班保安好像睡着了',
+  guard_absent: '值班保安人不在岗',
+  health_risk: '有人身体不舒服，可能晕倒',
+  vehicle_intrusion: '有车硬闯校门，快通知门岗',
+  vehicle_speed: '有车在校内开太快',
+  conflict: '有人推搡打架，快广播劝开',
 };
 
 export const ROLE_LABELS: Record<Role, string> = {

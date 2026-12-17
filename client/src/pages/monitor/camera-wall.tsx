@@ -10,7 +10,7 @@ import {
 import { CameraScene } from '@/components/security/camera-scene';
 import { EmptyState, Panel } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
-import { TYPE_LABELS } from '@/store/labels';
+import { TYPE_PLAIN } from '@/store/labels';
 import { buildDetection, type CameraTile } from './utils';
 
 interface CameraWallProps {
@@ -33,11 +33,11 @@ export const CameraWall: React.FC<CameraWallProps> = ({
 
   return (
     <Panel
-      title="监控墙"
-      subtitle={`${onlineCount} / ${tiles.length} 路在线`}
+      title="监控画面"
+      subtitle={`${onlineCount} / ${tiles.length} 路能看到`}
       extra={
-        <span className="text-[11px] text-muted-foreground tnum">
-          AI 识别 {detectionCount} 处
+        <span className="text-[13px] text-muted-foreground tnum">
+          发现异常 {detectionCount} 处
         </span>
       }
       bodyClassName="p-3"
@@ -54,7 +54,7 @@ export const CameraWall: React.FC<CameraWallProps> = ({
           }
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {tiles.map((tile: CameraTile) => (
             <CameraTileCard key={tile.id} tile={tile} timestamp={timestamp} />
           ))}
@@ -105,34 +105,34 @@ const CameraTileCard: React.FC<{ tile: CameraTile; timestamp: string }> = ({
         </div>
 
         {tile.event ? (
-          <div className="flex items-end justify-between gap-2 border-t border-border/70 pt-2">
+          <div className="flex flex-wrap items-end justify-between gap-2 border-t border-border/70 pt-2">
             <div className="min-w-0">
-              <p className="truncate text-[12px]">
-                {TYPE_LABELS[tile.event.type]} · {tile.event.triggerReason}
+              <p className="text-[15px] leading-snug">
+                {TYPE_PLAIN[tile.event.type]}
               </p>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <LevelBadge level={tile.event.level} compact />
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <LevelBadge level={tile.event.level} />
                 <StatusBadge status={tile.event.status} />
-                <span className="text-[10px] text-muted-foreground tnum">
-                  置信度 {tile.event.confidence.toFixed(2)}
+                <span className="text-[12px] text-muted-foreground tnum">
+                  可信度 {Math.round(tile.event.confidence * 100)}%
                 </span>
               </div>
             </div>
             <Link
               to={`/alerts?focus=${tile.event.id}`}
-              className="inline-flex shrink-0 items-center gap-1 text-[11px] text-primary transition-colors hover:text-primary/80"
+              className="inline-flex shrink-0 items-center gap-1 text-[14px] text-primary transition-colors hover:text-primary/80"
             >
-              进入详情
-              <ArrowUpRight className="size-3.5" />
+              去处理
+              <ArrowUpRight className="size-4" />
             </Link>
           </div>
         ) : (
-          <p className="border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
+          <p className="border-t border-border/70 pt-2 text-[13px] text-muted-foreground">
             {tile.status === 'offline'
-              ? '信号丢失 · 设备离线，已通知运维'
+              ? '摄像头连不上了，已经报修'
               : tile.status === 'occluded'
-                ? '画面遮挡 · 已推送运维核查'
-                : '画面正常 · 暂无 AI 识别目标'}
+                ? '画面被挡住了，已经报修'
+                : '画面正常'}
           </p>
         )}
       </div>

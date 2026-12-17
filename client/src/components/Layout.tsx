@@ -16,7 +16,6 @@ import {
   ShieldCheck,
   Siren,
   Sparkles,
-  Smartphone,
   Zap,
   LogOut,
   UserRound,
@@ -102,6 +101,16 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
               label: '阈值与通知',
               icon: Settings2,
             },
+          ],
+        },
+      ];
+    }
+    if (role === 'patrol') {
+      return [
+        {
+          label: '巡检',
+          items: [
+            { to: '/mobile', label: '我的巡检任务', icon: ClipboardList, end: true },
           ],
         },
       ];
@@ -251,8 +260,8 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
 };
 
 const NAV_TITLES: { match: (path: string) => boolean; title: string }[] = [
-  { match: (path) => path === '/', title: '安全值守工作台' },
-  { match: (path) => path.startsWith('/monitor'), title: '实时监控 · IOC 大屏' },
+  { match: (path) => path === '/', title: '值班工作台' },
+  { match: (path) => path.startsWith('/monitor'), title: '实时监控' },
   { match: (path) => path.startsWith('/alerts/'), title: '事件详情' },
   { match: (path) => path.startsWith('/alerts'), title: '告警中心' },
   { match: (path) => path.startsWith('/prevention'), title: '预防中心' },
@@ -260,7 +269,7 @@ const NAV_TITLES: { match: (path: string) => boolean; title: string }[] = [
   { match: (path) => path.startsWith('/assistant'), title: '智能助手' },
   { match: (path) => path.startsWith('/operations'), title: '多校区运营' },
   { match: (path) => path.startsWith('/settings'), title: '系统管理' },
-  { match: (path) => path.startsWith('/mobile'), title: '巡检移动端' },
+  { match: (path) => path.startsWith('/mobile'), title: '巡检任务' },
 ];
 
 export const Layout: React.FC = () => {
@@ -321,88 +330,10 @@ export const Layout: React.FC = () => {
     location.pathname === '/'
       ? currentUser.role === 'safety'
         ? '安全管理总览'
-        : '安全值守工作台'
+        : '值班工作台'
       : location.pathname === '/settings' && currentUser.role === 'safety'
         ? '阈值与通知'
         : NAV_TITLES.find((item) => item.match(location.pathname))?.title ?? '校园安防';
-
-  if (currentUser.role === 'patrol') {
-    return (
-      <div className="flex min-h-screen flex-col bg-background">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur-md">
-          <span className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-info text-white shadow-sm">
-            <Shield className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 truncate text-[13px] font-medium">
-              巡检移动端
-              <span className="shrink-0 rounded-sm bg-primary/[0.08] px-1.5 py-0.5 text-[10px] font-normal text-primary">
-                {ROLE_LABELS.patrol}视图
-              </span>
-            </p>
-            <p className="text-[10px] text-muted-foreground">
-              {currentUser.name} · {currentUser.title}
-            </p>
-          </div>
-          <div className="ml-auto">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="flex items-center gap-2 rounded-md border border-transparent px-1.5 py-1 transition-colors hover:border-border hover:bg-accent"
-                  aria-label="用户与角色菜单"
-                >
-                  <span className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-primary to-info text-[11px] font-medium text-white shadow-xs">
-                    {currentUser.name.slice(0, 1)}
-                  </span>
-                  <span className="text-left">
-                    <span className="block text-xs leading-tight">
-                      {currentUser.name}
-                    </span>
-                    <span className="block text-[10px] leading-tight text-muted-foreground">
-                      {currentUser.roleLabel}
-                    </span>
-                  </span>
-                  <ChevronDown className="size-3.5 text-muted-foreground" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-[248px]">
-                <DropdownMenuLabel className="text-[10px] font-normal text-muted-foreground">
-                  切换角色（演示）
-                </DropdownMenuLabel>
-                {users.map((user) => (
-                  <DropdownMenuItem
-                    key={user.id}
-                    onSelect={() => switchUser(user.id)}
-                    className="gap-2 text-xs"
-                  >
-                    <UserRound className="size-3.5 text-muted-foreground" />
-                    <span className="flex-1">
-                      {ROLE_LABELS[user.role]} · {user.name}
-                    </span>
-                    {currentUser.id === user.id ? (
-                      <span className="text-[10px] text-primary">当前</span>
-                    ) : null}
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => logout()}
-                  className="gap-2 text-xs text-destructive"
-                >
-                  <LogOut className="size-3.5" />
-                  退出登录
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </header>
-        <main className="mx-auto w-full max-w-[980px] flex-1 px-3 py-4 sm:px-4">
-          <Outlet />
-        </main>
-      </div>
-    );
-  }
 
   return (
     <div className="flex min-h-screen bg-background">

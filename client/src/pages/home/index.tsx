@@ -58,7 +58,7 @@ const DutyHomePage: React.FC = () => {
   return (
     <div className="space-y-5 rise">
       <PageHeader
-        title="安全值守工作台"
+        title="值班工作台"
         description={`${currentUser?.name ?? '值班员'} · ${
           currentUser?.roleLabel ?? '监控中心值班员'
         }｜${activeCampus?.name ?? '全部校区'} · 今天 ${metrics.todayCount} 条告警，还有 ${
@@ -88,22 +88,22 @@ const DutyHomePage: React.FC = () => {
           label="今日告警"
           value={metrics.todayCount}
           unit="条"
-          hint={`不含误报 · 其中 L3 自动处置 ${metrics.l3Today} 条`}
+          hint={`误报不算 · 其中 ${metrics.l3Today} 条已自动拉响警报`}
           icon={<Siren className="size-3.5" />}
         />
         <MetricCard
           label="待处置"
           value={metrics.pendingCount}
           unit="条"
-          hint="待确认 / 观察中 / 处置中"
+          hint="还没处理完的，点开就能处理"
           accent
           icon={<TriangleAlert className="size-3.5" />}
         />
         <MetricCard
-          label="已闭环"
+          label="已处理完"
           value={metrics.closedCount}
           unit="条"
-          hint="今日已消警与已闭环"
+          hint="今天已经处理好的"
           icon={<CircleCheck className="size-3.5" />}
         />
         <MetricCard
@@ -120,7 +120,7 @@ const DutyHomePage: React.FC = () => {
           icon={<Cctv className="size-3.5" />}
         />
         <MetricCard
-          label="平均首次干预"
+          label="平均反应时间"
           value={
             metrics.avgFirstActionMinutes != null &&
             metrics.avgFirstActionMinutes < 1
@@ -133,7 +133,7 @@ const DutyHomePage: React.FC = () => {
               ? '秒'
               : '分钟'
           }
-          hint="从触发到首次处置动作"
+          hint="从报警到有人开始处理，平均多久"
           icon={<Timer className="size-3.5" />}
         />
       </div>
@@ -141,7 +141,7 @@ const DutyHomePage: React.FC = () => {
           <details className="fold-panel rounded-lg border border-border bg-card">
             <summary className="flex items-center gap-2 px-4 py-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
               <ChevronRight className="fold-chevron size-4 shrink-0 transition-transform" />
-              更多统计：各校区状态 · 7 日告警趋势
+              更多统计：各校区情况 · 最近 7 天告警数
             </summary>
             <div className="space-y-4 border-t border-border p-3">
               <CampusStatusPanel

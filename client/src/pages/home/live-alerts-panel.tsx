@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Siren } from 'lucide-react';
 
-import { LevelBadge, StatusBadge, TypeTag } from '@/components/security/badges';
+import { LevelBadge, TypeTag } from '@/components/security/badges';
 import { EmptyState, Panel } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
 import { canAccess } from '@/lib/role-access';
@@ -25,7 +25,7 @@ export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
   return (
     <Panel
       title="实时告警"
-      subtitle="待确认 / 观察中 / 处置中，按触发时间倒序"
+      subtitle="还没处理完的告警，新的排在最前面"
       extra={
         <>
           <span className="text-[11px] text-muted-foreground tnum">
@@ -49,8 +49,7 @@ export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
             >
               <div className="flex items-start gap-3 px-4 py-3">
                 <div className="flex flex-col items-start gap-1.5 pt-0.5">
-                  <LevelBadge level={event.level} compact />
-                  <StatusBadge status={event.status} />
+                  <LevelBadge level={event.level} />
                 </div>
 
                 <div className="min-w-0 flex-1">
@@ -60,15 +59,15 @@ export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
                     </p>
                     <TypeTag type={event.type} />
                   </div>
-                  <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">
-                    {event.triggerReason}
+                  <p className="mt-1 line-clamp-1 text-[13px] text-muted-foreground">
+                    {event.level === 'L3'
+                      ? '紧急告警，系统已自动拉响警报，请马上点开确认'
+                      : event.level === 'L2'
+                        ? '点开看看画面，确认是不是真的'
+                        : '先记下来，有空再点开看看'}
                   </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted-foreground">
                     <span className="tnum">{clockOf(event.createdAt)}</span>
-                    <span aria-hidden>·</span>
-                    <span className="truncate">{event.source}</span>
-                    <span aria-hidden>·</span>
-                    <span className="tnum">{event.floor}</span>
                   </div>
                 </div>
 
@@ -81,17 +80,17 @@ export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
         </ul>
       ) : (
         <EmptyState
-          title="当前无进行中的告警"
+          title="现在没有要处理的告警"
           description={
             canMonitor
-              ? '全部事件均已闭环或标记误报。可前往实时监控查看各点位画面，或使用顶栏「模拟告警」演练处置流程。'
-              : '全部事件均已闭环或标记误报。可前往告警中心查看历史事件与报告。'
+              ? '全部告警都已经处理完了。想看看画面，可以去实时监控。'
+              : '全部告警都已经处理完了，可以到告警中心看以前的记录。'
           }
           icon={<Siren className="size-4" />}
           action={
             <Button asChild size="sm" variant="outline">
               <Link to={canMonitor ? '/monitor' : '/alerts'}>
-                {canMonitor ? '进入实时监控' : '查看全部告警'}
+                {canMonitor ? '去看实时监控' : '看以前的告警'}
               </Link>
             </Button>
           }

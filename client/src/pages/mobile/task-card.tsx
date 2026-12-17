@@ -219,7 +219,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             >
               <a href={`tel:${DUTY_PHONE.replace(/\s/g, '')}`}>
                 <Phone />
-                打给值班员（{DUTY_PHONE}）
+                打给值班员 {DUTY_PHONE}
               </a>
             </Button>
           ) : null}

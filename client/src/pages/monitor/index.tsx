@@ -179,7 +179,7 @@ const MonitorPage: React.FC = () => {
     <div className="space-y-5">
       <PageHeader
         title="实时监控"
-        description="IOC 值守大屏 · 摄像头画面、AI 识别与消防设备状态实时联动"
+        description="看各处的摄像头画面和消防设备，有情况会标出来。"
       >
         <span className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-2 py-1 text-[11px] text-muted-foreground">
           <span className="live-dot h-1.5 w-1.5 rounded-full bg-status-online" />

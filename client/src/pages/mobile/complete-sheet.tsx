@@ -47,16 +47,17 @@ export const CompleteSheet: React.FC<CompleteSheetProps> = ({
         className="mx-auto w-full max-w-md rounded-t-[16px] border-border bg-card px-4 pb-5 pt-4"
       >
         <SheetHeader className="px-0">
-          <SheetTitle className="text-[15px]">处置完成确认</SheetTitle>
-          <SheetDescription className="text-[11px] leading-relaxed">
-            {task ? `${task.id} · ${task.title}` : ''}
-            提交后任务归档；告警处置任务会同步写入事件处置完成与消警节点，日常巡检任务仅归档。
+          <SheetTitle className="text-[17px]">做完了，确认一下</SheetTitle>
+          <SheetDescription className="text-[14px] leading-relaxed">
+            {task ? `${task.title}（${task.location}）` : ''}
+            <br />
+            提交后这条任务就算完成了，值班室那边会同步看到。
           </SheetDescription>
         </SheetHeader>
 
         <div className="space-y-1.5">
-          <Label htmlFor="task-complete-note" className="text-[11px] text-muted-foreground">
-            处置说明（可选）
+          <Label htmlFor="task-complete-note" className="text-[14px] text-muted-foreground">
+            现场情况（可不改）
           </Label>
           <Textarea
             id="task-complete-note"
@@ -66,20 +67,20 @@ export const CompleteSheet: React.FC<CompleteSheetProps> = ({
             onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) =>
               setNote(event.target.value)
             }
-            className="text-[12px]"
+            className="text-[15px]"
           />
-          <p className="text-[10px] text-muted-foreground/80">
-            留空将使用默认说明「{DEFAULT_COMPLETE_NOTE}」。
+          <p className="text-[13px] text-muted-foreground/80">
+            不写也可以，默认填「{DEFAULT_COMPLETE_NOTE}」。
           </p>
         </div>
 
         <SheetFooter className="flex-row justify-end gap-2 p-0">
-          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-            取消
+          <Button variant="ghost" className="h-11 text-[15px]" onClick={() => onOpenChange(false)}>
+            再等等
           </Button>
-          <Button size="sm" onClick={handleSubmit}>
+          <Button className="h-11 text-[16px]" onClick={handleSubmit}>
             <CheckCircle2 />
-            提交完成
+            确认做完了
           </Button>
         </SheetFooter>
       </SheetContent>

@@ -33,8 +33,8 @@ const StatBlock: React.FC<{
     )}
   >
     <div className="min-w-0">
-      <p className="truncate text-[11px] text-muted-foreground">{label}</p>
-      <p className="mt-0.5 truncate text-[10px] text-muted-foreground/70">{hint}</p>
+      <p className="truncate text-[14px] text-muted-foreground">{label}</p>
+      <p className="mt-0.5 truncate text-[12px] text-muted-foreground/70">{hint}</p>
     </div>
     <span className={cn('font-mono text-[24px] leading-none tnum', tone)}>
       {value}
@@ -148,7 +148,7 @@ const AlertsPage: React.FC = () => {
     <div className="space-y-5">
       <PageHeader
         title="告警中心"
-        description="先看「待处理」，点开即可确认、广播、派单、消警。"
+        description="有告警先看「待处理」，点开照着上面的步骤做就行。"
       >
         <Button
           variant="outline"
@@ -165,15 +165,15 @@ const AlertsPage: React.FC = () => {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatBlock
             label="待处理"
-            hint={`超 ${state.thresholds.escalateSeconds} 秒自动升级`}
+            hint="还没确认的，点开看看"
             value={stats.pending}
             tone="text-status-pending"
             active={filters.status === 'pending'}
             onClick={() => toggleStatus('pending')}
           />
           <StatBlock
-            label="仅记录观察"
-            hint="风险低，暂不出警"
+            label="先记下"
+            hint="不严重，先存着，不用管"
             value={stats.observing}
             tone="text-info"
             active={filters.status === 'observing'}
@@ -181,15 +181,15 @@ const AlertsPage: React.FC = () => {
           />
           <StatBlock
             label="处理中"
-            hint="现场核查与派单"
+            hint="已经派人了，等着现场回话"
             value={stats.dispatched}
             tone="text-destructive"
             active={filters.status === 'dispatched'}
             onClick={() => toggleStatus('dispatched')}
           />
           <StatBlock
-            label="今日已结束"
-            hint="已消警 / 已闭环 · 点击查看"
+            label="今天处理完的"
+            hint="点一下看是哪些"
             value={stats.closedToday}
             tone="text-status-closed"
             active={filters.todayClosed}
