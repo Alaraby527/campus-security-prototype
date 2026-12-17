@@ -96,7 +96,7 @@ const PreventionPage: React.FC = () => {
   const campusLabel = activeCampus?.shortName ?? '全部校区';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <PageHeader
         title="预防中心"
         description="从历史告警里找出高风险时段与区域，用巡检、演练和预案把下一次告警压下去。"
@@ -107,7 +107,7 @@ const PreventionPage: React.FC = () => {
         </span>
       </PageHeader>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         <MetricCard
           label="本月事件"
           value={overview.monthEvents}

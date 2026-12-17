@@ -145,7 +145,7 @@ const DevicesPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <PageHeader
         title="设备管理"
         description="摄像头、烟感温感与广播声光设备的在线状态、异常汇总与运维工单。"
@@ -156,7 +156,7 @@ const DevicesPage: React.FC = () => {
         </div>
       </PageHeader>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         <MetricCard
           label="接入设备总数"
           value={campusDevices.length}
@@ -234,12 +234,12 @@ const DevicesPage: React.FC = () => {
           </div>
         </Tabs>
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
+        <div className="grid grid-cols-2 gap-2 border-b border-border px-4 py-3 sm:flex sm:flex-wrap sm:items-center">
           <Select
             value={state.activeCampusId}
             onValueChange={(value: string) => setActiveCampus(value)}
           >
-            <SelectTrigger size="sm" className="w-[136px]" aria-label="筛选校区">
+            <SelectTrigger size="sm" className="w-full sm:w-[136px]" aria-label="筛选校区">
               <SelectValue placeholder="全部校区" />
             </SelectTrigger>
             <SelectContent>
@@ -258,7 +258,7 @@ const DevicesPage: React.FC = () => {
               if (isDeviceStatusValue(value)) setStatus(value);
             }}
           >
-            <SelectTrigger size="sm" className="w-[124px]" aria-label="筛选设备状态">
+            <SelectTrigger size="sm" className="w-full sm:w-[124px]" aria-label="筛选设备状态">
               <SelectValue placeholder="全部状态" />
             </SelectTrigger>
             <SelectContent>
@@ -273,7 +273,7 @@ const DevicesPage: React.FC = () => {
             </SelectContent>
           </Select>
 
-          <div className="relative min-w-[180px] flex-1 sm:max-w-[260px]">
+          <div className="relative col-span-2 min-w-0 sm:min-w-[180px] sm:flex-1 sm:max-w-[260px]">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={keyword}
@@ -292,7 +292,7 @@ const DevicesPage: React.FC = () => {
               variant="ghost"
               size="sm"
               onClick={resetFilters}
-              className="h-7 px-2 text-[11px] text-muted-foreground"
+              className="col-span-2 h-8 px-2 text-[11px] text-muted-foreground sm:col-span-1 sm:h-7"
             >
               清空筛选
             </Button>

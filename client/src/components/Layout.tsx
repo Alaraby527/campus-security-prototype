@@ -352,7 +352,7 @@ export const Layout: React.FC = () => {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-[236px]">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card/80 px-3 backdrop-blur-md sm:px-4 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card/80 px-3 backdrop-blur-md sm:gap-3 sm:px-4 lg:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -363,10 +363,10 @@ export const Layout: React.FC = () => {
             <Menu />
           </Button>
 
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 truncate text-[13px] font-medium">
-              {title}
-              <span className="shrink-0 rounded-sm bg-primary/[0.08] px-1.5 py-0.5 text-[10px] font-normal text-primary">
+          <div className="min-w-0 flex-1 lg:flex-none">
+            <p className="flex min-w-0 items-center gap-1.5 truncate text-[14px] font-medium sm:text-[13px]">
+              <span className="truncate">{title}</span>
+              <span className="hidden shrink-0 rounded-sm bg-primary/[0.08] px-1.5 py-0.5 text-[10px] font-normal text-primary sm:inline-flex">
                 {ROLE_LABELS[currentUser.role]}视图
               </span>
             </p>
@@ -380,11 +380,11 @@ export const Layout: React.FC = () => {
             {formatClock(now)}
           </div>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             {bridgeStatus !== 'off' ? (
               <span
                 className={cn(
-                  'hidden items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] md:inline-flex',
+                  'hidden items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] xl:inline-flex',
                   bridgeStatus === 'connected'
                     ? 'border-primary/30 text-primary'
                     : bridgeStatus === 'connecting'
@@ -414,7 +414,7 @@ export const Layout: React.FC = () => {
             {currentUser.role === 'ops' && state.perms.opsCrossCampus ? (
               <Select value={state.activeCampusId} onValueChange={setActiveCampus}>
                 <SelectTrigger
-                  className="h-8 w-[132px] text-xs sm:w-[168px]"
+                  className="h-8 w-[108px] text-xs sm:w-[132px] xl:w-[168px]"
                   aria-label="切换校区"
                 >
                   <SelectValue placeholder="选择校区" />
@@ -430,12 +430,12 @@ export const Layout: React.FC = () => {
               </Select>
             ) : (
               <span
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs text-muted-foreground"
+                className="inline-flex h-8 max-w-[88px] shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground sm:max-w-none sm:px-2.5"
                 title="数据权限：只能查看所属校区"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-primary/70" />
-                {activeCampus?.shortName ?? '本校区'}
-                <span className="text-[11px] text-muted-foreground">· 仅本校</span>
+                <span className="size-1.5 shrink-0 rounded-full bg-primary/70" />
+                <span className="truncate">{activeCampus?.shortName ?? '本校区'}</span>
+                <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">· 仅本校</span>
               </span>
             )}
 
@@ -443,7 +443,7 @@ export const Layout: React.FC = () => {
               <Button
                 size="sm"
                 variant="outline"
-                className="hidden gap-1.5 sm:inline-flex"
+                className="hidden gap-1.5 xl:inline-flex"
                 onClick={() => setSimOpen(true)}
               >
                 <Zap className="size-3.5 text-status-l2" />
@@ -508,7 +508,7 @@ export const Layout: React.FC = () => {
             </Popover>
             ) : null}
 
-            <span className="mx-0.5 hidden h-5 w-px bg-border sm:block" />
+            <span className="mx-0.5 hidden h-5 w-px bg-border xl:block" />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -520,7 +520,7 @@ export const Layout: React.FC = () => {
                   <span className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-primary to-info text-[11px] font-medium text-white shadow-xs">
                     {currentUser.name.slice(0, 1)}
                   </span>
-                  <span className="hidden text-left sm:block">
+                  <span className="hidden text-left xl:block">
                     <span className="block text-xs leading-tight">
                       {currentUser.name}
                     </span>
@@ -528,7 +528,7 @@ export const Layout: React.FC = () => {
                       {currentUser.roleLabel}
                     </span>
                   </span>
-                  <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
+                  <ChevronDown className="hidden size-3.5 text-muted-foreground xl:block" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-[248px]">

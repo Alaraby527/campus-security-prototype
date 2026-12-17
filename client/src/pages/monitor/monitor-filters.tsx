@@ -38,8 +38,8 @@ export const MonitorFilters: React.FC<MonitorFiltersProps> = ({
   visibleCameras,
   visibleDevices,
 }) => (
-  <Panel bodyClassName="flex flex-wrap items-center gap-3 px-4 py-3">
-    <div className="flex items-center gap-1 rounded-md border border-border bg-muted/40 p-1">
+  <Panel bodyClassName="grid grid-cols-2 gap-2 px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+    <div className="col-span-2 flex max-w-full items-center gap-1 overflow-x-auto rounded-md border border-border bg-muted/40 p-1 sm:col-span-1">
       {campusOptions.map((option: { id: string; label: string }) => {
         const active = option.id === activeCampusId;
         return (
@@ -62,7 +62,7 @@ export const MonitorFilters: React.FC<MonitorFiltersProps> = ({
     </div>
 
     <Select value={buildingId} onValueChange={onBuildingChange}>
-      <SelectTrigger size="sm" className="w-[190px] text-[13px]" aria-label="选择楼栋">
+      <SelectTrigger size="sm" className="w-full text-[13px] sm:w-[190px]" aria-label="选择楼栋">
         <SelectValue placeholder="全部楼栋" />
       </SelectTrigger>
       <SelectContent>
@@ -76,7 +76,7 @@ export const MonitorFilters: React.FC<MonitorFiltersProps> = ({
     </Select>
 
     <Select value={areaName} onValueChange={onAreaChange}>
-      <SelectTrigger size="sm" className="w-[190px] text-[13px]" aria-label="选择区域">
+      <SelectTrigger size="sm" className="w-full text-[13px] sm:w-[190px]" aria-label="选择区域">
         <SelectValue placeholder="全部区域" />
       </SelectTrigger>
       <SelectContent>
@@ -89,7 +89,7 @@ export const MonitorFilters: React.FC<MonitorFiltersProps> = ({
       </SelectContent>
     </Select>
 
-    <div className="ml-auto flex items-center gap-3 text-[12px] text-muted-foreground">
+    <div className="col-span-2 ml-auto flex items-center gap-3 text-[12px] text-muted-foreground sm:col-span-1">
       <span className="tnum">摄像头 {visibleCameras}</span>
       <span className="h-3 w-px bg-border" aria-hidden />
       <span className="tnum">设备 {visibleDevices}</span>

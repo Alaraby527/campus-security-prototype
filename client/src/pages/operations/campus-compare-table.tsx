@@ -58,6 +58,65 @@ export const CampusCompareTable: React.FC<CampusCompareTableProps> = ({
       subtitle="数据由事件库实时计算 · 闭环率按已结束事件、误报率按全部告警 · 环比以上月同期为基数"
       bodyClassName="overflow-x-auto"
     >
+      <div className="divide-y divide-border md:hidden">
+        {rows.map((row) => {
+          const isTotal = row.campusId === 'all';
+          const delta = row.monthDelta;
+          const deltaTone =
+            delta === null || delta === 0
+              ? 'text-muted-foreground'
+              : delta > 0
+                ? 'text-status-l3'
+                : 'text-status-online';
+          return (
+            <button
+              key={`mobile-${row.campusId}`}
+              type="button"
+              onClick={() => drillDown(row.campusId)}
+              className={cn(
+                'block w-full px-4 py-3 text-left transition-colors hover:bg-accent/40',
+                isTotal && 'bg-muted/20',
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-[14px] font-medium">
+                  {isTotal ? '两校区合计' : row.campusName}
+                </span>
+                <GradeTag grade={row.grade} />
+              </div>
+              <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-[12px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">本月告警</span>
+                  <span className="font-medium tnum">{row.monthCount}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">累计告警</span>
+                  <span className="font-medium tnum">{row.total}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">平均响应</span>
+                  <span className="font-medium tnum">{formatDuration(row.avgResponse)}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">闭环率</span>
+                  <span className="font-medium tnum">{formatPercent(row.closeRate)}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">误报率</span>
+                  <span className="font-medium tnum">{formatPercent(row.falseAlarmRate)}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">本月环比</span>
+                  <span className={cn('font-medium tnum', deltaTone)}>
+                    {delta === null ? '—' : formatDelta(delta, ' 条')}
+                  </span>
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <div className="hidden md:block">
       <table className="w-full min-w-[860px] border-collapse">
         <thead className="bg-muted/30">
           <tr>
@@ -129,6 +188,7 @@ export const CampusCompareTable: React.FC<CampusCompareTableProps> = ({
           })}
         </tbody>
       </table>
+      </div>
     </Panel>
   );
 };

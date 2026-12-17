@@ -30,7 +30,7 @@ export const L3Banner: React.FC<L3BannerProps> = ({ event }) => {
         <Siren className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <LevelBadge level="L3" compact />
           <span className="text-[12px] text-status-l3">紧急告警，正在处理中，点一下去处理</span>
         </span>

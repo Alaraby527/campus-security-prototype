@@ -47,19 +47,22 @@ export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
               key={event.id}
               className="border-b border-border/60 transition-colors last:border-b-0 hover:bg-accent/40"
             >
-              <div className="flex items-start gap-3 px-4 py-3">
-                <div className="flex flex-col items-start gap-1.5 pt-0.5">
+              <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-3">
+                <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:justify-start sm:pt-0.5">
                   <LevelBadge level={event.level} />
+                  <Button asChild size="sm" variant="outline" className="shrink-0 sm:hidden">
+                    <Link to={`/alerts?focus=${event.id}`}>{canOperate ? '处置' : '查看'}</Link>
+                  </Button>
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <p className="truncate text-[13px] font-medium">
+                    <p className="text-[14px] font-medium leading-snug sm:text-[13px]">
                       {event.buildingName} · {event.areaName}
                     </p>
                     <TypeTag type={event.type} />
                   </div>
-                  <p className="mt-1 line-clamp-1 text-[13px] text-muted-foreground">
+                  <p className="mt-1 line-clamp-2 text-[13px] text-muted-foreground sm:line-clamp-1">
                     {event.level === 'L3'
                       ? '紧急告警，系统已自动拉响警报，请马上点开确认'
                       : event.level === 'L2'
@@ -71,7 +74,7 @@ export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
                   </div>
                 </div>
 
-                <Button asChild size="sm" variant="outline" className="shrink-0">
+                <Button asChild size="sm" variant="outline" className="hidden shrink-0 sm:inline-flex">
                   <Link to={`/alerts?focus=${event.id}`}>{canOperate ? '处置' : '查看'}</Link>
                 </Button>
               </div>

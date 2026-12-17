@@ -15,6 +15,7 @@ interface MetricCardProps {
   icon: React.ReactNode;
   accent?: boolean;
   to?: string;
+  className?: string;
 }
 
 export const MetricCard: React.FC<MetricCardProps> = ({
@@ -28,13 +29,14 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   icon,
   accent = false,
   to,
+  className,
 }) => {
   const TrendIcon =
     trend === 'up' ? ArrowUpRight : trend === 'down' ? ArrowDownRight : Minus;
   const card = (
     <div
       className={cn(
-        'relative h-full overflow-hidden rounded-xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
+        'relative h-full overflow-hidden rounded-xl border p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-4',
         accent
           ? 'border-primary/30 bg-gradient-to-br from-primary/[0.09] via-card to-info/[0.07] hover:border-primary/50'
           : 'border-border bg-card hover:border-primary/30',
@@ -42,7 +44,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       data-ai-section-type="card-stat"
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="text-xs text-muted-foreground">{label}</div>
+        <div className="text-[12px] text-muted-foreground sm:text-xs">{label}</div>
         <span
           className={cn(
             'flex size-7 items-center justify-center rounded-sm border',
@@ -54,15 +56,15 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           {icon}
         </span>
       </div>
-      <div className="mt-3 flex items-baseline gap-1.5">
-        <span className="font-display text-[32px] font-semibold leading-none tracking-tight text-foreground tnum">
+      <div className="mt-2.5 flex items-baseline gap-1.5 sm:mt-3">
+        <span className="font-display text-[26px] font-semibold leading-none tracking-tight text-foreground tnum sm:text-[32px]">
           {value}
         </span>
         {unit ? (
-          <span className="text-xs text-muted-foreground">{unit}</span>
+          <span className="text-[11px] text-muted-foreground sm:text-xs">{unit}</span>
         ) : null}
       </div>
-      <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+      <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground sm:mt-3">
         <span className="truncate">{hint}</span>
         {trendLabel ? (
           <span
@@ -86,12 +88,15 @@ export const MetricCard: React.FC<MetricCardProps> = ({
     return (
       <Link
         to={to}
-        className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(
+          'block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          className,
+        )}
         aria-label={`${label} ${value}${unit ?? ''}，点击查看`}
       >
         {card}
       </Link>
     );
   }
-  return card;
+  return className ? <div className={className}>{card}</div> : card;
 };

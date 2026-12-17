@@ -67,7 +67,7 @@ const SettingsPage: React.FC = () => {
   }, [errors]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <PageHeader
         title={isSafety ? '阈值与通知' : '系统管理'}
         description={

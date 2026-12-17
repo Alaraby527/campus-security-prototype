@@ -116,7 +116,7 @@ export const CampusCharts: React.FC<CampusChartsProps> = ({ stats, trend }) => {
             option={barOption}
             theme="ud"
             notMerge
-            className="h-[320px] w-full"
+            className="h-[260px] w-full sm:h-[320px]"
           />
         </div>
       </Panel>
@@ -129,7 +129,7 @@ export const CampusCharts: React.FC<CampusChartsProps> = ({ stats, trend }) => {
             option={lineOption}
             theme="ud"
             notMerge
-            className="h-[320px] w-full"
+            className="h-[260px] w-full sm:h-[320px]"
           />
         </div>
       </Panel>

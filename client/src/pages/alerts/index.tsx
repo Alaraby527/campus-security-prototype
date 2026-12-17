@@ -28,15 +28,15 @@ const StatBlock: React.FC<{
     disabled={!onClick}
     aria-pressed={active}
     className={cn(
-      'flex items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors enabled:hover:bg-muted/40',
+      'flex flex-col items-start gap-1 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors enabled:hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between sm:gap-3',
       active ? 'border-primary/50' : 'border-border',
     )}
   >
     <div className="min-w-0">
-      <p className="truncate text-[14px] text-muted-foreground">{label}</p>
-      <p className="mt-0.5 truncate text-[12px] text-muted-foreground/70">{hint}</p>
+      <p className="text-[14px] text-muted-foreground">{label}</p>
+      <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground/70">{hint}</p>
     </div>
-    <span className={cn('font-mono text-[24px] leading-none tnum', tone)}>
+    <span className={cn('font-mono text-[22px] leading-none tnum sm:text-[24px]', tone)}>
       {value}
     </span>
   </button>
@@ -148,7 +148,7 @@ const AlertsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <PageHeader
         title="告警中心"
         description="有告警先看「待处置」，点开照着上面的步骤做就行。"

@@ -514,7 +514,7 @@ const RealCampusMap: React.FC<RealCampusMapProps> = ({
       className={cn(
         'campus-real-map relative isolate w-full overflow-hidden rounded-xl border border-border bg-[#dfe9df] select-none',
         dark && 'campus-map-dark border-cyan-400/20 bg-[#07111f]',
-        fill ? 'h-full' : 'aspect-[16/10]',
+        fill ? 'h-full' : 'aspect-[4/3] sm:aspect-[16/10]',
         className,
       )}
     >
@@ -724,7 +724,7 @@ export const RealSchoolOverviewMap: React.FC<RealSchoolOverviewMapProps> = ({
       className={cn(
         'campus-real-map relative isolate w-full overflow-hidden rounded-xl border border-border bg-[#dfe9df] select-none',
         dark && 'campus-map-dark border-cyan-400/20 bg-[#07111f]',
-        fill ? 'h-full' : 'aspect-[16/10]',
+        fill ? 'h-full' : 'aspect-[4/3] sm:aspect-[16/10]',
         className,
       )}
     >

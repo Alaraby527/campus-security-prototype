@@ -881,7 +881,7 @@ const MapPage: React.FC = () => {
   const campusSwitch = (dark = false) => (
     <div
       className={cn(
-        'flex items-center gap-1 rounded-md border p-0.5 text-xs',
+        'flex max-w-full items-center gap-1 overflow-x-auto rounded-md border p-0.5 text-xs',
         dark
           ? 'border-cyan-400/25 bg-cyan-400/[0.06]'
           : 'border-border bg-card',
@@ -891,7 +891,7 @@ const MapPage: React.FC = () => {
         <button
           type="button"
           className={cn(
-            'rounded px-2.5 py-1.5 transition-colors',
+            'shrink-0 whitespace-nowrap rounded px-2.5 py-1.5 transition-colors',
             scopeAll
               ? dark
                 ? 'bg-cyan-400/20 text-cyan-50'
@@ -911,7 +911,7 @@ const MapPage: React.FC = () => {
           type="button"
           title={item.name}
           className={cn(
-            'rounded px-2.5 py-1.5 transition-colors',
+            'shrink-0 whitespace-nowrap rounded px-2.5 py-1.5 transition-colors',
             !scopeAll && campusId === item.id
               ? dark
                 ? 'bg-cyan-400/20 text-cyan-50'
@@ -929,7 +929,7 @@ const MapPage: React.FC = () => {
   );
 
   const scopeBadge = (
-    <span className="rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground">
+    <span className="max-w-full truncate rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-[12px] text-muted-foreground sm:text-xs">
       {role === 'ops'
         ? `可查看全部 ${visibleSchoolCount} 所学校`
         : role === 'safety'
@@ -952,7 +952,7 @@ const MapPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-5 rise">
+    <div className="space-y-4 rise sm:space-y-5">
       <PageHeader
         title="校园地图"
         description={
@@ -971,7 +971,7 @@ const MapPage: React.FC = () => {
         <Button
           variant="outline"
           size="sm"
-          className="gap-1.5"
+          className="shrink-0 gap-1.5"
           onClick={() => setFullscreen(true)}
         >
           <Maximize2 className="size-3.5" />
@@ -983,9 +983,23 @@ const MapPage: React.FC = () => {
         <div className="space-y-4">
           <Panel
             title={
-              scopeAll
-                ? `全域总览 · ${visibleSchoolCount} 所学校 / ${visibleCampuses.length} 个校区`
-                : `${campus?.name ?? ''} · 实时态势地图`
+              scopeAll ? (
+                <>
+                  <span className="sm:hidden">全域总览 · {visibleSchoolCount} 所学校</span>
+                  <span className="hidden sm:inline">
+                    全域总览 · {visibleSchoolCount} 所学校 / {visibleCampuses.length} 个校区
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="sm:hidden">
+                    {campus?.shortName ?? ''} · 实时态势地图
+                  </span>
+                  <span className="hidden sm:inline">
+                    {campus?.name ?? ''} · 实时态势地图
+                  </span>
+                </>
+              )
             }
             subtitle={
               scopeAll

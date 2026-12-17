@@ -46,7 +46,7 @@ export const CampusSummary: React.FC<CampusSummaryProps> = ({
         campus ? ` · ${campus.address}` : ' · 汇总两校区数据'
       }`}
       extra={
-        <span className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
+        <span className="hidden items-center gap-1.5 rounded-sm border border-border bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground sm:inline-flex">
           <Building2 className="size-3.5" />
           切换后全站按该校区过滤
         </span>

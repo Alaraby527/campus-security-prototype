@@ -75,18 +75,19 @@ const OperationsPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <PageHeader
         title="多校区运营"
         description={`${COMPANY_NAME} · 多校区统一值守 · 服务范围：${campuses
           .map((campus) => campus.name)
           .join('、')}`}
       >
-        <div
-          className="flex items-center gap-1 rounded-md border border-border bg-muted/30 p-0.5"
-          role="group"
-          aria-label="切换当前校区"
-        >
+        <div className="w-full max-w-full overflow-x-auto sm:w-auto">
+          <div
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/30 p-0.5"
+            role="group"
+            aria-label="切换当前校区"
+          >
           {campusOptions.map((option) => {
             const active = state.activeCampusId === option.id;
             return (
@@ -101,6 +102,7 @@ const OperationsPage: React.FC = () => {
               </Button>
             );
           })}
+          </div>
         </div>
       </PageHeader>
 

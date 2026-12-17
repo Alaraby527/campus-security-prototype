@@ -40,8 +40,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
   return (
     <div className="space-y-2 rounded-lg border border-border bg-card p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative w-full min-w-0 sm:min-w-[200px] sm:flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={filters.keyword}
@@ -64,7 +64,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             })
           }
         >
-          <SelectTrigger className="h-10 w-[140px] text-[15px]" aria-label="按状态筛选">
+          <SelectTrigger className="h-10 w-full text-[15px] sm:w-[140px]" aria-label="按状态筛选">
             <SelectValue placeholder="状态" />
           </SelectTrigger>
           <SelectContent>
@@ -82,7 +82,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           <Button
             variant="ghost"
             size="sm"
-            className="h-10 text-[14px]"
+            className="h-10 w-full text-[14px] sm:w-auto"
             onClick={() => onFiltersChange(DEFAULT_FILTERS)}
           >
             <RotateCcw />
@@ -96,9 +96,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           更多筛选：校区、等级、类型
           {moreActive ? <span className="text-primary">（已设置）</span> : null}
         </summary>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <Select value={campusId} onValueChange={onCampusChange}>
-            <SelectTrigger className="h-10 w-[132px] text-[15px]" aria-label="按校区筛选">
+            <SelectTrigger className="h-10 w-full text-[15px] sm:w-[132px]" aria-label="按校区筛选">
               <SelectValue placeholder="校区" />
             </SelectTrigger>
             <SelectContent>
@@ -121,7 +121,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               })
             }
           >
-            <SelectTrigger className="h-10 w-[168px] text-[15px]" aria-label="按等级筛选">
+            <SelectTrigger className="h-10 w-full text-[15px] sm:w-[168px]" aria-label="按等级筛选">
               <SelectValue placeholder="等级" />
             </SelectTrigger>
             <SelectContent>
@@ -144,7 +144,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               })
             }
           >
-            <SelectTrigger className="h-10 w-[140px] text-[15px]" aria-label="按类型筛选">
+            <SelectTrigger className="h-10 w-full text-[15px] sm:w-[140px]" aria-label="按类型筛选">
               <SelectValue placeholder="类型" />
             </SelectTrigger>
             <SelectContent>

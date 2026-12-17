@@ -13,7 +13,7 @@ const StatusCell: React.FC<{
   hint?: string;
   children: React.ReactNode;
 }> = ({ label, hint, children }) => (
-  <div className="px-4 py-3">
+  <div className="px-3 py-2.5 sm:px-4 sm:py-3">
     <p className="text-[11px] text-muted-foreground">{label}</p>
     <div className="mt-1 flex items-baseline gap-1.5">{children}</div>
     {hint ? (
@@ -53,7 +53,7 @@ export const MonitorStatusStrip: React.FC<MonitorStatusStripProps> = ({
       />
       <div className="relative grid grid-cols-2 divide-x divide-y divide-border/60 sm:grid-cols-4 sm:divide-y-0">
         <StatusCell label="现在几点" hint={dateLabel}>
-          <span className="tnum text-[24px] font-semibold leading-none">
+          <span className="tnum text-[22px] font-semibold leading-none sm:text-[24px]">
             {clock}
           </span>
         </StatusCell>
@@ -61,7 +61,7 @@ export const MonitorStatusStrip: React.FC<MonitorStatusStripProps> = ({
           label="摄像头在线"
           hint={totalCameras === onlineCameras ? '全部都能看' : `有 ${totalCameras - onlineCameras} 路看不到`}
         >
-          <span className="tnum text-[24px] font-semibold leading-none text-status-online">
+          <span className="tnum text-[22px] font-semibold leading-none text-status-online sm:text-[24px]">
             {onlineCameras}
           </span>
           <span className="tnum text-[13px] text-muted-foreground">
@@ -76,7 +76,7 @@ export const MonitorStatusStrip: React.FC<MonitorStatusStripProps> = ({
             className={
               activeCount > 0
                 ? 'tnum text-[24px] font-semibold leading-none text-status-l2'
-                : 'tnum text-[24px] font-semibold leading-none'
+                : 'tnum text-[22px] font-semibold leading-none sm:text-[24px]'
             }
           >
             {activeCount}

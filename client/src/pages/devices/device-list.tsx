@@ -118,12 +118,12 @@ const DeviceRow: React.FC<{
   return (
     <div
       className={cn(
-        'grid gap-3 border-l-2 px-4 py-3 transition-colors md:grid-cols-[minmax(0,1.6fr)_110px_130px_minmax(0,1.15fr)] md:items-center',
+        'grid grid-cols-2 gap-x-3 gap-y-2 border-l-2 px-4 py-3 transition-colors md:grid-cols-[minmax(0,1.6fr)_110px_130px_minmax(0,1.15fr)] md:items-center md:gap-3',
         ROW_TONES[device.status],
         'hover:bg-accent/40',
       )}
     >
-      <div className="min-w-0">
+      <div className="col-span-2 min-w-0 md:col-span-1">
         <div className="flex flex-wrap items-center gap-2">
           <Icon className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="rounded-sm border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground tnum">
@@ -141,13 +141,13 @@ const DeviceRow: React.FC<{
       <div>
         <DeviceStatusDot status={device.status} withLabel />
       </div>
-      <div className="text-[11px] text-muted-foreground">
+      <div className="text-right text-[11px] text-muted-foreground md:text-left">
         最后在线{' '}
         <span className="tnum" title={formatDateTime(device.lastSeen)}>
           {formatRelative(device.lastSeen)}
         </span>
       </div>
-      <div className="flex md:justify-end">
+      <div className="col-span-2 flex md:col-span-1 md:justify-end">
         <WorkOrderCell
           device={device}
           onCreateWorkOrder={onCreateWorkOrder}

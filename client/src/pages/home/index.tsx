@@ -55,7 +55,7 @@ const DutyHomePage: React.FC = () => {
   const onlineCount = patrolMembers.filter((member) => member.online).length;
 
   return (
-    <div className="space-y-5 rise">
+    <div className="space-y-4 rise sm:space-y-5">
       <PageHeader
         title="校园安全工作台"
         description={`${currentUser?.name ?? '学校安全负责人'} · ${
@@ -78,11 +78,14 @@ const DutyHomePage: React.FC = () => {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_336px]">
         <div className="space-y-4">
+          <div className="xl:hidden">
+            <L3Banner event={l3Event} />
+          </div>
           <LiveAlertsPanel events={visibleEvents} />
-      <div
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
-        data-ai-section-type="card-stat"
-      >
+          <div
+            className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-5"
+            data-ai-section-type="card-stat"
+          >
         <MetricCard
           to="/alerts"
           label="今日告警"
@@ -137,8 +140,9 @@ const DutyHomePage: React.FC = () => {
           }
           hint="从报警到有人开始处理，平均多久"
           icon={<Timer className="size-3.5" />}
+          className="col-span-2 md:col-span-2 xl:col-span-1"
         />
-      </div>
+          </div>
 
           <details className="fold-panel rounded-lg border border-border bg-card">
             <summary className="flex items-center gap-2 px-4 py-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
@@ -157,7 +161,9 @@ const DutyHomePage: React.FC = () => {
         </div>
 
         <aside className="space-y-4">
-          <L3Banner event={l3Event} />
+          <div className="hidden xl:block">
+            <L3Banner event={l3Event} />
+          </div>
           <QuickEntryPanel />
           <TodayTasksPanel tasks={openTasks} patrolMembers={patrolMembers} />
           <OnlinePatrolPanel patrolMembers={patrolMembers} />

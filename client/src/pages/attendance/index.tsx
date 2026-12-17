@@ -139,12 +139,12 @@ const AttendancePage: React.FC = () => {
   const canEscalateL2 = currentUser?.role === 'safety' || currentUser?.role === 'ops';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <PageHeader
         title="在岗与巡逻"
         description="保安在岗识别先提醒本人、可申请异议，达到阈值再逐级上报；同时查看今日排班和巡逻轨迹。"
       >
-        <span className="rounded-md border border-info/30 bg-info/[0.06] px-2.5 py-1 text-xs text-info">
+        <span className="rounded-md border border-info/30 bg-info/[0.06] px-2.5 py-1 text-[12px] leading-relaxed text-info sm:text-xs">
           {roleHint}
         </span>
       </PageHeader>

@@ -30,40 +30,46 @@ const EventRow: React.FC<{
     onClick={() => onSelect(event.id)}
     aria-label={`打开 ${event.buildingName}${event.areaName} 告警`}
     className={cn(
-      'flex w-full items-start gap-3 border-b border-border/70 px-4 py-3 text-left transition-colors last:border-b-0',
+      'flex w-full flex-col gap-2 border-b border-border/70 px-4 py-3 text-left transition-colors last:border-b-0 sm:flex-row sm:items-start sm:gap-3',
       active ? 'bg-primary/[0.07]' : 'hover:bg-muted/40',
     )}
   >
-    <div className="flex shrink-0 flex-col items-start gap-1.5 pt-0.5">
+    <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:shrink-0 sm:flex-col sm:items-start sm:justify-start sm:gap-1.5 sm:pt-0.5">
       <LevelBadge level={event.level} />
+      <div className="flex items-center gap-2 sm:hidden">
+        <StatusBadge status={event.status} />
+        <span className="text-[12px] text-muted-foreground tnum">
+          {formatDateTime(event.createdAt)}
+        </span>
+      </div>
     </div>
 
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span
-          className="truncate text-[16px] font-medium"
+          className="text-[16px] font-medium leading-snug"
           title={`${campusName} · ${event.buildingName} · ${event.areaName}`}
         >
           {event.buildingName} · {event.areaName}
         </span>
         <TypeTag type={event.type} />
       </div>
-      <p className="mt-1 text-[14px] text-muted-foreground">{TYPE_PLAIN[event.type]}</p>
+      <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{TYPE_PLAIN[event.type]}</p>
       {event.falseAlarmReason ? (
-        <p className="mt-1 truncate text-[13px] text-muted-foreground">
+        <p className="mt-1 text-[13px] text-muted-foreground">
           误报原因：<span className="text-foreground/80">{event.falseAlarmReason}</span>
         </p>
       ) : null}
     </div>
 
-    <div className="flex shrink-0 flex-col items-end gap-1.5">
+    <div className="hidden shrink-0 flex-col items-end gap-1.5 sm:flex">
       <StatusBadge status={event.status} />
       <span className="text-[13px] text-muted-foreground tnum">
         {formatDateTime(event.createdAt)}
       </span>
     </div>
 
-    <ChevronRight className="mt-1 size-5 shrink-0 text-muted-foreground" />
+    <ChevronRight className="mt-1 hidden size-5 shrink-0 text-muted-foreground sm:block" />
   </button>
 );
 
