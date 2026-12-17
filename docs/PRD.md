@@ -1,10 +1,9 @@
 # 校园与园区智能安防系统 PRD（V1.0）
 
-> 本文档同步自飞书文档《校园与园区智能安防系统 PRD（V1.0）》，版本号 V1.0，飞书文档修订版本 68，同步时间 2026-12-17。
+> 本文档同步自飞书文档《校园与园区智能安防系统 PRD（V1.0）》，版本号 V1.0，飞书文档修订版本 72，同步时间 2026-12-17。
 >
 > 在线文档：https://ocnoxlehf0e4.feishu.cn/docx/QvXHdjhvLo0o8vxEybQc9XQXnme  
-> 在线原型：https://alaraby527.github.io/campus-security-prototype/  
-> 备用原型：https://ocnoxlehf0e4.doubaoapps.com/app/app_17m4mz23qzu  
+> 在线预览：https://alaraby527.github.io/campus-security-prototype/  
 > 原型源码：https://github.com/Alaraby527/campus-security-prototype
 
 > **需求假设说明**：
@@ -29,7 +28,7 @@
 | 版本 | 更新内容 | 修改人 | 修改时间 |
 |-|-|-|-|
 | V1.0 | 初稿：火灾与踩踏的场景识别、介入报警、预防方案 | 飞书用户1078QB | 2026-12-16 |
-| V1.0 修订 | 根据可交互原型同步页面结构、角色分工、功能范围与原型边界，补充原型链接与页面地图 | 飞书用户1078QB | 2026-12-17 |
+| V1.0 修订 | 根据可交互原型同步页面结构、角色分工、功能范围与原型边界，补充原型链接与页面地图；原型改为独立静态站点，源码可直接本地运行与部署 | 飞书用户1078QB | 2026-12-17 |
 
 # 背景与目标
 
@@ -102,11 +101,11 @@
 
 ## 原型说明（可交互原型）
 
-本文档配套一份可点击的 Web 原型，用于评审时确认信息架构、角色分工与告警处置流程。原型按本 PRD 的 V1 范围实现，建议结合原型阅读第 3、4 章。
+本文档配套一份可点击的 Web 原型，用于评审时确认信息架构、角色分工与告警处置流程。原型为独立的 Vite + React 静态站点（源码即仓库根目录，不依赖妙搭平台），按本 PRD 的 V1 范围实现，建议结合原型阅读第 3、4 章。
 
-**在线预览**：[https://alaraby527.github.io/campus-security-prototype/](https://alaraby527.github.io/campus-security-prototype/)（可直接分享）  
-**备用入口**：[妙搭在线原型](https://ocnoxlehf0e4.doubaoapps.com/app/app_17m4mz23qzu)  
-**源码仓库**：[github.com/Alaraby527/campus-security-prototype](https://github.com/Alaraby527/campus-security-prototype)（公开，PRD 同步在 docs/PRD.md）
+**在线预览**：[https://alaraby527.github.io/campus-security-prototype/](https://alaraby527.github.io/campus-security-prototype/)（纯静态站点，可直接分享）  
+**源码仓库**：[github.com/Alaraby527/campus-security-prototype](https://github.com/Alaraby527/campus-security-prototype)（公开；根目录即独立 Vite + React 源码，不依赖妙搭平台）  
+**本地运行**：`npm install` → `npm run dev`；push 到 main 后 GitHub Actions 自动构建并更新在线预览
 
 | 分组 | 页面 | 路由 | 核心功能 | 对应 PRD 模块 |
 |-|-|-|-|-|
@@ -131,7 +130,7 @@
 
 演示学校为「明德实验学校」（东/西校区），保安公司为「安盾保安服务有限公司」。
 
-> **原型边界**：原型为纯前端演示，数据保存在浏览器 localStorage，可在系统管理重置；监控画面、烟感/温感信号、VLM 复核结论与设备状态均为演示数据，用于验证页面结构与处置流程，不代表真实识别效果，识别准确率与时延以第 7、9 章 PoC 与验收结果为准。智能助手等依赖平台能力的接口以妙搭在线原型为准。原型覆盖完整 V1 形态（含 P1 预防模块），MVP 交付范围仍以 12.1 为准。
+> **原型边界**：原型为纯前端演示，数据保存在浏览器 localStorage，可在系统管理重置；监控画面、烟感/温感信号、VLM 复核结论与设备状态均为演示数据，用于验证页面结构与处置流程，不代表真实识别效果，识别准确率与时延以第 7、9 章 PoC 与验收结果为准。智能助手为基于事件与预案数据的本地演示回答，不调用外部大模型；原型为独立静态站点，不依赖妙搭平台。原型覆盖完整 V1 形态（含 P1 预防模块），MVP 交付范围仍以 12.1 为准。
 
 # 需求描述
 
