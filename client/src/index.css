@@ -109,3 +109,11 @@ body {
     animation: none;
   }
 }
+
+/* 隐藏 client-toolkit 注入的「豆包工作 / 妙搭生成」角标 */
+[data-custom-element="doubao-watermark"],
+[data-custom-element="doubao-watermark-mobile"],
+[data-custom-element="miaoda-watermark"],
+[data-custom-element="miaoda-watermark-mobile"] {
+  display: none !important;
+}
