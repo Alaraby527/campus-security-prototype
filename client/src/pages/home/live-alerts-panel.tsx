@@ -5,6 +5,8 @@ import { Siren } from 'lucide-react';
 import { LevelBadge, StatusBadge, TypeTag } from '@/components/security/badges';
 import { EmptyState, Panel } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
+import { canAccess } from '@/lib/role-access';
+import { useAppStore } from '@/store/app-store';
 import type { SecurityEvent } from '@/store/types';
 
 import { clockOf, isActiveEvent } from './helpers';
@@ -14,6 +16,10 @@ interface LiveAlertsPanelProps {
 }
 
 export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
+  const { currentUser } = useAppStore();
+  const role = currentUser?.role ?? 'duty';
+  const canMonitor = canAccess(role, '/monitor');
+  const canOperate = role === 'duty';
   const activeEvents = events.filter((event) => isActiveEvent(event.status));
 
   return (
@@ -67,7 +73,7 @@ export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
                 </div>
 
                 <Button asChild size="sm" variant="outline" className="shrink-0">
-                  <Link to={`/alerts?focus=${event.id}`}>处置</Link>
+                  <Link to={`/alerts?focus=${event.id}`}>{canOperate ? '处置' : '查看'}</Link>
                 </Button>
               </div>
             </li>
@@ -76,11 +82,17 @@ export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
       ) : (
         <EmptyState
           title="当前无进行中的告警"
-          description="全部事件均已闭环或标记误报。可前往实时监控查看各点位画面，或使用顶栏「模拟告警」演练处置流程。"
+          description={
+            canMonitor
+              ? '全部事件均已闭环或标记误报。可前往实时监控查看各点位画面，或使用顶栏「模拟告警」演练处置流程。'
+              : '全部事件均已闭环或标记误报。可前往告警中心查看历史事件与报告。'
+          }
           icon={<Siren className="size-4" />}
           action={
             <Button asChild size="sm" variant="outline">
-              <Link to="/monitor">进入实时监控</Link>
+              <Link to={canMonitor ? '/monitor' : '/alerts'}>
+                {canMonitor ? '进入实时监控' : '查看全部告警'}
+              </Link>
             </Button>
           }
         />

@@ -15,6 +15,7 @@ import { PageHeader, Panel, EmptyState } from '@/components/security/page-header
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
+import { canAccess } from '@/lib/role-access';
 import { useAppStore } from '@/store/app-store';
 import type { PatrolMember, PatrolTask } from '@/store/types';
 
@@ -355,12 +356,14 @@ const MobilePage: React.FC = () => {
                   工作台 · 今日值守概览
                 </Link>
               </Button>
-              <Button asChild variant="ghost" size="sm" className="justify-start">
-                <Link to="/monitor">
-                  <Cctv />
-                  实时监控 · IOC 大屏
-                </Link>
-              </Button>
+              {canAccess(currentUser?.role ?? 'duty', '/monitor') ? (
+                <Button asChild variant="ghost" size="sm" className="justify-start">
+                  <Link to="/monitor">
+                    <Cctv />
+                    实时监控 · IOC 大屏
+                  </Link>
+                </Button>
+              ) : null}
             </div>
           </Panel>
         </div>

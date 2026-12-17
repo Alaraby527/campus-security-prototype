@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useAppStore } from '@/store/app-store';
+import { canAccess } from '@/lib/role-access';
 import { availableActions } from '@/store/disposal-rules';
 import type { EventStatus, PatrolMember, SecurityEvent } from '@/store/types';
 
@@ -111,6 +112,8 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
   };
 
   const canOperate = currentUser?.role === 'duty';
+  const canViewReports = canAccess(currentUser?.role ?? 'duty', '/prevention');
+  const canAskAssistant = canAccess(currentUser?.role ?? 'duty', '/assistant');
   if (!canOperate) {
     return (
       <Panel title="处置操作" subtitle="当前角色只读视图">
@@ -127,7 +130,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
           <p className="rounded-sm border border-border bg-muted/40 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
             当前为只读视图：事件确认、派单、广播、误报、消警由监控中心值班员操作，本角色仅查看证据与时间线。
           </p>
-          {event.status === 'closed' ? (
+          {event.status === 'closed' && canViewReports ? (
             <Button asChild className="w-full">
               <Link to="/prevention?tab=reports">
                 <FileText className="size-4" />
@@ -135,12 +138,14 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
               </Link>
             </Button>
           ) : null}
-          <Button asChild variant="outline" className="w-full">
-            <Link to={`/assistant?event=${event.id}`}>
-              <Sparkles className="size-4" />
-              问助手
-            </Link>
-          </Button>
+          {canAskAssistant ? (
+            <Button asChild variant="outline" className="w-full">
+              <Link to={`/assistant?event=${event.id}`}>
+                <Sparkles className="size-4" />
+                问助手
+              </Link>
+            </Button>
+          ) : null}
         </div>
       </Panel>
     );

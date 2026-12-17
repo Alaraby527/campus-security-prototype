@@ -53,7 +53,10 @@ const PreventionPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const tabParam = searchParams.get('tab');
-  const roleTabs = currentUser?.role === 'ops' ? TABS.filter((tab) => tab.key === 'reports') : TABS;
+  const roleTabs =
+    currentUser?.role === 'ops' || currentUser?.role === 'duty'
+      ? TABS.filter((tab) => tab.key === 'reports')
+      : TABS;
   const requestedTab: TabKey = isTabKey(tabParam) ? tabParam : roleTabs[0].key;
   const activeTab: TabKey = roleTabs.some((tab) => tab.key === requestedTab)
     ? requestedTab

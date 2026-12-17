@@ -142,12 +142,6 @@ const DutyHomePage: React.FC = () => {
           <OnlinePatrolPanel patrolMembers={patrolMembers} />
           <p className="flex items-center justify-between gap-2 px-1 text-[10px] text-muted-foreground">
             <span>在线巡检保安 {onlineCount} 人待命</span>
-            <Link
-              to="/operations"
-              className="transition-colors hover:text-primary"
-            >
-              多校区运营
-            </Link>
           </p>
         </aside>
       </div>

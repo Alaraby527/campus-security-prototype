@@ -124,12 +124,16 @@ const PatrolTab: React.FC = () => {
         {scopedTasks.length === 0 ? (
           <EmptyState
             title="暂无任务"
-            description="告警确认后可在告警中心向巡检保安派单，也可点右上角「新建巡检」发起日常巡检。"
+            description={
+              currentUser?.role === 'duty'
+                ? '告警确认后可在告警中心向巡检保安派单，派单会立即出现在这里与移动端。'
+                : '当前暂无进行中的巡检任务，可前往告警中心查看事件处置进度。'
+            }
             icon={<Inbox className="size-4" />}
             action={
               <Button asChild variant="outline" size="sm">
                 <Link to="/alerts">
-                  去告警中心派单
+                  {currentUser?.role === 'duty' ? '去告警中心派单' : '去告警中心查看'}
                   <ArrowRight className="size-3.5" />
                 </Link>
               </Button>

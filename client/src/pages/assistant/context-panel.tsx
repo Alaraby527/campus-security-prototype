@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/security/page-header';
 import { formatStamp, type Citation } from './assistant-context';
 import { CitationChips } from './citations';
+import { useAppStore } from '@/store/app-store';
 import type { EmergencyPlan, SecurityEvent } from '@/store/types';
 
 interface ContextPanelProps {
@@ -39,7 +40,10 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
   alertChars,
   knowledgeChars,
   onCollapse,
-}) => (
+}) => {
+  const { currentUser } = useAppStore();
+  const canOpenPlans = currentUser?.role === 'safety';
+  return (
   <Panel
     title="上下文"
     subtitle="随问题一并提交给助手"
@@ -124,12 +128,9 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
           预案知识库 · {allPlansCount} 条
         </SectionTitle>
         <ul className="space-y-1.5">
-          {scopePlans.map((plan) => (
-            <li key={plan.id}>
-              <Link
-                to="/prevention?tab=plans"
-                className="flex items-start gap-2 rounded-sm border border-border/70 bg-muted/20 px-2 py-1.5 transition-colors hover:border-primary/40 hover:bg-primary/[0.06]"
-              >
+          {scopePlans.map((plan) => {
+            const body = (
+              <>
                 <BookOpen className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
                 <span className="min-w-0">
                   <span className="block truncate text-[11px]">{plan.title}</span>
@@ -137,9 +138,25 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
                     {plan.id} · {plan.buildingName}
                   </span>
                 </span>
-              </Link>
-            </li>
-          ))}
+              </>
+            );
+            const cls =
+              'flex items-start gap-2 rounded-sm border border-border/70 bg-muted/20 px-2 py-1.5';
+            return (
+              <li key={plan.id}>
+                {canOpenPlans ? (
+                  <Link
+                    to="/prevention?tab=plans"
+                    className={`${cls} transition-colors hover:border-primary/40 hover:bg-primary/[0.06]`}
+                  >
+                    {body}
+                  </Link>
+                ) : (
+                  <div className={cls}>{body}</div>
+                )}
+              </li>
+            );
+          })}
         </ul>
         <p className="text-[10px] leading-relaxed text-muted-foreground/80">
           摘要按校区 / 楼栋 / 类型拼接疏散路线、集合点、广播词与处置步骤，单次提交不超过 2000 字符。
@@ -147,4 +164,5 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
       </div>
     </div>
   </Panel>
-);
+  );
+};

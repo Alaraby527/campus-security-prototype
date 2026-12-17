@@ -20,7 +20,9 @@ import { TimelinePanel } from './timeline';
 
 const EventDetailPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
-  const { eventById, state } = useAppStore();
+  const { eventById, state, currentUser } = useAppStore();
+  const backPath = currentUser?.role === 'patrol' ? '/mobile' : '/alerts';
+  const backLabel = currentUser?.role === 'patrol' ? '返回我的任务' : '返回告警中心';
   const location = useLocation();
   const navigate = useNavigate();
   const canGoBack = location.key !== 'default';
@@ -40,7 +42,7 @@ const EventDetailPage: React.FC = () => {
             icon={<FileQuestion className="size-4" />}
             action={
               <Button asChild size="sm">
-                <Link to="/alerts">返回告警中心</Link>
+                <Link to={backPath}>{backLabel}</Link>
               </Button>
             }
           />
@@ -77,9 +79,9 @@ const EventDetailPage: React.FC = () => {
           </Button>
         ) : (
           <Button asChild variant="outline" size="sm">
-            <Link to="/alerts">
+            <Link to={backPath}>
               <ArrowLeft />
-              返回告警中心
+              {backLabel}
             </Link>
           </Button>
         )}
