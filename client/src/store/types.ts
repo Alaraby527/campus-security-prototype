@@ -228,9 +228,19 @@ export interface ThresholdConfig {
   escalateTo: Role;
 }
 
+export interface RolePerms {
+  /** 安全负责人可执行确认 / 派单 / 消警 / 误报 / 生成报告等处置操作 */
+  safetyOperate: boolean;
+  /** 安全负责人可将事件升级督办给项目经理 */
+  safetyEscalate: boolean;
+  /** 项目经理可切换查看全部校区 */
+  opsCrossCampus: boolean;
+}
+
 export interface AppState {
   currentUserId: string | null;
   activeCampusId: string;
+  perms: RolePerms;
   events: SecurityEvent[];
   tasks: PatrolTask[];
   devices: SecurityDevice[];

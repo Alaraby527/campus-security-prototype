@@ -1,13 +1,33 @@
 import React from 'react';
 import { Info } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { Panel } from '@/components/security/page-header';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useAppStore } from '@/store/app-store';
 import { ROLE_HOME_HINT, ROLE_LABELS } from '@/store/labels';
-import type { Campus } from '@/store/types';
+import type { Campus, RolePerms } from '@/store/types';
+
+const PERM_ROWS: { key: keyof RolePerms; title: string; desc: string }[] = [
+  {
+    key: 'safetyOperate',
+    title: '安全负责人可执行处置',
+    desc: '开启后，周敏（安全负责人）可在告警处置卡与事件详情里确认、派单、广播、误报、消警、生成报告；关闭时只能查看。',
+  },
+  {
+    key: 'safetyEscalate',
+    title: '安全负责人可升级督办',
+    desc: '开启后，安全负责人可把进行中的事件人工升级督办至项目经理，并写入事件时间线。',
+  },
+  {
+    key: 'opsCrossCampus',
+    title: '项目经理可跨校区查看',
+    desc: '开启后，罗立成（项目经理）可在顶栏切换全部校区；关闭后与其他角色一样锁定在所属校区。',
+  },
+];
 
 export const UsersTab: React.FC = () => {
-  const { users, campuses, state } = useAppStore();
+  const { users, campuses, state, updatePerms } = useAppStore();
 
   const campusName = (campusId: string): string =>
     campuses.find((campus: Campus) => campus.id === campusId)?.shortName ??
@@ -91,6 +111,60 @@ export const UsersTab: React.FC = () => {
             </div>
           ))}
         </div>
+      </Panel>
+
+      <Panel
+        title="角色权限"
+        subtitle="按角色控制界面与可执行的处置动作，修改立即生效（仅项目经理可编辑）"
+        extra={
+          <span className="text-[11px] text-muted-foreground">
+            保存在本机演示数据
+          </span>
+        }
+      >
+        <div className="divide-y divide-border">
+          {PERM_ROWS.map((row) => {
+            const checked = state.perms[row.key];
+            return (
+              <div
+                key={row.key}
+                className="flex items-start justify-between gap-4 px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium">{row.title}</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                    {row.desc}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span
+                    className={
+                      checked
+                        ? 'text-[11px] text-primary'
+                        : 'text-[11px] text-muted-foreground'
+                    }
+                  >
+                    {checked ? '已开启' : '已关闭'}
+                  </span>
+                  <Checkbox
+                    checked={checked}
+                    aria-label={row.title}
+                    onCheckedChange={() => {
+                      const next = !checked;
+                      updatePerms({ [row.key]: next });
+                      toast.success(next ? '权限已开启' : '权限已关闭', {
+                        description: row.title,
+                      });
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="border-t border-border px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">
+          数据权限：值班员、巡检保安、安全负责人固定只能查看所属校区；巡检保安只能看本校任务。越权访问页面会看到「403 · 无权访问」提示并可回到角色首页。
+        </p>
       </Panel>
     </div>
   );

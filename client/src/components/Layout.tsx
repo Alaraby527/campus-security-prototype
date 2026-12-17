@@ -323,7 +323,48 @@ export const Layout: React.FC = () => {
   }
 
   if (!canAccess(currentUser.role, location.pathname)) {
-    return <Navigate to={ROLE_HOME[currentUser.role]} replace />;
+    const home = ROLE_HOME[currentUser.role];
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
+        <div className="tech-grid w-full max-w-[460px] rounded-lg border border-status-l2/40 bg-card p-6">
+          <p className="text-[11px] font-medium tracking-[0.14em] text-status-l2 uppercase">
+            403 · 无权访问
+          </p>
+          <h1 className="mt-1.5 font-display text-[24px] leading-tight">
+            当前身份不能进入该页面
+          </h1>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+            你正在以
+            <span className="mx-1 text-foreground">
+              {ROLE_LABELS[currentUser.role]} · {currentUser.name}
+            </span>
+            身份访问
+            <span className="mx-1 font-mono text-foreground tnum">
+              {location.pathname}
+            </span>
+            ，该页面只向具备权限的角色开放。
+          </p>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
+            如需访问，请通过右上角菜单切换角色，或回到你的角色首页继续处置。
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Link
+              to={home}
+              className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              回到我的首页
+            </Link>
+            <Button
+              variant="outline"
+              size="default"
+              onClick={() => navigate('/login')}
+            >
+              切换账号
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const title =
@@ -410,22 +451,33 @@ export const Layout: React.FC = () => {
                     : '断开'}
               </span>
             ) : null}
-            <Select value={state.activeCampusId} onValueChange={setActiveCampus}>
-              <SelectTrigger
-                className="h-8 w-[132px] text-xs sm:w-[168px]"
-                aria-label="切换校区"
+            {currentUser.role === 'ops' && state.perms.opsCrossCampus ? (
+              <Select value={state.activeCampusId} onValueChange={setActiveCampus}>
+                <SelectTrigger
+                  className="h-8 w-[132px] text-xs sm:w-[168px]"
+                  aria-label="切换校区"
+                >
+                  <SelectValue placeholder="选择校区" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部校区</SelectItem>
+                  {campuses.map((campus) => (
+                    <SelectItem key={campus.id} value={campus.id}>
+                      {campus.shortName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <span
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs text-muted-foreground"
+                title="数据权限：只能查看所属校区"
               >
-                <SelectValue placeholder="选择校区" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部校区</SelectItem>
-                {campuses.map((campus) => (
-                  <SelectItem key={campus.id} value={campus.id}>
-                    {campus.shortName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                <span className="h-1.5 w-1.5 rounded-full bg-primary/70" />
+                {activeCampus?.shortName ?? '本校区'}
+                <span className="text-[11px] text-muted-foreground">· 仅本校</span>
+              </span>
+            )}
 
             {currentUser.role === 'duty' ? (
               <Button

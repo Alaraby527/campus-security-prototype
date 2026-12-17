@@ -175,7 +175,9 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
     generateEventReport,
   } = useAppStore();
   const now = useNow(1000);
-  const canOperate = currentUser?.role === 'duty';
+  const canOperate =
+    currentUser?.role === 'duty' ||
+    (currentUser?.role === 'safety' && state.perms.safetyOperate);
   const [selectedPatrolId, setSelectedPatrolId] = useState<string>('');
   const [falseAlarmOpen, setFalseAlarmOpen] = useState<boolean>(false);
   const [clearOpen, setClearOpen] = useState<boolean>(false);
@@ -652,7 +654,7 @@ export const DisposalSheet: React.FC<DisposalSheetProps> = ({ event, onClose }) 
             ) : (
               <p className="w-full rounded-md border border-border bg-muted/40 px-2.5 py-2 text-[13px] leading-relaxed text-muted-foreground">
                 <span className="block">
-                  当前为只读视图：事件确认、派单、广播、误报、消警由监控中心值班员操作。
+                  当前为只读视图：事件确认、派单、广播、误报、消警由监控中心值班员操作；安全负责人可在系统管理 · 用户与角色中获授处置权限。
                 </span>
                 {event.status === 'closed' ? (
                   <Link
