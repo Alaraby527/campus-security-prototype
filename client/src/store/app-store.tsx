@@ -36,6 +36,7 @@ import type {
   EventStatus,
   EventType,
   PatrolTask,
+  RolePerms,
   SecurityEvent,
   ThresholdConfig,
   TimelineNode,
@@ -134,7 +135,16 @@ const loadState = (): AppState => {
             event.type === 'conflict',
         );
       if (parsed && hasV1Coverage && parsed.thresholds) {
-        return reanchorDemo(parsed);
+        // 旧存档补上角色权限默认值
+        const withPerms: AppState = {
+          ...parsed,
+          perms: parsed.perms ?? {
+            safetyOperate: false,
+            safetyEscalate: true,
+            opsCrossCampus: true,
+          },
+        };
+        return reanchorDemo(withPerms);
       }
     }
   } catch {
@@ -376,7 +386,8 @@ export interface AppStore {
     title: string;
     location: string;
   }) => string;
-  escalateEvent: (eventId: string) => void;
+  escalateEvent: (eventId: string, manual?: boolean) => void;
+  updatePerms: (patch: Partial<RolePerms>) => void;
   resetDemo: () => void;
   eventById: (eventId: string) => SecurityEvent | undefined;
   /** 识别服务连接状态；未配置 VITE_API_BASE 时为 'off' */
@@ -614,7 +625,23 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const setActiveCampus = useCallback((campusId: string) => {
-    setState((prev) => ({ ...prev, activeCampusId: campusId }));
+    setState((prev) => {
+      const user = users.find((item) => item.id === prev.currentUserId);
+      if (!user) return { ...prev, activeCampusId: campusId };
+      const canCross = user.role === 'ops' && prev.perms.opsCrossCampus;
+      // 无跨校区权限的角色只允许看本校
+      return {
+        ...prev,
+        activeCampusId: canCross ? campusId : user.campusId,
+      };
+    });
+  }, []);
+
+  const updatePerms = useCallback((patch: Partial<RolePerms>) => {
+    setState((prev) => ({
+      ...prev,
+      perms: { ...prev.perms, ...patch },
+    }));
   }, []);
 
   const confirmEvent = useCallback(
@@ -1259,10 +1286,45 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     [],
   );
 
-  const escalateEvent = useCallback((eventId: string) => {
+  const escalateEvent = useCallback((eventId: string, manual = false) => {
     setState((prev) => {
       const event = prev.events.find((item) => item.id === eventId);
-      if (!event || event.status !== 'pending' || event.escalatedAt) return prev;
+      if (!event) return prev;
+      const user = users.find((item) => item.id === prev.currentUserId);
+
+      if (manual) {
+        // 人工「升级督办」：安全负责人（需权限）或值班员可把进行中的事件升级给项目经理
+        const allowedRole = user?.role === 'safety' || user?.role === 'duty';
+        if (!user || !allowedRole) return prev;
+        if (user.role === 'safety' && !prev.perms.safetyEscalate) return prev;
+        const activeStatus = ['pending', 'observing', 'dispatched'];
+        if (!activeStatus.includes(event.status)) return prev;
+        if (event.timeline.some((node) => node.title === '升级督办')) return prev;
+        const target = ROLE_LABELS.ops ?? '项目经理';
+        return {
+          ...prev,
+          events: prev.events.map((item) =>
+            item.id === eventId
+              ? {
+                  ...item,
+                  escalatedAt: new Date().toISOString(),
+                  escalationNotified: true,
+                  timeline: [
+                    ...item.timeline,
+                    makeNode(
+                      '升级督办',
+                      user.name,
+                      `已人工升级督办，通知${target}跟进`,
+                    ),
+                  ],
+                }
+              : item,
+          ),
+        };
+      }
+
+      // 超时自动升级：仅处理仍未确认的告警
+      if (event.status !== 'pending' || event.escalatedAt) return prev;
       if (event.isDemo && !event.simulation) return prev;
       const target = ROLE_LABELS[prev.thresholds.escalateTo] ?? '上级';
       return {
@@ -1306,6 +1368,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     logout,
     switchUser,
     setActiveCampus,
+    updatePerms,
     confirmEvent,
     broadcastEvent,
     dispatchEvent,

@@ -1488,6 +1488,11 @@ export const reports: SafetyReport[] = [
 export const seedState = (): AppState => ({
   currentUserId: null,
   activeCampusId: 'c_east',
+  perms: {
+    safetyOperate: false,
+    safetyEscalate: true,
+    opsCrossCampus: true,
+  },
   events,
   tasks,
   devices,

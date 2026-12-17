@@ -47,6 +47,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
     markFalseAlarm,
     clearEvent,
     generateEventReport,
+    escalateEvent,
   } = useAppStore();
   const [pickedPatrol, setPickedPatrol] = useState<string>('');
   const [falseAlarmOpen, setFalseAlarmOpen] = useState<boolean>(false);
@@ -111,9 +112,28 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
     toast.success('事件报告已生成', { description: '事件状态已置为已闭环' });
   };
 
-  const canOperate = currentUser?.role === 'duty';
+  const handleEscalate = () => {
+    escalateEvent(event.id, true);
+    toast.success('已升级督办', { description: '已通知项目经理跟进' });
+  };
+
+  const role = currentUser?.role ?? 'duty';
+  const isSafety = role === 'safety';
+  // 安全负责人可选处置权限（系统管理 · 角色权限里由项目经理开关）
+  const canOperate = role === 'duty' || (isSafety && state.perms.safetyOperate);
+  const canEscalate =
+    (isSafety && state.perms.safetyEscalate) || role === 'duty';
+  const alreadyEscalated = event.timeline.some(
+    (node) => node.title === '升级督办',
+  );
   const canViewReports = canAccess(currentUser?.role ?? 'duty', '/prevention');
   const canAskAssistant = canAccess(currentUser?.role ?? 'duty', '/assistant');
+  const escalationButton = canEscalate && isActive && !alreadyEscalated ? (
+    <Button variant="outline" className="w-full" onClick={handleEscalate}>
+      <Send className="size-4" />
+      升级督办至项目经理
+    </Button>
+  ) : null;
   if (!canOperate) {
     return (
       <Panel title="处置操作" subtitle="当前角色只读视图">
@@ -130,6 +150,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
           <p className="rounded-sm border border-border bg-muted/40 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
             当前为只读视图：事件确认、派单、广播、误报、消警由监控中心值班员操作，本角色仅查看证据与时间线。
           </p>
+          {escalationButton}
           {event.status === 'closed' && canViewReports ? (
             <Button asChild className="w-full">
               <Link to="/prevention?tab=reports">
@@ -177,6 +198,8 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ event }) => {
             一键广播
           </Button>
         ) : null}
+
+        {escalationButton}
 
         {actions.dispatch || actions.transfer ? (
           <div className="rounded-md border border-border p-2.5">
