@@ -88,7 +88,7 @@ const DrillTab: React.FC = () => {
   const handleFinish = (drill: DrillRecord): void => {
     finishDrill(drill.id);
     toast.success(`${drill.name} 已结束`, {
-      description: '疏散时长、到达集合点人数与节点时间已写入演练记录',
+      description: '演练时长与各节点时间已写入演练记录',
     });
   };
 
@@ -96,7 +96,7 @@ const DrillTab: React.FC = () => {
     <div className="space-y-4">
       <Panel
         title="演练模式"
-        subtitle="模拟真实告警链路：发起演练 → 声光广播 → 楼栋疏散 → 集合点清点"
+        subtitle="模拟真实告警链路：消防疏散、防踩踏、防暴处突三类演练都能发起并沉淀记录"
         extra={
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-muted-foreground tnum">
@@ -231,7 +231,9 @@ const DrillTab: React.FC = () => {
 
                   <div className="mt-3 grid grid-cols-3 gap-2 rounded-md border border-border bg-card/60 px-3 py-2 text-center">
                     <div>
-                      <p className="text-[10px] text-muted-foreground">疏散时长</p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {drill.type === 'defense' ? '处置用时' : '疏散时长'}
+                      </p>
                       <p className="mt-0.5 text-[13px] font-medium tnum">
                         {drill.status === 'ongoing'
                           ? '计时中'
@@ -240,14 +242,16 @@ const DrillTab: React.FC = () => {
                     </div>
                     <div>
                       <p className="text-[10px] text-muted-foreground">
-                        到达集合点
+                        {drill.type === 'defense' ? '到位人数' : '到达集合点'}
                       </p>
                       <p className="mt-0.5 text-[13px] font-medium tnum">
                         {drill.evacuated}/{drill.total}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[10px] text-muted-foreground">疏散率</p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {drill.type === 'defense' ? '到位率' : '疏散率'}
+                      </p>
                       <p className="mt-0.5 text-[13px] font-medium tnum">
                         {evacuateRate}%
                       </p>

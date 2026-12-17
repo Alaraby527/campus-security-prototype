@@ -36,6 +36,10 @@ const inferScene = (buildingName: string, areaName: string): SceneKind => {
   if (text.includes('楼梯')) return 'stairs';
   if (text.includes('食堂') || text.includes('后厨') || text.includes('打餐')) return 'canteen';
   if (text.includes('实验') || text.includes('器材') || text.includes('试剂')) return 'lab';
+  if (text.includes('门卫室') || text.includes('值班室') || text.includes('值班岗'))
+    return 'guard';
+  if (text.includes('垃圾') || text.includes('围墙') || text.includes('外围'))
+    return 'perimeter';
   if (text.includes('校门') || text.includes('门卫') || text.includes('访客')) return 'gate';
   if (text.includes('操场') || text.includes('跑道') || text.includes('看台')) return 'playground';
   if (text.includes('配电') || text.includes('电缆')) return 'power';
@@ -43,7 +47,15 @@ const inferScene = (buildingName: string, areaName: string): SceneKind => {
   return 'corridor';
 };
 
-export type DetectionTone = 'fire' | 'smoke' | 'crowd' | 'fall';
+export type DetectionTone =
+  | 'fire'
+  | 'smoke'
+  | 'crowd'
+  | 'fall'
+  | 'guard'
+  | 'health'
+  | 'vehicle'
+  | 'conflict';
 
 export interface DetectionView {
   label: string;
@@ -52,13 +64,14 @@ export interface DetectionView {
 }
 
 export const buildDetection = (event: SecurityEvent): DetectionView | undefined => {
+  const base = { confidence: event.confidence };
   switch (event.type) {
     case 'fire':
-      return { label: TYPE_LABELS.fire, tone: 'fire', confidence: event.confidence };
+      return { label: TYPE_LABELS.fire, tone: 'fire', ...base };
     case 'smoke':
-      return { label: TYPE_LABELS.smoke, tone: 'smoke', confidence: event.confidence };
+      return { label: TYPE_LABELS.smoke, tone: 'smoke', ...base };
     case 'fall':
-      return { label: TYPE_LABELS.fall, tone: 'fall', confidence: event.confidence };
+      return { label: TYPE_LABELS.fall, tone: 'fall', ...base };
     case 'crowd': {
       const density = event.density;
       return {
@@ -67,9 +80,27 @@ export const buildDetection = (event: SecurityEvent): DetectionView | undefined 
             ? `人群 ${density.toFixed(1)} 人/㎡`
             : '人群聚集',
         tone: 'crowd',
-        confidence: event.confidence,
+        ...base,
       };
     }
+    case 'intrusion':
+      return { label: '可疑人员闯入', tone: 'conflict', ...base };
+    case 'conflict':
+      return { label: '人员冲突', tone: 'conflict', ...base };
+    case 'guard_sleep':
+      return { label: '疑似睡岗', tone: 'guard', ...base };
+    case 'guard_phone':
+      return { label: '疑似玩手机', tone: 'guard', ...base };
+    case 'guard_absent':
+      return { label: '岗位无人', tone: 'guard', ...base };
+    case 'health_risk':
+      return { label: '值守人员身体异常', tone: 'health', ...base };
+    case 'vehicle_intrusion':
+      return { label: '未授权车辆闯入', tone: 'vehicle', ...base };
+    case 'vehicle_speed':
+      return { label: '车辆超速', tone: 'vehicle', ...base };
+    case 'device':
+      return { label: '设备异常', tone: 'smoke', ...base };
     default:
       return undefined;
   }

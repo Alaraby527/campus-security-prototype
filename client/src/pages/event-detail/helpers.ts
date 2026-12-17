@@ -1,6 +1,14 @@
 import type { EventType } from '@/store/types';
 
-export type DetectionTone = 'fire' | 'smoke' | 'crowd' | 'fall';
+export type DetectionTone =
+  | 'fire'
+  | 'smoke'
+  | 'crowd'
+  | 'fall'
+  | 'guard'
+  | 'health'
+  | 'vehicle'
+  | 'conflict';
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 
@@ -29,6 +37,18 @@ export const detectionToneOf = (type: EventType): DetectionTone => {
       return 'smoke';
     case 'fall':
       return 'fall';
+    case 'guard_sleep':
+    case 'guard_phone':
+    case 'guard_absent':
+      return 'guard';
+    case 'health_risk':
+      return 'health';
+    case 'vehicle_intrusion':
+    case 'vehicle_speed':
+      return 'vehicle';
+    case 'conflict':
+    case 'intrusion':
+      return 'conflict';
     default:
       return 'crowd';
   }

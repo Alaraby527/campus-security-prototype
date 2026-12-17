@@ -132,6 +132,10 @@ const loadState = (): AppState => {
             event.type === 'guard_sleep' ||
             event.type === 'vehicle_intrusion' ||
             event.type === 'conflict',
+        ) &&
+        Array.isArray(parsed?.devices) &&
+        parsed.devices.some(
+          (device) => device.id === 'd38' && device.scene === 'perimeter',
         );
       if (parsed && hasV1Coverage && parsed.thresholds) {
         return reanchorDemo(parsed);
@@ -268,13 +272,93 @@ const SIMULATIONS: SimulationSpec[] = [
     triggerReason: '值守姿态识别持续 12 分钟低头伏案、无动作，疑似睡岗',
     source: '摄像头 CAM-GT-02-01',
     cameraId: 'CAM-GT-02-01',
-    scene: 'gate',
+    scene: 'guard',
     vlm: {
       conclusion: '疑似睡岗，建议立即广播点名或通知附近保安到场核实',
       confidence: 0.84,
       basis: ['姿态连续 12 分钟无明显变化', '头肩前倾、面部朝下', '夜间值守时段无访客记录'],
     },
     broadcast: '门卫室值班岗请立即应答，监控中心进行在岗抽查。',
+  },
+  {
+    type: 'guard_phone',
+    campusId: 'c_east',
+    buildingId: 'b_gate',
+    buildingName: '校门',
+    areaName: '门卫室值班岗',
+    floor: '1F',
+    level: 'L2',
+    confidence: 0.78,
+    triggerReason: '值守期间长时间低头看手机 6 分钟，期间 3 次未抬头巡视',
+    source: '摄像头 CAM-GT-02-01',
+    cameraId: 'CAM-GT-02-01',
+    scene: 'guard',
+    vlm: {
+      conclusion: '疑似值守玩手机，建议广播提醒并记录',
+      confidence: 0.8,
+      basis: ['手持设备屏幕朝向面部', '连续 6 分钟未抬头', '同期无访客进出'],
+    },
+    broadcast: '门卫室值班岗请收起手机，保持值守状态。',
+  },
+  {
+    type: 'guard_absent',
+    campusId: 'c_east',
+    buildingId: 'b_gate',
+    buildingName: '校门',
+    areaName: '门卫室值班岗',
+    floor: '1F',
+    level: 'L2',
+    confidence: 0.85,
+    triggerReason: '值班岗连续 8 分钟画面中无人，未登记离岗',
+    source: '摄像头 CAM-GT-02-01',
+    cameraId: 'CAM-GT-02-01',
+    scene: 'guard',
+    vlm: {
+      conclusion: '值班岗位无人，疑似脱岗，建议立即联系值班员并就近派人核查',
+      confidence: 0.86,
+      basis: ['连续 8 分钟画面内无人员出现', '无离岗登记与报备记录', '门卫室电话无人接听'],
+    },
+    broadcast: '门卫室值班岗请立即回到岗位并应答，监控中心进行在岗核查。',
+  },
+  {
+    type: 'health_risk',
+    campusId: 'c_east',
+    buildingId: 'b_gate',
+    buildingName: '校门',
+    areaName: '门卫室值班岗',
+    floor: '1F',
+    level: 'L3',
+    confidence: 0.94,
+    triggerReason: '值班人员突然倒地，10 秒未起身；智能手环心率 168 次/分',
+    source: '摄像头 CAM-GT-02-01 / 健康手环',
+    cameraId: 'CAM-GT-02-01',
+    scene: 'guard',
+    vlm: {
+      conclusion: '值班人员倒地无起身动作，疑似晕厥，需立即现场排查并呼叫急救',
+      confidence: 0.94,
+      basis: ['倒地后 10 秒无肢体动作', '手环心率 168 次/分且持续偏高', '值班室同期无访客'],
+    },
+    broadcast: '门卫室值班岗有人倒地，请就近保安立即前往查看并携带急救箱，同步呼叫校医。',
+  },
+  {
+    type: 'vehicle_speed',
+    campusId: 'c_east',
+    buildingId: 'b_gate',
+    buildingName: '校门',
+    areaName: '校门外主路',
+    floor: '室外',
+    level: 'L2',
+    confidence: 0.9,
+    triggerReason: '车辆通过校门口限速区，车速 42 km/h（限速 20 km/h）',
+    source: '卡口相机 CAM-KK-01',
+    cameraId: 'CAM-KK-01',
+    scene: 'gate',
+    vlm: {
+      conclusion: '车辆明显超速通过校门口，建议通知门岗提醒减速',
+      confidence: 0.88,
+      basis: ['连续 3 帧车速测算 42 km/h', '路段限速标识 20 km/h', '非上下学高峰时段，学生较少'],
+    },
+    broadcast: '校门口有车辆超速通过，请门岗注意避让并提醒司机减速。',
   },
   {
     type: 'vehicle_intrusion',
@@ -1055,6 +1139,18 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     (campusId: string, type: 'fire' | 'evacuation' | 'defense') => {
       const id = `DR-${Date.now().toString().slice(-6)}`;
       const startedAt = new Date().toISOString();
+      const name =
+        type === 'fire'
+          ? '消防疏散演练（实时）'
+          : type === 'defense'
+            ? '防暴演练（实时）'
+            : '防踩踏疏散演练（实时）';
+      const labels =
+        type === 'fire'
+          ? ['发布演练指令', '声光报警启动', '楼层疏散', '到达集合点', '清点人数']
+          : type === 'defense'
+            ? ['发布演练指令', '一键报警与广播', '安保集结', '封控校门', '控制可疑人员', '清点人员']
+            : ['发布演练指令', '声光报警启动', '楼层疏散', '到达集合点', '清点人数'];
       setState((prev) => ({
         ...prev,
         drills: [
@@ -1062,22 +1158,17 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
             id,
             campusId,
             type,
-            name:
-              type === 'fire'
-                ? '消防疏散演练（实时）'
-                : '防踩踏疏散演练（实时）',
+            name,
             startedAt,
             durationSec: 0,
             evacuated: 0,
-            total: 460,
+            total: type === 'defense' ? 12 : 460,
             status: 'ongoing',
-            nodes: [
-              { label: '发布演练指令', time: nowClock(), done: true },
-              { label: '声光报警启动', time: '待触发', done: false },
-              { label: '楼层疏散', time: '待记录', done: false },
-              { label: '到达集合点', time: '待记录', done: false },
-              { label: '清点人数', time: '待记录', done: false },
-            ],
+            nodes: labels.map((label, index) => ({
+              label,
+              time: index === 0 ? nowClock() : '待记录',
+              done: index === 0,
+            })),
           },
           ...prev.drills,
         ],
@@ -1100,7 +1191,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({
           ...drill,
           status: 'done',
           durationSec,
-          evacuated: drill.total - 8,
+          evacuated: drill.type === 'defense' ? drill.total : drill.total - 8,
           nodes: drill.nodes.map((node) => ({
             ...node,
             done: true,

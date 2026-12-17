@@ -28,22 +28,30 @@ export const formatDateTime = (iso: string): string => {
 export const elapsedSeconds = (iso: string, now: number): number =>
   Math.max(0, Math.floor((now - new Date(iso).getTime()) / 1000));
 
-export type DetectionTone = 'fire' | 'smoke' | 'crowd' | 'fall';
+export type DetectionTone =
+  | 'fire'
+  | 'smoke'
+  | 'crowd'
+  | 'fall'
+  | 'guard'
+  | 'health'
+  | 'vehicle'
+  | 'conflict';
 
 const TONE_BY_TYPE: Record<EventType, DetectionTone> = {
   fire: 'fire',
   smoke: 'smoke',
   crowd: 'crowd',
   fall: 'fall',
-  intrusion: 'crowd',
+  intrusion: 'conflict',
   device: 'smoke',
-  guard_phone: 'fall',
-  guard_sleep: 'fall',
-  guard_absent: 'fall',
-  health_risk: 'fall',
-  vehicle_intrusion: 'crowd',
-  vehicle_speed: 'crowd',
-  conflict: 'crowd',
+  guard_phone: 'guard',
+  guard_sleep: 'guard',
+  guard_absent: 'guard',
+  health_risk: 'health',
+  vehicle_intrusion: 'vehicle',
+  vehicle_speed: 'vehicle',
+  conflict: 'conflict',
 };
 
 export const detectionTone = (type: EventType): DetectionTone => TONE_BY_TYPE[type] ?? 'crowd';
@@ -71,8 +79,20 @@ export const keyFrames = (event: SecurityEvent): KeyFrame[] => {
   ];
 };
 
-const planTypeMatches = (planType: EventType, eventType: EventType): boolean =>
-  planType === eventType || (eventType === 'smoke' && planType === 'fire');
+const planTypeMatches = (planType: EventType, eventType: EventType): boolean => {
+  if (planType === eventType) return true;
+  if (eventType === 'smoke' && planType === 'fire') return true;
+  if (
+    ['guard_phone', 'guard_absent', 'health_risk'].includes(eventType) &&
+    planType === 'guard_sleep'
+  ) {
+    return true;
+  }
+  if (eventType === 'vehicle_speed' && planType === 'vehicle_intrusion') {
+    return true;
+  }
+  return false;
+};
 
 export const matchPlan = (
   plans: EmergencyPlan[],
