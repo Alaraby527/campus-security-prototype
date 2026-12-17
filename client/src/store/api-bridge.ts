@@ -13,10 +13,21 @@ import type {
 
 const RAW_BASE: string = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
 
-/** 识别服务根地址，空字符串表示纯演示模式 */
+/** 识别服务根地址，空字符串表示不带后端 */
 export const API_BASE: string = RAW_BASE.trim().replace(/\/+$/, '');
 
-export const BRIDGE_ENABLED: boolean = API_BASE.length > 0;
+/** 站点部署根路径，GitHub Pages 下为 /campus-security-prototype/ */
+const BASE_PATH: string = import.meta.env.BASE_URL;
+
+/**
+ * 静态回放模式：没有配置 VITE_API_BASE 时，直接读仓库内的 demo-api 快照数据，
+ * 让线上演示看到的告警、现场图、派单距离与本地接入 8003 时完全一致。
+ */
+export const REPLAY_MODE: boolean = API_BASE.length === 0;
+
+const FIXTURE_BASE = `${BASE_PATH}demo-api/`;
+
+export const BRIDGE_ENABLED: boolean = API_BASE.length > 0 || REPLAY_MODE;
 
 export const POLL_INTERVAL_MS = 3000;
 
@@ -76,10 +87,15 @@ const pick = <T extends string>(value: unknown, allowed: readonly T[]): T | unde
     ? (value as T)
     : undefined;
 
-/** 相对地址（如 /evidence/x.jpg）拼上识别服务根地址 */
+/** 相对地址（如 /evidence/x.jpg）拼上识别服务根地址；回放模式拼站点根路径 */
 export const resolveMediaUrl = (url?: string): string | undefined => {  if (!url) return undefined;
   if (/^(https?:|data:|blob:)/i.test(url)) return url;
-  if (!API_BASE) return url;
+  if (!API_BASE) {
+    const clean = url.replace(/^\/+/, '');
+    return clean.startsWith('demo-api/')
+      ? `${BASE_PATH}${clean}`
+      : `${FIXTURE_BASE}${clean}`;
+  }
   return `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
 };
 
@@ -218,7 +234,10 @@ export const mergeRecognition = (
 /** GET /api/security/events?since=...，兼容直接数组或 { events: [] } */
 export const fetchEvents = async (since?: string): Promise<Raw[]> => {
   const query = since ? `?since=${encodeURIComponent(since)}` : '';
-  const response = await fetch(`${API_BASE}/api/security/events${query}`, {
+  const url = REPLAY_MODE
+    ? `${FIXTURE_BASE}events.json`
+    : `${API_BASE}/api/security/events${query}`;
+  const response = await fetch(url, {
     headers: { Accept: 'application/json' },
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -233,6 +252,7 @@ export const fetchEvents = async (since?: string): Promise<Raw[]> => {
 
 /** POST /api/security/events/{id}/actions */
 export const postAction = async (eventId: string, body: BridgeActionBody): Promise<void> => {
+  if (REPLAY_MODE) return;
   const response = await fetch(
     `${API_BASE}/api/security/events/${encodeURIComponent(eventId)}/actions`,
     {
@@ -280,8 +300,23 @@ export interface DispatchResult {
   reportTo: string[];
 }
 
+/** 回放模式下派单快照只需读一次 */
+let dispatchFixture: Record<string, DispatchResult> | null = null;
+
 /** GET /api/security/dispatch：最近保安、到场预估与是否已升级 */
 export const fetchDispatch = async (eventId: string): Promise<DispatchResult | null> => {
+  if (REPLAY_MODE) {
+    try {
+      if (!dispatchFixture) {
+        const response = await fetch(`${FIXTURE_BASE}dispatch.json`);
+        if (!response.ok) return null;
+        dispatchFixture = (await response.json()) as Record<string, DispatchResult>;
+      }
+      return dispatchFixture[eventId] ?? null;
+    } catch {
+      return null;
+    }
+  }
   if (!BRIDGE_ENABLED) return null;
   try {
     const response = await fetch(
