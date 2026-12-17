@@ -20,9 +20,10 @@ import { L3Banner, OnlinePatrolPanel, TodayTasksPanel } from './duty-rail';
 import { isActiveEvent } from './helpers';
 import { LiveAlertsPanel } from './live-alerts-panel';
 import { QuickEntryPanel } from './quick-entry';
+import { SafetyHomePage } from './safety-home';
 import { TrendChartPanel } from './trend-chart';
 
-const HomePage: React.FC = () => {
+const DutyHomePage: React.FC = () => {
   const {
     state,
     currentUser,
@@ -152,6 +153,14 @@ const HomePage: React.FC = () => {
       </div>
     </div>
   );
+};
+
+const HomePage: React.FC = () => {
+  const { currentUser } = useAppStore();
+  if (currentUser?.role === 'safety') {
+    return <SafetyHomePage />;
+  }
+  return <DutyHomePage />;
 };
 
 export default HomePage;

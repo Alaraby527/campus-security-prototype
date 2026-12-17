@@ -5,6 +5,7 @@ import {
   Building2,
   Cctv,
   ChevronDown,
+  FileText,
   ClipboardList,
   LayoutDashboard,
   Menu,
@@ -48,6 +49,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { SimulationDialog } from '@/components/simulation-dialog';
 import { LevelBadge } from '@/components/security/badges';
 import { useNow } from '@/hooks/use-now';
+import { canAccess, ROLE_HOME } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/app-store';
 import { COMPANY_NAME } from '@/store/demo-data';
@@ -73,9 +75,55 @@ const formatClock = (ms: number) => {
 };
 
 const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
-  const { metrics, currentUser } = useAppStore();
-  const groups: NavGroup[] = useMemo(
-    () => [
+  const { metrics, currentUser, state } = useAppStore();
+  const role = currentUser?.role ?? 'duty';
+  const groups: NavGroup[] = useMemo(() => {
+    if (role === 'safety') {
+      return [
+        {
+          label: '安全总览',
+          items: [
+            { to: '/', label: '安全总览', icon: LayoutDashboard, end: true },
+            {
+              to: '/alerts',
+              label: '告警中心',
+              icon: Siren,
+              badge: metrics.pendingCount,
+            },
+            { to: '/prevention', label: '预防中心', icon: ShieldCheck },
+            { to: '/assistant', label: '智能助手', icon: Sparkles },
+          ],
+        },
+      ];
+    }
+    if (role === 'ops') {
+      return [
+        {
+          label: '运营',
+          items: [
+            { to: '/operations', label: '多校区运营', icon: Building2 },
+            { to: '/devices', label: '设备管理', icon: Cctv },
+            {
+              to: '/prevention?tab=reports',
+              label: '安全报告',
+              icon: FileText,
+            },
+            {
+              to: '/alerts',
+              label: '告警中心',
+              icon: Siren,
+              badge: metrics.pendingCount,
+            },
+            { to: '/assistant', label: '智能助手', icon: Sparkles },
+          ],
+        },
+        {
+          label: '系统',
+          items: [{ to: '/settings', label: '系统管理', icon: Settings2 }],
+        },
+      ];
+    }
+    return [
       {
         label: '值守',
         items: [
@@ -90,27 +138,11 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
         ],
       },
       {
-        label: '预防',
-        items: [
-          { to: '/prevention', label: '预防中心', icon: ShieldCheck },
-          { to: '/mobile', label: '巡检移动端', icon: Smartphone },
-        ],
+        label: '协同',
+        items: [{ to: '/assistant', label: '智能助手', icon: Sparkles }],
       },
-      {
-        label: '运营',
-        items: [
-          { to: '/devices', label: '设备管理', icon: Cctv },
-          { to: '/operations', label: '多校区运营', icon: Building2 },
-          { to: '/assistant', label: '智能助手', icon: Sparkles },
-        ],
-      },
-      {
-        label: '系统',
-        items: [{ to: '/settings', label: '系统管理', icon: Settings2 }],
-      },
-    ],
-    [metrics.pendingCount],
-  );
+    ];
+  }, [metrics.pendingCount, role]);
 
   const pendingText = `${metrics.pendingConfirmCount}`;
   const dutyStatus =
@@ -135,6 +167,9 @@ const SidebarBody: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
           <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
             {COMPANY_NAME} · 明德实验学校
           </p>
+          <span className="mt-1 inline-flex items-center gap-1 rounded-sm bg-primary/[0.08] px-1.5 py-0.5 text-[10px] font-medium text-primary">
+            {ROLE_LABELS[role]}视图
+          </span>
         </div>
       </div>
 
@@ -266,8 +301,94 @@ export const Layout: React.FC = () => {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
+  if (!canAccess(currentUser.role, location.pathname)) {
+    return <Navigate to={ROLE_HOME[currentUser.role]} replace />;
+  }
+
   const title =
-    NAV_TITLES.find((item) => item.match(location.pathname))?.title ?? '校园安防';
+    location.pathname === '/'
+      ? currentUser.role === 'safety'
+        ? '安全管理总览'
+        : '安全值守工作台'
+      : NAV_TITLES.find((item) => item.match(location.pathname))?.title ?? '校园安防';
+
+  if (currentUser.role === 'patrol') {
+    return (
+      <div className="flex min-h-screen flex-col bg-background">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur-md">
+          <span className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-info text-white shadow-sm">
+            <Shield className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 truncate text-[13px] font-medium">
+              巡检移动端
+              <span className="shrink-0 rounded-sm bg-primary/[0.08] px-1.5 py-0.5 text-[10px] font-normal text-primary">
+                {ROLE_LABELS.patrol}视图
+              </span>
+            </p>
+            <p className="text-[10px] text-muted-foreground">
+              {currentUser.name} · {currentUser.title}
+            </p>
+          </div>
+          <div className="ml-auto">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="flex items-center gap-2 rounded-md border border-transparent px-1.5 py-1 transition-colors hover:border-border hover:bg-accent"
+                  aria-label="用户与角色菜单"
+                >
+                  <span className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-primary to-info text-[11px] font-medium text-white shadow-xs">
+                    {currentUser.name.slice(0, 1)}
+                  </span>
+                  <span className="text-left">
+                    <span className="block text-xs leading-tight">
+                      {currentUser.name}
+                    </span>
+                    <span className="block text-[10px] leading-tight text-muted-foreground">
+                      {currentUser.roleLabel}
+                    </span>
+                  </span>
+                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-[248px]">
+                <DropdownMenuLabel className="text-[10px] font-normal text-muted-foreground">
+                  切换角色（演示）
+                </DropdownMenuLabel>
+                {users.map((user) => (
+                  <DropdownMenuItem
+                    key={user.id}
+                    onSelect={() => switchUser(user.id)}
+                    className="gap-2 text-xs"
+                  >
+                    <UserRound className="size-3.5 text-muted-foreground" />
+                    <span className="flex-1">
+                      {ROLE_LABELS[user.role]} · {user.name}
+                    </span>
+                    {currentUser.id === user.id ? (
+                      <span className="text-[10px] text-primary">当前</span>
+                    ) : null}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => logout()}
+                  className="gap-2 text-xs text-destructive"
+                >
+                  <LogOut className="size-3.5" />
+                  退出登录
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-[980px] flex-1 px-3 py-4 sm:px-4">
+          <Outlet />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -297,7 +418,12 @@ export const Layout: React.FC = () => {
           </Button>
 
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium">{title}</p>
+            <p className="flex items-center gap-1.5 truncate text-[13px] font-medium">
+              {title}
+              <span className="shrink-0 rounded-sm bg-primary/[0.08] px-1.5 py-0.5 text-[10px] font-normal text-primary">
+                {ROLE_LABELS[currentUser.role]}视图
+              </span>
+            </p>
             <p className="hidden text-[10px] text-muted-foreground sm:block">
               {activeCampus ? activeCampus.name : '全部校区'} · {title}
             </p>
@@ -356,16 +482,19 @@ export const Layout: React.FC = () => {
               </SelectContent>
             </Select>
 
-            <Button
-              size="sm"
-              variant="outline"
-              className="hidden gap-1.5 sm:inline-flex"
-              onClick={() => setSimOpen(true)}
-            >
-              <Zap className="size-3.5 text-status-l2" />
-              模拟演示
-            </Button>
+            {currentUser.role === 'duty' ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="hidden gap-1.5 sm:inline-flex"
+                onClick={() => setSimOpen(true)}
+              >
+                <Zap className="size-3.5 text-status-l2" />
+                模拟演示
+              </Button>
+            ) : null}
 
+            {currentUser.role === 'duty' || currentUser.role === 'safety' ? (
             <Popover>
               <PopoverTrigger asChild>
                 <Button
@@ -420,6 +549,7 @@ export const Layout: React.FC = () => {
                 </ul>
               </PopoverContent>
             </Popover>
+            ) : null}
 
             <span className="mx-0.5 hidden h-5 w-px bg-border sm:block" />
 
