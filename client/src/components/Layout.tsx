@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react
 import {
   BellRing,
   Bot,
+  ChevronLeft,
   Building2,
   Cctv,
   ChevronDown,
@@ -48,6 +49,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { MobileBottomNav } from '@/components/mobile-bottom-nav';
 import { MobileDemoShell } from '@/components/mobile-demo-shell';
 import { SimulationDialog } from '@/components/simulation-dialog';
 import { LevelBadge } from '@/components/security/badges';
@@ -405,24 +407,35 @@ export const Layout: React.FC = () => {
     );
   }
 
-  // 手机布局下的其它业务页（告警、地图、事件详情）：轻量顶栏 + 返回助手
+  // 手机布局下的其它业务页（告警、地图、事件详情）：轻量顶栏 + 与助手相同的底栏，
+  // 保证从任意入口点进来，底部入口都和「今天 / 待办 / 我的」保持一致
   if (isMobileMode) {
+    const mobileActiveTab =
+      location.pathname.startsWith('/alerts')
+        ? currentUser.role === 'ops'
+          ? 'campuses'
+          : 'tasks'
+        : 'today';
     return (
-      <div className="flex min-h-[100svh] flex-col bg-background">
-        <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
-          <Button asChild variant="ghost" size="sm" className="gap-1 px-2">
-            <Link to="/agent">
-              <Bot className="size-4" /> 返回助手
-            </Link>
+      <div className="flex h-[100svh] flex-col overflow-hidden bg-background">
+        <header className="z-30 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1 px-2"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/agent'))}
+          >
+            <ChevronLeft className="size-4" /> 返回
           </Button>
           <p className="min-w-0 flex-1 truncate text-center text-[15px] font-medium">
             {NAV_TITLES.find((item) => item.match(location.pathname))?.title ?? '校园安防'}
           </p>
           <span className="w-[84px]" />
         </header>
-        <main className="flex-1 px-3 py-4">
+        <main className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
           <Outlet />
         </main>
+        <MobileBottomNav role={currentUser.role} active={mobileActiveTab} />
       </div>
     );
   }

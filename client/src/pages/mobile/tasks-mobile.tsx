@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { MobileBottomNav } from '@/components/mobile-bottom-nav';
 import { ConfirmAction } from '@/components/security/confirm-action';
 import { EmptyState } from '@/components/security/page-header';
 import { Button } from '@/components/ui/button';
@@ -29,7 +30,6 @@ import { DUTY_PHONE } from '@/store/demo-data';
 import { ROLE_LABELS, TYPE_PLAIN } from '@/store/labels';
 import type { GuardReminder, PatrolMember, PatrolTask } from '@/store/types';
 
-import { bottomTabsFor } from '@/lib/agent-tabs';
 
 import { CompleteSheet } from './complete-sheet';
 import { TaskCard } from './task-card';
@@ -196,7 +196,6 @@ const MobileTasksPage: React.FC = () => {
 
   const role = currentUser?.role ?? 'patrol';
   const roleLabel = currentUser ? ROLE_LABELS[currentUser.role] : '';
-  const navItems = bottomTabsFor(role);
   const backTarget =
     role === 'ops'
       ? { path: '/agent', label: '返回今天' }
@@ -409,43 +408,11 @@ const MobileTasksPage: React.FC = () => {
         )}
       </main>
 
-      <nav
-        className={cn(
-          'grid shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]',
-          navItems.length === 3 ? 'grid-cols-3' : 'grid-cols-4',
-        )}
-      >
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = item.id === 'tasks';
-          const badge = item.id === 'tasks' ? openCount : 0;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() =>
-                navigate(item.id === 'today' ? '/agent' : `/agent?tab=${item.id}`)
-              }
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'relative flex flex-col items-center gap-1 transition-colors',
-                isPatrol ? 'py-3.5' : 'py-2.5',
-                active ? 'text-primary' : 'text-muted-foreground',
-              )}
-            >
-              <Icon className={isPatrol ? 'size-6' : 'size-5'} />
-              <span className={cn('font-medium', isPatrol ? 'text-[15px]' : 'text-[11px]')}>
-                {item.label}
-              </span>
-              {badge > 0 ? (
-                <span className="absolute right-[calc(50%-20px)] top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-status-l3 px-1 text-[10px] font-medium text-primary-foreground tnum">
-                  {badge}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </nav>
+      <MobileBottomNav
+        role={role}
+        active="tasks"
+        badges={{ tasks: openCount }}
+      />
 
       <Dialog
         open={appealTarget !== null}

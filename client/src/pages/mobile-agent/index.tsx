@@ -72,9 +72,8 @@ import type { EventStatus, PatrolTask } from '@/store/types';
 const ACTIVE_STATUSES: EventStatus[] = ['pending', 'observing', 'dispatched'];
 const THREAD_KEY = 'campus-safety-agent-thread-v1';
 
-import { ALL_TABS, bottomTabIdsFor, bottomTabsFor, type AgentTab } from '@/lib/agent-tabs';
-
-export { bottomTabsFor };
+import { MobileBottomNav } from '@/components/mobile-bottom-nav';
+import { ALL_TABS, bottomTabIdsFor, type AgentTab } from '@/lib/agent-tabs';
 
 interface AgentMessage {
   id: string;
@@ -659,7 +658,6 @@ const MobileAgentPage: React.FC = () => {
       : ['为什么判为 L3？', '生成今日安全日报', '派最近的保安去现场', '播报疏散广播', '今天还有哪些待处理？'];
 
   const tabMeta = ALL_TABS.find((item) => item.id === tab) ?? ALL_TABS[0];
-  const bottomTabs = bottomTabsFor(role);
 
   const pendingList =
     pendingActions.length > 0 ? (
@@ -1732,51 +1730,15 @@ const MobileAgentPage: React.FC = () => {
         </div>
       ) : null}
 
-      <nav
-        className={cn(
-          'grid shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]',
-          isPatrol ? 'grid-cols-3' : 'grid-cols-4',
-        )}
-      >
-        {bottomTabs.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          const badge =
-            item.id === 'tasks'
-              ? todoCount
-              : item.id === 'campuses'
-                ? campusRows.filter((row) => row.risk !== 'ok').length
-                : 0;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'relative flex flex-col items-center gap-1 transition-colors',
-                isPatrol ? 'py-3.5' : 'py-2.5',
-                active ? 'text-primary' : 'text-muted-foreground',
-              )}
-            >
-              <Icon className={isPatrol ? 'size-6' : 'size-5'} />
-              <span
-                className={cn(
-                  'font-medium',
-                  isPatrol ? 'text-[15px]' : 'text-[11px]',
-                )}
-              >
-                {item.label}
-              </span>
-              {badge > 0 ? (
-                <span className="absolute right-[calc(50%-20px)] top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-status-l3 px-1 text-[10px] font-medium text-primary-foreground tnum">
-                  {badge}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </nav>
+      <MobileBottomNav
+        role={role}
+        active={tab}
+        onSelect={setTab}
+        badges={{
+          tasks: todoCount,
+          campuses: campusRows.filter((row) => row.risk !== 'ok').length,
+        }}
+      />
 
       <Sheet
         open={reportKind !== null}
