@@ -96,9 +96,15 @@ export const buildDetection = (event: SecurityEvent): DetectionView | undefined 
     case 'health_risk':
       return { label: '值守人员身体异常', tone: 'health', ...base };
     case 'vehicle_intrusion':
-      return { label: '未授权车辆闯入', tone: 'vehicle', ...base };
-    case 'vehicle_speed':
-      return { label: '车辆超速', tone: 'vehicle', ...base };
+      return { label: '车辆强行闯入', tone: 'vehicle', ...base };
+    case 'vehicle_speed': {
+      const speed = (event.triggerReason.match(/(\d+(?:\.\d+)?)\s*km\/?h/i) ?? [])[1];
+      return {
+        label: speed ? `车辆超速 ${speed} km/h` : '车辆超速',
+        tone: 'vehicle',
+        ...base,
+      };
+    }
     case 'device':
       return { label: '设备异常', tone: 'smoke', ...base };
     default:

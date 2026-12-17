@@ -72,7 +72,9 @@ const photoFileFor = (
     if (scene === 'corridor' || scene === 'dorm' || scene === 'stairs') return 'corridor-smoke';
   }
 
-  if (tone === 'vehicle' || label.includes('车辆')) return 'gate-vehicle';
+  if (tone === 'vehicle' || label.includes('车辆')) {
+    return label.includes('闯入') || label.includes('冲撞') ? 'gate-collision' : 'gate-vehicle';
+  }
 
   if (label.includes('可疑人员') || (label.includes('闯入') && !label.includes('车辆'))) {
     return 'gate-intrusion';
