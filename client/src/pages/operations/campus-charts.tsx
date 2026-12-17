@@ -106,32 +106,32 @@ export const CampusCharts: React.FC<CampusChartsProps> = ({ stats, trend }) => {
   );
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid min-h-0 flex-1 gap-3 sm:grid-cols-2">
       <Panel
+        className="min-h-0"
+        bodyClassName="min-h-0 p-2"
         title="告警数与误报数对比"
         subtitle="各校区累计告警总量与误报数量"
       >
-        <div className="p-2">
-          <ReactECharts
-            option={barOption}
-            theme="ud"
-            notMerge
-            className="h-[260px] w-full sm:h-[320px]"
-          />
-        </div>
+        <ReactECharts
+          option={barOption}
+          theme="ud"
+          notMerge
+          style={{ height: '100%', width: '100%', minHeight: 160 }}
+        />
       </Panel>
       <Panel
+        className="min-h-0"
+        bodyClassName="min-h-0 p-2"
         title="响应时长趋势"
         subtitle={trend.caption}
       >
-        <div className="p-2">
-          <ReactECharts
-            option={lineOption}
-            theme="ud"
-            notMerge
-            className="h-[260px] w-full sm:h-[320px]"
-          />
-        </div>
+        <ReactECharts
+          option={lineOption}
+          theme="ud"
+          notMerge
+          style={{ height: '100%', width: '100%', minHeight: 160 }}
+        />
       </Panel>
     </div>
   );

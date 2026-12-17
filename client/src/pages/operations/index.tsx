@@ -75,8 +75,9 @@ const OperationsPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="flex flex-col gap-3 xl:h-[calc(100svh-144px)] xl:min-h-[660px] xl:overflow-hidden">
       <PageHeader
+        className="shrink-0 pb-3"
         title="多校区运营"
         description={`${COMPANY_NAME} · 多校区统一值守 · 服务范围：${campuses
           .map((campus) => campus.name)
@@ -106,22 +107,31 @@ const OperationsPage: React.FC = () => {
         </div>
       </PageHeader>
 
-      <OverviewCards stat={overview} />
+      <div className="shrink-0">
+        <OverviewCards stat={overview} />
+      </div>
 
-      <CampusSummary campus={activeCampus} metrics={metrics} />
+      <div className="grid gap-3 xl:min-h-0 xl:flex-1 xl:grid-cols-12">
+        <div className="flex min-h-0 flex-col gap-3 xl:col-span-8">
+          <CampusCompareTable stats={stats} overall={overall} />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <CampusCharts stats={stats} trend={trend} />
+          </div>
+        </div>
 
-      <CampusCompareTable stats={stats} overall={overall} />
-
-      <CampusCharts stats={stats} trend={trend} />
-
-      <ReportPanel
-        reports={monthlyReports}
-        stats={stats}
-        openReportId={openReportId}
-        onOpen={setOpenReportId}
-        onClose={() => setOpenReportId(null)}
-        onGenerate={handleGenerateReport}
-      />
+        <div className="flex min-h-0 flex-col gap-3 xl:col-span-4">
+          <CampusSummary campus={activeCampus} metrics={metrics} />
+          <ReportPanel
+            className="min-h-0 flex-1"
+            reports={monthlyReports}
+            stats={stats}
+            openReportId={openReportId}
+            onOpen={setOpenReportId}
+            onClose={() => setOpenReportId(null)}
+            onGenerate={handleGenerateReport}
+          />
+        </div>
+      </div>
     </div>
   );
 };

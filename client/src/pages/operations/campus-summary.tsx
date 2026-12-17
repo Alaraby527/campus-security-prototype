@@ -42,28 +42,30 @@ export const CampusSummary: React.FC<CampusSummaryProps> = ({
   return (
     <Panel
       title="当前校区"
-      subtitle={`${campus?.name ?? '全部校区'}${
-        campus ? ` · ${campus.address}` : ' · 汇总两校区数据'
+      subtitle={`${campus?.shortName ?? '全部校区'} · ${
+        campus ? '切换后全站按该校区过滤' : '汇总两校区数据'
       }`}
       extra={
-        <span className="hidden items-center gap-1.5 rounded-sm border border-border bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground sm:inline-flex">
-          <Building2 className="size-3.5" />
-          切换后全站按该校区过滤
+        <span className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+          <Building2 className="size-3" />
+          实时
         </span>
       }
     >
-      <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-3 gap-2 p-3">
         {items.map((item) => (
           <div
             key={item.label}
-            className="rounded-md border border-border bg-muted/20 px-3 py-2.5"
+            className="rounded-md border border-border bg-muted/20 px-2.5 py-2"
           >
-            <div className="text-[11px] text-muted-foreground">{item.label}</div>
+            <div className="truncate text-[10px] text-muted-foreground">
+              {item.label}
+            </div>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="font-display text-[18px] font-semibold leading-none tnum">
+              <span className="font-display text-[16px] font-semibold leading-none tnum">
                 {item.value}
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-[10px] text-muted-foreground">
                 {item.unit}
               </span>
             </div>

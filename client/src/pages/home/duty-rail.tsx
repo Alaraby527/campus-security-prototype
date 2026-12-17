@@ -71,13 +71,19 @@ const TASK_STATUS_STYLES: Record<
 interface TodayTasksPanelProps {
   tasks: PatrolTask[];
   patrolMembers: PatrolMember[];
+  className?: string;
+  bodyClassName?: string;
 }
 
 export const TodayTasksPanel: React.FC<TodayTasksPanelProps> = ({
   tasks,
   patrolMembers,
+  className,
+  bodyClassName,
 }) => (
   <Panel
+    className={className}
+    bodyClassName={bodyClassName}
     title="今日巡检任务"
     subtitle="还没做完的任务，和负责的人"
     extra={
@@ -131,15 +137,21 @@ export const TodayTasksPanel: React.FC<TodayTasksPanelProps> = ({
 
 interface OnlinePatrolPanelProps {
   patrolMembers: PatrolMember[];
+  className?: string;
+  bodyClassName?: string;
 }
 
 export const OnlinePatrolPanel: React.FC<OnlinePatrolPanelProps> = ({
   patrolMembers,
+  className,
+  bodyClassName,
 }) => {
   const onlineMembers = patrolMembers.filter((member) => member.online);
 
   return (
     <Panel
+      className={className}
+      bodyClassName={bodyClassName}
       title="在线保安"
       subtitle="现在在岗、能派去现场的保安"
       extra={

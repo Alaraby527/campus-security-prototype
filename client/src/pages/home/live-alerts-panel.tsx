@@ -13,9 +13,15 @@ import { clockOf, isActiveEvent } from './helpers';
 
 interface LiveAlertsPanelProps {
   events: SecurityEvent[];
+  className?: string;
+  bodyClassName?: string;
 }
 
-export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
+export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({
+  events,
+  className,
+  bodyClassName,
+}) => {
   const { currentUser } = useAppStore();
   const role = currentUser?.role ?? 'safety';
   const canMonitor = canAccess(role, '/monitor');
@@ -24,6 +30,8 @@ export const LiveAlertsPanel: React.FC<LiveAlertsPanelProps> = ({ events }) => {
 
   return (
     <Panel
+      className={className}
+      bodyClassName={bodyClassName}
       title="实时告警"
       subtitle="还没处理完的告警，新的排在最前面"
       extra={

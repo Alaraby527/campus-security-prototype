@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -53,10 +53,12 @@ const DutyHomePage: React.FC = () => {
   );
 
   const onlineCount = patrolMembers.filter((member) => member.online).length;
+  const [railTab, setRailTab] = useState<'tasks' | 'patrol'>('tasks');
 
   return (
-    <div className="space-y-4 rise sm:space-y-5">
+    <div className="flex flex-col gap-3 rise xl:h-[calc(100svh-144px)] xl:min-h-[660px] xl:overflow-hidden">
       <PageHeader
+        className="shrink-0 pb-3"
         title="校园安全工作台"
         description={`${currentUser?.name ?? '学校安全负责人'} · ${
           currentUser?.roleLabel ?? '学校安全负责人'
@@ -76,14 +78,18 @@ const DutyHomePage: React.FC = () => {
         </Button>
       </PageHeader>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_336px]">
-        <div className="space-y-4">
-          <div className="xl:hidden">
+      <div className="grid gap-3 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_336px]">
+        <div className="flex min-h-0 flex-col gap-3">
+          <div className="shrink-0 xl:hidden">
             <L3Banner event={l3Event} />
           </div>
-          <LiveAlertsPanel events={visibleEvents} />
+          <LiveAlertsPanel
+            className="min-h-0 flex-1"
+            bodyClassName="min-h-0 overflow-y-auto"
+            events={visibleEvents}
+          />
           <div
-            className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-5"
+            className="grid shrink-0 grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-5"
             data-ai-section-type="card-stat"
           >
         <MetricCard
@@ -148,7 +154,7 @@ const DutyHomePage: React.FC = () => {
         />
           </div>
 
-          <details className="fold-panel rounded-lg border border-border bg-card">
+          <details className="fold-panel shrink-0 rounded-lg border border-border bg-card">
             <summary className="flex items-center gap-2 px-4 py-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
               <ChevronRight className="fold-chevron size-4 shrink-0 transition-transform" />
               更多统计：各校区情况 · 最近 7 天告警数
@@ -164,16 +170,59 @@ const DutyHomePage: React.FC = () => {
           </details>
         </div>
 
-        <aside className="space-y-4">
-          <div className="hidden xl:block">
+        <aside className="flex min-h-0 flex-col gap-3">
+          <div className="shrink-0">
             <L3Banner event={l3Event} />
           </div>
-          <QuickEntryPanel />
-          <TodayTasksPanel tasks={openTasks} patrolMembers={patrolMembers} />
-          <OnlinePatrolPanel patrolMembers={patrolMembers} />
-          <p className="flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
-            <span>在线保安 {onlineCount} 人待命</span>
-          </p>
+          <div className="shrink-0">
+            <QuickEntryPanel />
+          </div>
+          <div
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-muted/30 p-0.5"
+            role="tablist"
+            aria-label="待办与在线保安"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={railTab === 'tasks'}
+              onClick={() => setRailTab('tasks')}
+              className={`flex-1 rounded-sm px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                railTab === 'tasks'
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              今日任务 {openTasks.length}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={railTab === 'patrol'}
+              onClick={() => setRailTab('patrol')}
+              className={`flex-1 rounded-sm px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                railTab === 'patrol'
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              在线保安 {onlineCount}/{patrolMembers.length}
+            </button>
+          </div>
+          {railTab === 'tasks' ? (
+            <TodayTasksPanel
+              className="min-h-0 flex-1"
+              bodyClassName="min-h-0 overflow-y-auto"
+              tasks={openTasks}
+              patrolMembers={patrolMembers}
+            />
+          ) : (
+            <OnlinePatrolPanel
+              className="min-h-0 flex-1"
+              bodyClassName="min-h-0 overflow-y-auto"
+              patrolMembers={patrolMembers}
+            />
+          )}
         </aside>
       </div>
     </div>

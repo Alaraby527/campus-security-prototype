@@ -51,20 +51,16 @@ export const QuickEntryPanel: React.FC = () => {
 
   return (
     <Panel title="常用功能" subtitle="点一下就能去">
-      <div className="grid grid-cols-2 gap-2 p-4" data-ai-section-type="card-menu">
+      <div className="grid grid-cols-3 gap-1.5 p-2.5" data-ai-section-type="card-menu">
         {entries.map((entry) => (
           <Link
             key={entry.to}
             to={entry.to}
-            className="flex flex-col gap-2 rounded-md border border-border bg-background/30 p-3 transition-colors hover:border-primary/40 hover:bg-primary/[0.06]"
+            title={entry.hint}
+            className="flex min-w-0 items-center gap-1.5 rounded-md border border-border bg-background/30 px-2 py-2 transition-colors hover:border-primary/40 hover:bg-primary/[0.06]"
           >
-            <entry.icon className="size-4 text-primary" />
-            <span>
-              <span className="block text-[12px] font-medium">{entry.label}</span>
-              <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
-                {entry.hint}
-              </span>
-            </span>
+            <entry.icon className="size-3.5 shrink-0 text-primary" />
+            <span className="truncate text-[11px] font-medium">{entry.label}</span>
           </Link>
         ))}
       </div>

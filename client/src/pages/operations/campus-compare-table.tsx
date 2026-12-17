@@ -37,8 +37,8 @@ interface CampusCompareTableProps {
 }
 
 const HEAD_CELL =
-  'px-4 py-3 text-left text-[11px] font-medium whitespace-nowrap text-muted-foreground';
-const CELL = 'px-4 py-3 text-[13px] whitespace-nowrap';
+  'px-3 py-2 text-left text-[11px] font-medium whitespace-nowrap text-muted-foreground';
+const CELL = 'px-3 py-2 text-[12.5px] whitespace-nowrap';
 
 export const CampusCompareTable: React.FC<CampusCompareTableProps> = ({
   stats,
@@ -117,7 +117,7 @@ export const CampusCompareTable: React.FC<CampusCompareTableProps> = ({
         })}
       </div>
       <div className="hidden md:block">
-      <table className="w-full min-w-[860px] border-collapse">
+      <table className="w-full min-w-[700px] border-collapse">
         <thead className="bg-muted/30">
           <tr>
             <th className={HEAD_CELL}>校区</th>

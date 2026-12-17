@@ -20,6 +20,7 @@ import {
 } from './metrics';
 
 interface ReportPanelProps {
+  className?: string;
   reports: SafetyReport[];
   stats: CampusStat[];
   openReportId: string | null;
@@ -36,6 +37,7 @@ const campusNameOf = (stats: CampusStat[], campusId?: string): string => {
 };
 
 export const ReportPanel: React.FC<ReportPanelProps> = ({
+  className,
   reports,
   stats,
   openReportId,
@@ -49,6 +51,8 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
 
   return (
     <Panel
+      className={className}
+      bodyClassName="min-h-0 overflow-y-auto"
       title="月度服务报告"
       subtitle="由事件、设备与处置数据自动生成，可直接用于客户交付"
       extra={
@@ -72,7 +76,7 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
       ) : (
         <ul className="divide-y divide-border">
           {reports.map((report) => (
-            <li key={report.id} className="px-4 py-3">
+            <li key={report.id} className="px-3 py-2.5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -97,14 +101,14 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
                   查看报告内容
                 </Button>
               </div>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+              <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">
                 {report.summary}
               </p>
-              <ul className="mt-2 space-y-1">
-                {report.highlights.map((item) => (
+              <ul className="mt-1.5 space-y-0.5">
+                {report.highlights.slice(0, 2).map((item) => (
                   <li
                     key={item}
-                    className="flex items-start gap-2 text-[12px] leading-relaxed"
+                    className="flex items-start gap-2 text-[11.5px] leading-relaxed"
                   >
                     <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary/70" />
                     <span>{item}</span>
