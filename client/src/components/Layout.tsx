@@ -408,7 +408,12 @@ export const Layout: React.FC = () => {
           </Button>
 
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium">{title}</p>
+            <p className="flex items-center gap-1.5 truncate text-[13px] font-medium">
+              {title}
+              <span className="shrink-0 rounded-sm bg-primary/[0.08] px-1.5 py-0.5 text-[10px] font-normal text-primary">
+                {ROLE_LABELS[currentUser.role]}视图
+              </span>
+            </p>
             <p className="hidden text-[10px] text-muted-foreground sm:block">
               {activeCampus ? activeCampus.name : '全部校区'} · 实时值守
             </p>
