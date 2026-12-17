@@ -159,3 +159,211 @@ details.fold-panel > summary::-webkit-details-marker {
 details.fold-panel[open] > summary .fold-chevron {
   transform: rotate(90deg);
 }
+
+/* ===== 真实地图底图与实时状态标记 ===== */
+.campus-real-map .leaflet-container {
+  font-family: inherit;
+  background: #dbe7dc;
+}
+.campus-real-map .leaflet-control-attribution {
+  display: none;
+}
+.campus-div-icon {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.campus-real-map .campus-map-tile {
+  transition: opacity 0.2s ease;
+}
+
+.campus-map-dark[data-map-style='standard'] .campus-map-tile {
+  filter: brightness(0.6) saturate(0.72) contrast(1.15) hue-rotate(168deg);
+}
+.campus-map-dark[data-map-style='satellite'] .campus-map-tile {
+  filter: brightness(0.78) saturate(0.9) contrast(1.08);
+}
+.campus-map-dark .leaflet-control-zoom {
+  display: none;
+}
+.campus-map-dark .leaflet-control-zoom a {
+  background: rgba(8, 20, 35, 0.88);
+  color: #dff3ff;
+  border-color: rgba(56, 189, 248, 0.25);
+}
+.campus-map-dark .leaflet-control-zoom a:hover {
+  background: rgba(14, 116, 144, 0.85);
+  color: #ffffff;
+}
+
+.campus-region-shape {
+  transition: fill-opacity 0.25s ease, stroke-width 0.2s ease;
+  cursor: pointer;
+}
+
+/* 区域名称 + 状态标签 */
+.campus-region-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.campus-region-label .arrow {
+  font-size: 9px;
+  line-height: 1;
+  color: var(--region-color);
+}
+.campus-region-label.is-active {
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.35), 0 6px 16px rgba(15, 23, 42, 0.25);
+}
+.campus-region-label.is-dark {
+  background: rgba(7, 18, 32, 0.86);
+  border-color: rgba(56, 189, 248, 0.28);
+  color: #e6f6ff;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.campus-region-label.is-dark.is-active {
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55), 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+/* 告警点位 */
+.campus-alert-marker {
+  position: relative;
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.campus-alert-marker .ping {
+  position: absolute;
+  inset: 2px;
+  border-radius: 999px;
+  opacity: 0.45;
+  animation: campus-ping 1.7s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.campus-alert-marker .core {
+  position: relative;
+  display: inline-flex;
+  width: 27px;
+  height: 27px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+.campus-alert-marker.level-l3 .ping,
+.campus-alert-marker.level-l3 .core {
+  background: #ef4444;
+}
+.campus-alert-marker.level-l2 .ping,
+.campus-alert-marker.level-l2 .core {
+  background: #f59e0b;
+}
+.campus-alert-marker.level-l1 .ping,
+.campus-alert-marker.level-l1 .core {
+  background: #3b82f6;
+}
+.campus-alert-marker.is-active .core {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.55), 0 5px 12px rgba(0, 0, 0, 0.4);
+}
+@keyframes campus-ping {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  75%,
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+/* 在岗保安 */
+.campus-guard-marker {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+.campus-guard-marker.is-online {
+  background: #2563eb;
+}
+.campus-guard-marker.is-offline {
+  background: #94a3b8;
+}
+.campus-guard-marker.is-active {
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.5), 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* 巡逻点位 */
+.campus-patrol-marker {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+.campus-patrol-marker.status-done {
+  background: #16a34a;
+  opacity: 0.82;
+}
+.campus-patrol-marker.status-pending {
+  background: #3b82f6;
+}
+.campus-patrol-marker.status-missed {
+  background: #ef4444;
+}
+.campus-patrol-marker.is-active {
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.55), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+.campus-map-tooltip {
+  background: rgba(15, 23, 42, 0.92) !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  padding: 4px 8px !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28) !important;
+}
+.campus-map-tooltip::before {
+  display: none !important;
+}
