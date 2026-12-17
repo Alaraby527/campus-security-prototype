@@ -95,6 +95,7 @@ export interface EventFilters {
   type: 'all' | EventType;
   status: 'all' | EventStatus;
   keyword: string;
+  todayClosed: boolean;
 }
 
 export const DEFAULT_FILTERS: EventFilters = {
@@ -102,13 +103,25 @@ export const DEFAULT_FILTERS: EventFilters = {
   type: 'all',
   status: 'all',
   keyword: '',
+  todayClosed: false,
+};
+
+const isTodayIso = (iso: string): boolean => {
+  const date = new Date(iso);
+  const now = new Date();
+  return (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  );
 };
 
 export const hasActiveFilters = (filters: EventFilters): boolean =>
   filters.level !== 'all' ||
   filters.type !== 'all' ||
   filters.status !== 'all' ||
-  filters.keyword.trim().length > 0;
+  filters.keyword.trim().length > 0 ||
+  filters.todayClosed;
 
 export const filterEvents = (
   events: SecurityEvent[],
@@ -119,6 +132,10 @@ export const filterEvents = (
     if (filters.level !== 'all' && event.level !== filters.level) return false;
     if (filters.type !== 'all' && event.type !== filters.type) return false;
     if (filters.status !== 'all' && event.status !== filters.status) return false;
+    if (filters.todayClosed) {
+      const closed = event.status === 'cleared' || event.status === 'closed';
+      if (!closed || !isTodayIso(event.createdAt)) return false;
+    }
     if (!keyword) return true;
     return [
       event.id,

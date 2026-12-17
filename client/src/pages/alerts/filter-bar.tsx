@@ -69,7 +69,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       <Select
         value={filters.level}
         onValueChange={(value: string) =>
-          onFiltersChange({ ...filters, level: value as EventFilters['level'] })
+          onFiltersChange({ ...filters, todayClosed: false, level: value as EventFilters['level'] })
         }
       >
         <SelectTrigger className="h-8 w-[112px] text-xs" aria-label="按等级筛选">
@@ -88,7 +88,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       <Select
         value={filters.type}
         onValueChange={(value: string) =>
-          onFiltersChange({ ...filters, type: value as EventFilters['type'] })
+          onFiltersChange({ ...filters, todayClosed: false, type: value as EventFilters['type'] })
         }
       >
         <SelectTrigger className="h-8 w-[118px] text-xs" aria-label="按类型筛选">
@@ -107,7 +107,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       <Select
         value={filters.status}
         onValueChange={(value: string) =>
-          onFiltersChange({ ...filters, status: value as EventFilters['status'] })
+          onFiltersChange({ ...filters, todayClosed: false, status: value as EventFilters['status'] })
         }
       >
         <SelectTrigger className="h-8 w-[118px] text-xs" aria-label="按状态筛选">

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { FileText, Inbox, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -39,6 +39,7 @@ const CREATE_LABELS: Record<'weekly' | 'monthly' | 'drill', string> = {
 const ReportsTab: React.FC = () => {
   const { state, campuses, createReport } = useAppStore();
   const { reports } = state;
+  const [openReportIds, setOpenReportIds] = useState<string[]>([]);
 
   const sortedReports = useMemo(
     () =>
@@ -58,8 +59,9 @@ const ReportsTab: React.FC = () => {
 
   const handleCreate = (type: 'weekly' | 'monthly' | 'drill'): void => {
     const id = createReport(type);
+    setOpenReportIds((prev) => [id, ...prev.filter((item) => item !== id)]);
     toast.success(`${CREATE_LABELS[type]}已生成`, {
-      description: `报告编号 ${id}，已插入列表顶部，统计口径为当前校区真实告警数据`,
+      description: `报告编号 ${id}，已插入列表顶部并展开，统计口径为当前校区真实告警数据`,
     });
   };
 
@@ -96,7 +98,12 @@ const ReportsTab: React.FC = () => {
             }
           />
         ) : (
-          <Accordion type="multiple" className="divide-y divide-border">
+          <Accordion
+            type="multiple"
+            value={openReportIds}
+            onValueChange={setOpenReportIds}
+            className="divide-y divide-border"
+          >
             {sortedReports.map((report) => (
               <AccordionItem
                 key={report.id}

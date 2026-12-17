@@ -51,6 +51,7 @@ const AlertsPage: React.FC = () => {
     type: (searchParams.get('type') as EventFilters['type']) ?? DEFAULT_FILTERS.type,
     status: (searchParams.get('status') as EventFilters['status']) ?? DEFAULT_FILTERS.status,
     keyword: searchParams.get('q') ?? DEFAULT_FILTERS.keyword,
+    todayClosed: searchParams.get('closed_today') === '1',
   };
   const setFilters = (next: EventFilters): void => {
     setSearchParams(
@@ -66,13 +67,25 @@ const AlertsPage: React.FC = () => {
           if (value === empty) params.delete(key);
           else params.set(key, value);
         });
+        if (next.todayClosed) params.set('closed_today', '1');
+        else params.delete('closed_today');
         return params;
       },
       { replace: true },
     );
   };
   const toggleStatus = (status: EventFilters['status']): void =>
-    setFilters({ ...filters, status: filters.status === status ? 'all' : status });
+    setFilters({
+      ...filters,
+      todayClosed: false,
+      status: filters.status === status ? 'all' : status,
+    });
+  const toggleTodayClosed = (): void =>
+    setFilters({
+      ...filters,
+      status: 'all',
+      todayClosed: !filters.todayClosed,
+    });
   const [simulationOpen, setSimulationOpen] = useState<boolean>(false);
 
   const focusId = searchParams.get('focus');
@@ -82,7 +95,14 @@ const AlertsPage: React.FC = () => {
 
   const filteredEvents = useMemo(
     () => filterEvents(visibleEvents, filters),
-    [visibleEvents, filters.level, filters.type, filters.status, filters.keyword],
+    [
+      visibleEvents,
+      filters.level,
+      filters.type,
+      filters.status,
+      filters.keyword,
+      filters.todayClosed,
+    ],
   );
 
   const campusNames = useMemo(
@@ -169,9 +189,11 @@ const AlertsPage: React.FC = () => {
           />
           <StatBlock
             label="今日闭环"
-            hint="已消警 / 已闭环"
+            hint="已消警 / 已闭环 · 点击查看"
             value={stats.closedToday}
             tone="text-status-closed"
+            active={filters.todayClosed}
+            onClick={toggleTodayClosed}
           />
         </div>
 

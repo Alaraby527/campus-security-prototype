@@ -22,7 +22,7 @@ export const UsersTab: React.FC = () => {
           <span className="mx-1 rounded-sm border border-border bg-muted px-1.5 py-0.5 text-foreground tnum">
             123456
           </span>
-          ；顶栏头像菜单可随时切换身份体验不同角色视图。
+          ；顶栏头像菜单可随时切换身份，切换为巡检保安时进入移动端任务界面。
         </span>
       </div>
 
