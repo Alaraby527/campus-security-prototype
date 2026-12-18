@@ -48,8 +48,7 @@
 | 类型 | 链接 / 说明 |
 | --- | --- |
 | 在线可交互原型 | https://alaraby527.github.io/campus-security-prototype/ |
-| 产品 PRD（在线） | https://ocnoxlehf0e4.feishu.cn/docx/QvXHdjhvLo0o8vxEybQc9XQXnme |
-| 产品 PRD（仓库副本） | [docs/PRD.md](docs/PRD.md) |
+| 产品 PRD（Markdown 全文） | [docs/PRD.md](docs/PRD.md) |
 | 系统流程图 | [docs/assets/system-flow.jpg](docs/assets/system-flow.jpg) |
 | 演示视频 / 路演 PPT | 待补充（提交前上传） |
 
