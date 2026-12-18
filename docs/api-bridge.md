@@ -55,7 +55,7 @@ VITE_API_BASE=http://127.0.0.1:8000 npm run dev
 值班员处置后平台回传，返回任意 2xx 即可。只回传来自识别服务的事件。
 
 ```json
-{ "action": "confirm", "operatorId": "safe-admin", "operatorName": "陈守明", "note": "可选备注" }
+{ "action": "confirm", "operatorId": "manager", "operatorName": "周敏", "note": "可选备注" }
 ```
 
 `action` 取值：`confirm` 确认、`false_alarm` 误报（`note`=误报原因，可作训练负样本）、`dispatch` 派单 / 转现场、`broadcast` 广播、`clear` 消警或现场处置完成。
@@ -74,9 +74,8 @@ VITE_API_BASE=http://127.0.0.1:8000 npm run dev
 | `smoke` | 烟雾 | `guard_sleep` | 保安睡岗 |
 | `crowd` | 人群密度 | `guard_absent` | 保安脱岗 |
 | `fall` | 跌倒 | `health_risk` | 健康风险 |
-| `intrusion` | 违规闯入 | `vehicle_intrusion` | 车辆闯入 |
-| `device` | 设备异常 | `vehicle_speed` | 车辆超速 |
-| | | `conflict` | 疑似冲突 |
+| `intrusion` | 违规闯入 | `vehicle_speed` | 车辆超速 |
+| `device` | 设备异常 | `conflict` | 疑似冲突 |
 
 ## 5. 模拟器
 
