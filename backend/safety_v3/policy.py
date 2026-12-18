@@ -26,8 +26,6 @@ def visual(key,mode,boxes,t,digest,limit,restricted,smoke=False,heat=False):
             reason='、'.join(k for k,v in [('疑似明火',f),(smoke_label,s),('烟感报警',smoke),
                     ('温感报警',heat),('多帧出现明火',repeated)] if v)
             out.append(('fire' if f else 'smoke',3 if urgent else 2,reason,['119'] if urgent else []))
-    if mode in ('auto','vehicle') and cars and restricted:
-        out.append(('vehicle_intrusion',2,'禁行区出现'+ '、'.join(cars)+'，核查通行权限',[]))
     return out,people,cars,scores
 
 def signal(key,kind,injury,t):
@@ -43,7 +41,6 @@ def signal(key,kind,injury,t):
     name,level,reason,phones={
         'conflict':('conflict',2,'疑似冲突，立即核查',[]),
         'violence':('conflict',3,'现场报告暴力威胁',['110']),
-        'collision':('vehicle_intrusion',3,'现场报告车辆冲撞',['110']),
         'fire':('fire',3,'现场报告火情',['119']),
         'crush':('crowd',3,'现场报告人群挤压险情',['110','120']),
         'fall':('fall',3,'现场报告有人倒地',['120']),

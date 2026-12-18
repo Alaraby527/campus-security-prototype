@@ -47,7 +47,6 @@ export const TYPE_LABELS: Record<EventType, string> = {
   guard_sleep: '保安睡岗',
   guard_absent: '保安脱岗',
   health_risk: '健康风险',
-  vehicle_intrusion: '车辆闯入',
   vehicle_speed: '车辆超速',
   conflict: '疑似冲突',
 };
@@ -64,7 +63,6 @@ export const TYPE_PLAIN: Record<EventType, string> = {
   guard_sleep: '当班保安好像睡着了',
   guard_absent: '当班保安人不在岗',
   health_risk: '有人身体不舒服，可能晕倒',
-  vehicle_intrusion: '有车硬闯校门，快通知门岗',
   vehicle_speed: '有车在校内开太快',
   conflict: '有人推搡打架，快广播劝开',
 };

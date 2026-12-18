@@ -44,11 +44,6 @@ const AUTO_CALL_RULES: Partial<Record<EventType, AutoCallRule>> = {
     label: '医疗急救',
     condition: '人员倒地 / 受伤，60 秒无人确认或现场无法唤醒',
   },
-  vehicle_intrusion: {
-    number: '110',
-    label: '公安报警',
-    condition: '车辆闯入 / 冲撞岗亭；伤人加 120，起火加 119',
-  },
   vehicle_speed: {
     number: '110',
     label: '公安报警',

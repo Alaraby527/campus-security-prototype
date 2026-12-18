@@ -170,7 +170,7 @@ def frames(mode:Literal['auto','crowd','vehicle','fire']='auto',image:bytes=Body
                      temp='high' if heatAlarm else 'offline',manual='offline')
         rows=[]
         for d in decisions:
-            extra=dict(info,confidence=conf,count=n if d[0]=='crowd' else len(cars) if d[0]=='vehicle_intrusion' else sum(b[0] in ('fire','smoke') for b in boxes))
+            extra=dict(info,confidence=conf,count=n if d[0]=='crowd' else sum(b[0] in ('fire','smoke') for b in boxes))
             if d[0]=='crowd':
                 extra['density']=n
             rows.append(publish(cameraId,demo,d,shot,**extra,sensors=sensors))
@@ -276,8 +276,6 @@ def behavior_pipeline():
 _BEHAVIOR_MAP={
     'fall':('fall',3,'图像检测到人员倒地，请立即核查',['120']),
     'conflict':('conflict',2,'图像检测到多人疑似冲突，请人工核验',[]),
-    'intrusion':('vehicle_intrusion',2,'图像检测到车辆进入禁行区，核查通行权限',[]),
-    'wrong_way':('vehicle_intrusion',2,'图像检测到车辆逆行，核查通行权限',[]),
 }
 @app.post(api+'/behaviors')
 def behaviors(image:bytes=Body(media_type='image/jpeg'),cameraId:str='CAM-UNKNOWN',demo:bool=False):

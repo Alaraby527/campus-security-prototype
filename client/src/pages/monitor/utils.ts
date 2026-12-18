@@ -95,8 +95,6 @@ export const buildDetection = (event: SecurityEvent): DetectionView | undefined 
       return { label: '岗位无人', tone: 'guard', ...base };
     case 'health_risk':
       return { label: '值守人员身体异常', tone: 'health', ...base };
-    case 'vehicle_intrusion':
-      return { label: '车辆强行闯入', tone: 'vehicle', ...base };
     case 'vehicle_speed': {
       const speed = (event.triggerReason.match(/(\d+(?:\.\d+)?)\s*km\/?h/i) ?? [])[1];
       return {

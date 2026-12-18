@@ -49,7 +49,6 @@ const TONE_BY_TYPE: Record<EventType, DetectionTone> = {
   guard_sleep: 'guard',
   guard_absent: 'guard',
   health_risk: 'health',
-  vehicle_intrusion: 'vehicle',
   vehicle_speed: 'vehicle',
   conflict: 'conflict',
 };
@@ -86,9 +85,6 @@ const planTypeMatches = (planType: EventType, eventType: EventType): boolean => 
     ['guard_phone', 'guard_absent', 'health_risk'].includes(eventType) &&
     planType === 'guard_sleep'
   ) {
-    return true;
-  }
-  if (eventType === 'vehicle_speed' && planType === 'vehicle_intrusion') {
     return true;
   }
   return false;

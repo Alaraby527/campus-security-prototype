@@ -43,7 +43,6 @@ export const detectionToneOf = (type: EventType): DetectionTone => {
       return 'guard';
     case 'health_risk':
       return 'health';
-    case 'vehicle_intrusion':
     case 'vehicle_speed':
       return 'vehicle';
     case 'conflict':

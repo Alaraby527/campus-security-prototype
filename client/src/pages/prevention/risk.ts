@@ -101,7 +101,7 @@ export interface RiskInput {
 const DRILL_PLAN_TYPES: Record<DrillRecord['type'], EventType[]> = {
   fire: ['fire', 'smoke'],
   evacuation: ['crowd', 'fall'],
-  defense: ['conflict', 'vehicle_intrusion', 'intrusion'],
+  defense: ['conflict', 'intrusion'],
 };
 
 export const buildRiskModel = ({

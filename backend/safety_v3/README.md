@@ -96,7 +96,7 @@ curl.exe -X POST "http://127.0.0.1:8003/api/security/frames?mode=auto&cameraId=g
 | POST /api/security/events/{id}/actions | 已有 | confirm、false_alarm、dispatch、broadcast、clear 全部落库到 actions 表 |
 | 快照 | GET /evidence/{id}.jpg | 事件 evidence.snapshotUrl 为相对路径，前端按 VITE_API_BASE 自动拼接 |
 
-字段对应：type 使用前端的 13 类枚举（fire、smoke、crowd、fall、conflict、vehicle_speed、vehicle_intrusion、guard_sleep、guard_phone、guard_absent、health_risk、device、intrusion），level 为 L1/L2/L3，L1 前端记为观察中、其余为待处置，confidence 取触发类别的最高分，crowd 事件额外带 density 人数。CORS 放行 5173 与 8080。
+字段对应：type 使用前端的 12 类枚举（fire、smoke、crowd、fall、conflict、vehicle_speed、guard_sleep、guard_phone、guard_absent、health_risk、device、intrusion），level 为 L1/L2/L3，L1 前端记为观察中、其余为待处置，confidence 取触发类别的最高分，crowd 事件额外带 density 人数。CORS 放行 5173 与 8080。
 
 实测（浏览器）：manager/123456 登录后工作台实时告警出现 4 条 AI- 前缀事件（明火 L3、人群密度 L2、疑似冲突 L3），详情页正常加载后端快照，标记误报后动作回传并在 /status 的 action 字段可见。前端原有的 12 种本地模拟场景与 localStorage 演示数据仍保留，与后端事件并存；前端「模拟演示」按钮不调用后端，真实识别走 /frames 或 /behaviors。
 
@@ -152,8 +152,7 @@ curl.exe -X POST "http://127.0.0.1:8003/api/security/frames?mode=auto&cameraId=g
 | 人群挤压 / 踩踏险情 | 110 + 120 | 现场报告 |
 | 人员倒地 | 120 | 现场报告 |
 | 手环紧急报警 | 110 + 120 | 人工触发，可能同时涉及人身安全与医疗 |
-| 车辆冲撞 | 110，有人受困加 119，有人受伤加 120 | 现场报告 |
-| 车辆闯入 / 超速 | 110 | 冲撞岗亭或现场无法拦截 |
+| 车辆超速 | 110 | 冲撞岗亭或现场无法拦截 |
 | 睡岗 / 玩手机 / 脱岗 | 不对外报警 | 内部管理事项 |
 
 演示环境返回的联系人带 `simulated=true`，只展示号码不自动拨号；真实部署时 `directReportRequired` 与 `bypassInternalApproval` 置为 true。前端原有的「应急联络倒计时」按事件类型给出单个主拨号码并演示 60 秒自动预拨，与本面板并存：倒计时负责单号码处置流程，本面板负责完整的联动号码清单。

@@ -69,7 +69,6 @@ const TYPE_ICONS: Record<EventType, React.FC<{ className?: string }>> = {
   guard_sleep: Moon,
   guard_absent: UserX,
   health_risk: HeartPulse,
-  vehicle_intrusion: Car,
   vehicle_speed: Gauge,
   conflict: Swords,
 };

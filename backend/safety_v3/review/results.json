@@ -6507,43 +6507,5 @@
     "prompt": "演示 · 建议立即联系 119、120，请勿拨号",
     "reportReason": "现场报告火情，有人受伤",
     "callBrief": "【模拟，请勿拨号】c_east 位置待核实 demo-injured_fire 2026-12-17T18:05:16.720120Z 现场报告火情，有人受伤。请说明准确地址、入口、伤亡和回拨号码。"
-  },
-  "rescue": {
-    "id": "AI-029da174795e46ef",
-    "createdAt": "2026-12-17T18:05:16.725245Z",
-    "type": "vehicle_intrusion",
-    "level": "L3",
-    "cameraId": "demo-rescue",
-    "campusId": "c_east",
-    "buildingName": "待核实",
-    "areaName": "位置待核实",
-    "scene": "gate",
-    "floor": "待核实",
-    "buildingId": "unknown",
-    "demo": true,
-    "triggerReason": "【演示】现场报告车辆冲撞，有人受伤，有人受困 · 演示 · 建议立即联系 110、120、119，请勿拨号",
-    "summary": "c_east 位置待核实 demo-rescue 2026-12-17T18:05:16.725245Z 现场报告车辆冲撞，有人受伤，有人受困",
-    "emergencyDecision": "SIMULATION",
-    "previewDecision": "CALL_NOW",
-    "directReportRequired": false,
-    "bypassInternalApproval": false,
-    "contacts": [],
-    "deliveryStatus": "SIMULATED",
-    "reportTo": [
-      "学校安全负责人",
-      "区域安全负责人",
-      "校方值班领导",
-      "校医"
-    ],
-    "emergencyNumbers": [],
-    "previewNumbers": [
-      "110",
-      "120",
-      "119"
-    ],
-    "autoDial": false,
-    "prompt": "演示 · 建议立即联系 110、120、119，请勿拨号",
-    "reportReason": "现场报告车辆冲撞，有人受伤，有人受困",
-    "callBrief": "【模拟，请勿拨号】c_east 位置待核实 demo-rescue 2026-12-17T18:05:16.725245Z 现场报告车辆冲撞，有人受伤，有人受困。请说明准确地址、入口、伤亡和回拨号码。"
   }
 }

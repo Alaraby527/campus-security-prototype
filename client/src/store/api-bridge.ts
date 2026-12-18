@@ -67,7 +67,6 @@ const SCENE_BY_TYPE: Partial<Record<EventType, SceneKind>> = {
   guard_phone: 'guard',
   guard_absent: 'guard',
   health_risk: 'guard',
-  vehicle_intrusion: 'gate',
   vehicle_speed: 'gate',
   conflict: 'playground',
 };
